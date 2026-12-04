@@ -79,7 +79,9 @@ async fn login_with_correct_password_creates_new_session() {
         .await;
     assert_eq!(res.status, 200);
     assert_eq!(res.body["role"], "client");
-    let me = app.send("GET", "/api/auth/me", None, Some(&res.cookie())).await;
+    let me = app
+        .send("GET", "/api/auth/me", None, Some(&res.cookie()))
+        .await;
     assert_eq!(me.body["email"], email);
 }
 
@@ -88,9 +90,17 @@ async fn login_with_wrong_password_or_unknown_email_rejected() {
     let app = common::app().await;
     let email = common::unique_email();
     register(&app, &email).await;
-    for (email, password) in [(email.as_str(), "wrong-password"), ("unknown@example.test", "secret-123")] {
+    for (email, password) in [
+        (email.as_str(), "wrong-password"),
+        ("unknown@example.test", "secret-123"),
+    ] {
         let res = app
-            .send("POST", "/api/auth/login", Some(json!({ "email": email, "password": password })), None)
+            .send(
+                "POST",
+                "/api/auth/login",
+                Some(json!({ "email": email, "password": password })),
+                None,
+            )
             .await;
         assert_eq!(res.status, 401, "{email}");
         assert!(res.set_cookie.is_none());
@@ -101,7 +111,9 @@ async fn login_with_wrong_password_or_unknown_email_rejected() {
 async fn session_invalid_after_logout() {
     let app = common::app().await;
     let cookie = register(&app, &common::unique_email()).await.cookie();
-    let res = app.send("POST", "/api/auth/logout", None, Some(&cookie)).await;
+    let res = app
+        .send("POST", "/api/auth/logout", None, Some(&cookie))
+        .await;
     assert_eq!(res.status, 204);
     assert!(res.set_cookie.unwrap().contains("Max-Age=0"));
     let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
@@ -125,7 +137,9 @@ async fn register_rejects_invalid_input() {
         json!({ "email": common::unique_email(), "password": "short", "role": "client" }),
         json!({ "email": common::unique_email(), "password": "secret-123", "role": "admin" }),
     ] {
-        let res = app.send("POST", "/api/auth/register", Some(body.clone()), None).await;
+        let res = app
+            .send("POST", "/api/auth/register", Some(body.clone()), None)
+            .await;
         assert_eq!(res.status, 400, "{body}");
     }
 }

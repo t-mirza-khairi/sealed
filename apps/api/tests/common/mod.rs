@@ -79,7 +79,11 @@ impl TestApp {
             }
             None => Body::empty(),
         };
-        let res = self.router().oneshot(req.body(body).unwrap()).await.unwrap();
+        let res = self
+            .router()
+            .oneshot(req.body(body).unwrap())
+            .await
+            .unwrap();
         let status = res.status().as_u16();
         let set_cookie = res
             .headers()
@@ -115,5 +119,8 @@ pub fn unique_email() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    format!("u{nanos}-{}@example.test", N.fetch_add(1, Ordering::Relaxed))
+    format!(
+        "u{nanos}-{}@example.test",
+        N.fetch_add(1, Ordering::Relaxed)
+    )
 }
