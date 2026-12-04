@@ -1,0 +1,90 @@
+//! Rute Klien lewat link `/p/{token}`, tanpa login (ADR-0004). Setiap rute hanya
+//! menyentuh proyek yang hash token-nya cocok.
+
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
+use serde::Deserialize;
+use serde_json::json;
+
+use super::{load, required, token_hash, Project};
+use crate::{error::ApiError, evidence, AppState};
+
+fn not_found() -> ApiError {
+    ApiError(StatusCode::NOT_FOUND, "Link proyek tidak ditemukan.")
+}
+
+pub async fn get(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Result<Json<Project>, ApiError> {
+    let (id, status): (i64, String) =
+        sqlx::query_as("SELECT id, contract_status FROM projects WHERE client_token_hash = $1")
+            .bind(token_hash(&token))
+            .fetch_optional(&s.db)
+            .await?
+            .ok_or_else(not_found)?;
+    // Draft yang belum dikirim atau sudah ditarik kembali bukan untuk dibaca Klien.
+    if status == "draft" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Kontrak sedang disiapkan Freelancer.",
+        ));
+    }
+    Ok(Json(load(&mut *s.db.acquire().await?, id).await?))
+}
+
+#[derive(Deserialize)]
+pub struct ApproveBody {
+    name: String,
+}
+
+/// Klien menyetujui Kontrak yang sudah dikirim: Kontrak terkunci dan rantai Paket Bukti dimulai.
+pub async fn approve(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+    Json(b): Json<ApproveBody>,
+) -> Result<Json<Project>, ApiError> {
+    let name = required(&b.name, 100, "Ketik nama Anda untuk menyetujui Kontrak.")?;
+    let hash = token_hash(&token);
+    let mut tx = s.db.begin().await?;
+    let id: Option<i64> = sqlx::query_scalar(
+        "UPDATE projects
+         SET contract_status = 'approved', contract_approved_name = $2, contract_approved_at = now()
+         WHERE client_token_hash = $1 AND contract_status = 'sent' RETURNING id",
+    )
+    .bind(&hash)
+    .bind(&name)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(id) = id else {
+        let exists: Option<i64> =
+            sqlx::query_scalar("SELECT id FROM projects WHERE client_token_hash = $1")
+                .bind(&hash)
+                .fetch_optional(&mut *tx)
+                .await?;
+        return Err(match exists {
+            Some(_) => ApiError(
+                StatusCode::CONFLICT,
+                "Kontrak belum dikirim Freelancer atau sudah disetujui.",
+            ),
+            None => not_found(),
+        });
+    };
+    let project = load(&mut tx, id).await?;
+    evidence::append(
+        &mut tx,
+        id,
+        evidence::CONTRACT_APPROVED,
+        &json!({
+            "approved_by": "pemegang link proyek",
+            "client_name": name,
+            "contract": project.contract,
+        }),
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(project))
+}

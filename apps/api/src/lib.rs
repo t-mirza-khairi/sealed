@@ -1,7 +1,9 @@
 pub mod auth;
 pub mod error;
+pub mod evidence;
 pub mod llm;
 pub mod payment;
+pub mod project;
 
 use std::{sync::Arc, time::Duration};
 
@@ -85,6 +87,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .merge(auth::router())
+        .merge(project::router())
         .with_state(state)
 }
 

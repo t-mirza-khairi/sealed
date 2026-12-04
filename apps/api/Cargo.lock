@@ -2151,6 +2151,7 @@ dependencies = [
  "async-trait",
  "aws-sdk-s3",
  "axum",
+ "base64ct",
  "dotenvy",
  "http-body-util",
  "serde",
