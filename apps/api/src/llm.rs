@@ -12,20 +12,20 @@ pub trait LlmClient: Send + Sync {
 /// Fake untuk tes: mengembalikan teks mentah yang diatur, atau gagal bila belum diatur.
 #[derive(Default)]
 pub struct FakeLlm {
-    respons: Mutex<Option<String>>,
+    response: Mutex<Option<String>>,
 }
 
 impl FakeLlm {
     /// `Some(teks)` dikembalikan apa adanya; `None` membuat panggilan gagal.
-    pub fn set(&self, respons: Option<String>) {
-        *self.respons.lock().unwrap() = respons;
+    pub fn set(&self, response: Option<String>) {
+        *self.response.lock().unwrap() = response;
     }
 }
 
 #[async_trait]
 impl LlmClient for FakeLlm {
     async fn complete(&self, _prompt: &str) -> anyhow::Result<String> {
-        self.respons
+        self.response
             .lock()
             .unwrap()
             .clone()

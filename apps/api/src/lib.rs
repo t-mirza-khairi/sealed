@@ -1,4 +1,4 @@
-pub mod akun;
+pub mod auth;
 pub mod llm;
 pub mod payment;
 
@@ -83,14 +83,14 @@ pub struct AppState {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
-        .merge(akun::router())
+        .merge(auth::router())
         .with_state(state)
 }
 
 async fn health(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     let pg = sqlx::query("SELECT 1").execute(&s.db).await.is_ok();
     let garage = s.s3.head_bucket().bucket(&s.bucket).send().await.is_ok();
-    let teks = |ok| if ok { "ok" } else { "gagal" };
+    let status_text = |ok| if ok { "ok" } else { "gagal" };
     let code = if pg && garage {
         StatusCode::OK
     } else {
@@ -98,6 +98,6 @@ async fn health(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
     };
     (
         code,
-        Json(json!({ "postgres": teks(pg), "garage": teks(garage) })),
+        Json(json!({ "postgres": status_text(pg), "garage": status_text(garage) })),
     )
 }

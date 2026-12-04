@@ -18,19 +18,19 @@ pub trait PaymentGateway: Send + Sync {
 /// Fake untuk tes: mengembalikan QRIS yang diatur, atau gagal bila belum diatur.
 #[derive(Default)]
 pub struct FakePayment {
-    hasil: Mutex<Option<Qris>>,
+    result: Mutex<Option<Qris>>,
 }
 
 impl FakePayment {
-    pub fn set(&self, hasil: Option<Qris>) {
-        *self.hasil.lock().unwrap() = hasil;
+    pub fn set(&self, result: Option<Qris>) {
+        *self.result.lock().unwrap() = result;
     }
 }
 
 #[async_trait]
 impl PaymentGateway for FakePayment {
     async fn create_qris(&self, _order_id: &str, _gross_amount: i64) -> anyhow::Result<Qris> {
-        self.hasil
+        self.result
             .lock()
             .unwrap()
             .clone()

@@ -28,10 +28,10 @@ pub async fn app() -> TestApp {
 }
 
 /// Seperti `app()`, tetapi `Config` bisa diubah dulu (misalnya bucket lain).
-pub async fn app_with(ubah: impl FnOnce(&mut Config)) -> TestApp {
+pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
     sealed_api::load_env();
     let mut cfg = Config::from_env().expect("env tidak lengkap; salin .env.example ke .env");
-    ubah(&mut cfg);
+    modify(&mut cfg);
     let llm = Arc::new(FakeLlm::default());
     let payment = Arc::new(FakePayment::default());
     let state = AppState {
@@ -56,18 +56,18 @@ impl TestApp {
     }
 
     pub async fn get(&self, uri: &str) -> (u16, Value) {
-        let res = self.kirim("GET", uri, None, None).await;
+        let res = self.send("GET", uri, None, None).await;
         (res.status, res.body)
     }
 
     /// Kirim request JSON (opsional dengan cookie); kembalikan status, `Set-Cookie`, dan body.
-    pub async fn kirim(
+    pub async fn send(
         &self,
         method: &str,
         uri: &str,
         body: Option<Value>,
         cookie: Option<&str>,
-    ) -> Respons {
+    ) -> TestResponse {
         let mut req = Request::builder().method(method).uri(uri);
         if let Some(c) = cookie {
             req = req.header(header::COOKIE, c);
@@ -86,7 +86,7 @@ impl TestApp {
             .get(header::SET_COOKIE)
             .map(|v| v.to_str().unwrap().to_owned());
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        Respons {
+        TestResponse {
             status,
             set_cookie,
             body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
@@ -94,13 +94,13 @@ impl TestApp {
     }
 }
 
-pub struct Respons {
+pub struct TestResponse {
     pub status: u16,
     pub set_cookie: Option<String>,
     pub body: Value,
 }
 
-impl Respons {
+impl TestResponse {
     /// Pasangan `nama=nilai` dari `Set-Cookie`, siap dikirim balik di header `Cookie`.
     pub fn cookie(&self) -> String {
         let sc = self.set_cookie.as_deref().expect("tidak ada Set-Cookie");
@@ -109,11 +109,11 @@ impl Respons {
 }
 
 /// Email unik per tes karena semua tes berbagi satu Postgres.
-pub fn email_unik() -> String {
+pub fn unique_email() -> String {
     static N: AtomicU32 = AtomicU32::new(0);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    format!("u{nanos}-{}@contoh.test", N.fetch_add(1, Ordering::Relaxed))
+    format!("u{nanos}-{}@example.test", N.fetch_add(1, Ordering::Relaxed))
 }

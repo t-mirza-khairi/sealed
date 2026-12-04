@@ -1,17 +1,19 @@
 // Halaman sementara untuk memeriksa kerangka; tampilan akhir dikerjakan tim web.
 import Link from "next/link";
 import { cookies } from "next/headers";
-import TombolKeluar from "./TombolKeluar";
+import LogoutButton from "./LogoutButton";
 
 export const dynamic = "force-dynamic";
 
 const API = process.env.API_URL ?? "http://localhost:8080";
 
 type Health = { postgres: string; garage: string };
-type Saya = { email: string; peran: string };
+type Me = { email: string; role: "freelancer" | "client" };
+
+const ROLE_LABEL: Record<Me["role"], string> = { freelancer: "Freelancer", client: "Klien" };
 
 // Dipanggil dari server: langsung ke container API di path /api/* yang sama, tanpa rewrite Next.
-async function cekHealth(): Promise<Health | null> {
+async function fetchHealth(): Promise<Health | null> {
   try {
     const res = await fetch(`${API}/api/health`, { cache: "no-store" });
     return (await res.json()) as Health;
@@ -20,10 +22,10 @@ async function cekHealth(): Promise<Health | null> {
   }
 }
 
-async function ambilSaya(cookie: string): Promise<Saya | null> {
+async function fetchMe(cookie: string): Promise<Me | null> {
   try {
-    const res = await fetch(`${API}/api/akun/saya`, { cache: "no-store", headers: { cookie } });
-    return res.ok ? ((await res.json()) as Saya) : null;
+    const res = await fetch(`${API}/api/auth/me`, { cache: "no-store", headers: { cookie } });
+    return res.ok ? ((await res.json()) as Me) : null;
   } catch {
     return null;
   }
@@ -31,21 +33,21 @@ async function ambilSaya(cookie: string): Promise<Saya | null> {
 
 export default async function Home() {
   const cookie = (await cookies()).toString();
-  const [health, saya] = await Promise.all([cekHealth(), ambilSaya(cookie)]);
+  const [health, me] = await Promise.all([fetchHealth(), fetchMe(cookie)]);
   return (
     <main className="mx-auto max-w-md p-8">
       <h1 className="text-2xl font-semibold">Sealed</h1>
-      {saya ? (
+      {me ? (
         <div className="mt-4 flex items-center justify-between">
-          <p data-testid="saya">
-            {saya.email} ({saya.peran})
+          <p data-testid="me">
+            {me.email} ({ROLE_LABEL[me.role]})
           </p>
-          <TombolKeluar />
+          <LogoutButton />
         </div>
       ) : (
         <p className="mt-4 flex gap-4">
-          <Link href="/masuk" className="underline">Masuk</Link>
-          <Link href="/daftar" className="underline">Daftar</Link>
+          <Link href="/login" className="underline">Masuk</Link>
+          <Link href="/register" className="underline">Daftar</Link>
         </p>
       )}
       {health ? (

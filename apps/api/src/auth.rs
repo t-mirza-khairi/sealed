@@ -1,4 +1,4 @@
-//! Akun: daftar, masuk, keluar, dan extractor `Pengguna` untuk rute yang butuh login.
+//! Akun: daftar, masuk, keluar, dan extractor `CurrentUser` untuk rute yang butuh login.
 
 use argon2::{
     password_hash::{rand_core::OsRng, rand_core::RngCore, PasswordHash, SaltString},
@@ -17,85 +17,85 @@ use sha2::{Digest, Sha256};
 
 use crate::AppState;
 
-const COOKIE: &str = "sesi";
-const UMUR_SESI_DETIK: i64 = 30 * 24 * 3600;
+const COOKIE: &str = "session";
+const SESSION_MAX_AGE_SECS: i64 = 30 * 24 * 3600;
 // Atribut cookie sesi dari dokumen desain bagian 12.
-const ATRIBUT_COOKIE: &str = "Path=/; HttpOnly; Secure; SameSite=Lax";
-const GALAT_SERVER: &str = "Terjadi galat di server.";
+const COOKIE_ATTRS: &str = "Path=/; HttpOnly; Secure; SameSite=Lax";
+const SERVER_ERROR: &str = "Terjadi galat di server.";
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/akun/daftar", post(daftar))
-        .route("/api/akun/masuk", post(masuk))
-        .route("/api/akun/keluar", post(keluar))
-        .route("/api/akun/saya", get(saya))
+        .route("/api/auth/register", post(register))
+        .route("/api/auth/login", post(login))
+        .route("/api/auth/logout", post(logout))
+        .route("/api/auth/me", get(me))
 }
 
-pub struct Galat(StatusCode, &'static str);
+pub struct ApiError(StatusCode, &'static str);
 
-impl IntoResponse for Galat {
+impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        (self.0, Json(json!({ "pesan": self.1 }))).into_response()
+        (self.0, Json(json!({ "message": self.1 }))).into_response()
     }
 }
 
-impl From<sqlx::Error> for Galat {
+impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
         eprintln!("galat db: {e}");
-        Galat(StatusCode::INTERNAL_SERVER_ERROR, GALAT_SERVER)
+        ApiError(StatusCode::INTERNAL_SERVER_ERROR, SERVER_ERROR)
     }
 }
 
 /// Pengguna yang sudah masuk; rute yang memintanya menolak request tanpa sesi sah dengan 401.
 #[derive(Serialize)]
-pub struct Pengguna {
+pub struct CurrentUser {
     #[serde(skip)]
     pub id: i64,
     pub email: String,
-    pub peran: String,
+    pub role: String,
 }
 
-impl FromRequestParts<AppState> for Pengguna {
-    type Rejection = Galat;
+impl FromRequestParts<AppState> for CurrentUser {
+    type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, s: &AppState) -> Result<Self, Galat> {
-        let belum_masuk = || Galat(StatusCode::UNAUTHORIZED, "Silakan masuk dulu.");
-        let token = token_dari_cookie(&parts.headers).ok_or_else(belum_masuk)?;
+    async fn from_request_parts(parts: &mut Parts, s: &AppState) -> Result<Self, ApiError> {
+        let unauthorized = || ApiError(StatusCode::UNAUTHORIZED, "Silakan masuk dulu.");
+        let token = session_token(&parts.headers).ok_or_else(unauthorized)?;
         let row: Option<(i64, String, String)> = sqlx::query_as(
-            "SELECT u.id, u.email, u.peran FROM sessions s JOIN users u ON u.id = s.user_id
+            "SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
         )
         .bind(hash_token(&token))
         .fetch_optional(&s.db)
         .await?;
-        let (id, email, peran) = row.ok_or_else(belum_masuk)?;
-        Ok(Pengguna { id, email, peran })
+        let (id, email, role) = row.ok_or_else(unauthorized)?;
+        Ok(CurrentUser { id, email, role })
     }
 }
 
 #[derive(Deserialize)]
-struct Daftar {
+struct RegisterBody {
     email: String,
     password: String,
-    peran: String,
+    role: String,
 }
 
 #[derive(Deserialize)]
-struct Masuk {
+struct LoginBody {
     email: String,
     password: String,
 }
 
-async fn daftar(State(s): State<AppState>, Json(b): Json<Daftar>) -> Result<Response, Galat> {
+async fn register(State(s): State<AppState>, Json(b): Json<RegisterBody>) -> Result<Response, ApiError> {
     let email = b.email.trim().to_lowercase();
     if !email.contains('@') || email.len() > 254 {
-        return Err(Galat(StatusCode::BAD_REQUEST, "Email tidak valid."));
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Email tidak valid."));
     }
     if b.password.chars().count() < 8 || b.password.len() > 256 {
-        return Err(Galat(StatusCode::BAD_REQUEST, "Password minimal 8 karakter."));
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Password minimal 8 karakter."));
     }
-    if b.peran != "freelancer" && b.peran != "klien" {
-        return Err(Galat(StatusCode::BAD_REQUEST, "Peran harus freelancer atau klien."));
+    if b.role != "freelancer" && b.role != "client" {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "Peran harus Freelancer atau Klien."));
     }
     let password = b.password;
     let hash = tokio::task::spawn_blocking(move || {
@@ -104,77 +104,77 @@ async fn daftar(State(s): State<AppState>, Json(b): Json<Daftar>) -> Result<Resp
             .map(|h| h.to_string())
     })
     .await
-    .expect("tugas hash panik")
-    .map_err(|_| Galat(StatusCode::INTERNAL_SERVER_ERROR, GALAT_SERVER))?;
+    .expect("hash task panicked")
+    .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, SERVER_ERROR))?;
 
     let id: i64 = match sqlx::query_scalar(
-        "INSERT INTO users (email, password_hash, peran) VALUES ($1, $2, $3) RETURNING id",
+        "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id",
     )
     .bind(&email)
     .bind(&hash)
-    .bind(&b.peran)
+    .bind(&b.role)
     .fetch_one(&s.db)
     .await
     {
         Ok(id) => id,
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
-            return Err(Galat(StatusCode::CONFLICT, "Email sudah terdaftar."))
+            return Err(ApiError(StatusCode::CONFLICT, "Email sudah terdaftar."))
         }
         Err(e) => return Err(e.into()),
     };
-    let cookie = buat_sesi(&s, id).await?;
+    let cookie = create_session(&s, id).await?;
     Ok((
         StatusCode::CREATED,
         [(header::SET_COOKIE, cookie)],
-        Json(Pengguna { id, email, peran: b.peran }),
+        Json(CurrentUser { id, email, role: b.role }),
     )
         .into_response())
 }
 
-async fn masuk(State(s): State<AppState>, Json(b): Json<Masuk>) -> Result<Response, Galat> {
-    let salah = || Galat(StatusCode::UNAUTHORIZED, "Email atau password salah.");
+async fn login(State(s): State<AppState>, Json(b): Json<LoginBody>) -> Result<Response, ApiError> {
+    let invalid = || ApiError(StatusCode::UNAUTHORIZED, "Email atau password salah.");
     let email = b.email.trim().to_lowercase();
     let row: Option<(i64, String, String)> =
-        sqlx::query_as("SELECT id, password_hash, peran FROM users WHERE email = $1")
+        sqlx::query_as("SELECT id, password_hash, role FROM users WHERE email = $1")
             .bind(&email)
             .fetch_optional(&s.db)
             .await?;
-    let (id, hash, peran) = row.ok_or_else(salah)?;
+    let (id, hash, role) = row.ok_or_else(invalid)?;
     let password = b.password;
-    let cocok = tokio::task::spawn_blocking(move || {
+    let matches = tokio::task::spawn_blocking(move || {
         PasswordHash::new(&hash)
             .is_ok_and(|h| Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
     })
     .await
-    .expect("tugas verifikasi panik");
-    if !cocok {
-        return Err(salah());
+    .expect("verify task panicked");
+    if !matches {
+        return Err(invalid());
     }
-    let cookie = buat_sesi(&s, id).await?;
+    let cookie = create_session(&s, id).await?;
     Ok((
         [(header::SET_COOKIE, cookie)],
-        Json(Pengguna { id, email, peran }),
+        Json(CurrentUser { id, email, role }),
     )
         .into_response())
 }
 
-async fn keluar(State(s): State<AppState>, headers: HeaderMap) -> Result<Response, Galat> {
-    if let Some(token) = token_dari_cookie(&headers) {
+async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {
+    if let Some(token) = session_token(&headers) {
         sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
             .bind(hash_token(&token))
             .execute(&s.db)
             .await?;
     }
-    let hapus = format!("{COOKIE}=; {ATRIBUT_COOKIE}; Max-Age=0");
-    Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, hapus)]).into_response())
+    let clear = format!("{COOKIE}=; {COOKIE_ATTRS}; Max-Age=0");
+    Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, clear)]).into_response())
 }
 
-async fn saya(p: Pengguna) -> Json<Pengguna> {
+async fn me(p: CurrentUser) -> Json<CurrentUser> {
     Json(p)
 }
 
 /// Simpan sesi baru dan kembalikan nilai header `Set-Cookie`-nya.
-async fn buat_sesi(s: &AppState, user_id: i64) -> Result<String, Galat> {
+async fn create_session(s: &AppState, user_id: i64) -> Result<String, ApiError> {
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
     let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
@@ -184,11 +184,11 @@ async fn buat_sesi(s: &AppState, user_id: i64) -> Result<String, Galat> {
     )
     .bind(hash_token(&token))
     .bind(user_id)
-    .bind(UMUR_SESI_DETIK as f64)
+    .bind(SESSION_MAX_AGE_SECS as f64)
     .execute(&s.db)
     .await?;
     Ok(format!(
-        "{COOKIE}={token}; {ATRIBUT_COOKIE}; Max-Age={UMUR_SESI_DETIK}"
+        "{COOKIE}={token}; {COOKIE_ATTRS}; Max-Age={SESSION_MAX_AGE_SECS}"
     ))
 }
 
@@ -196,7 +196,7 @@ fn hash_token(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-fn token_dari_cookie(headers: &HeaderMap) -> Option<String> {
+fn session_token(headers: &HeaderMap) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()

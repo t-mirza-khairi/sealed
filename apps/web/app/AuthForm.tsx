@@ -5,18 +5,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 // Form bersama halaman daftar dan masuk; cookie sesi dipasang API lewat rewrite /api/*.
-export default function FormAkun({ mode }: { mode: "daftar" | "masuk" }) {
+export default function AuthForm({ mode }: { mode: "register" | "login" }) {
   const router = useRouter();
-  const [pesan, setPesan] = useState<string | null>(null);
-  const [sibuk, setSibuk] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  async function kirim(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSibuk(true);
-    setPesan(null);
+    setBusy(true);
+    setMessage(null);
     const data = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const res = await fetch(`/api/akun/${mode}`, {
+      const res = await fetch(`/api/auth/${mode}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -26,18 +26,19 @@ export default function FormAkun({ mode }: { mode: "daftar" | "masuk" }) {
         router.refresh();
         return;
       }
-      setPesan(((await res.json().catch(() => null)) as { pesan?: string } | null)?.pesan ?? "Gagal, coba lagi.");
+      const body = (await res.json().catch(() => null)) as { message?: string } | null;
+      setMessage(body?.message ?? "Gagal, coba lagi.");
     } catch {
-      setPesan("API tidak terjangkau.");
+      setMessage("Server tidak terjangkau.");
     }
-    setSibuk(false);
+    setBusy(false);
   }
 
-  const daftar = mode === "daftar";
+  const isRegister = mode === "register";
   return (
     <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-2xl font-semibold">{daftar ? "Daftar" : "Masuk"}</h1>
-      <form onSubmit={kirim} className="mt-6 flex flex-col gap-4">
+      <h1 className="text-2xl font-semibold">{isRegister ? "Daftar" : "Masuk"}</h1>
+      <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
         <label className="flex flex-col gap-1">
           Email
           <input name="email" type="email" required autoComplete="email" className="rounded border p-2" />
@@ -48,39 +49,39 @@ export default function FormAkun({ mode }: { mode: "daftar" | "masuk" }) {
             name="password"
             type="password"
             required
-            minLength={daftar ? 8 : undefined}
-            autoComplete={daftar ? "new-password" : "current-password"}
+            minLength={isRegister ? 8 : undefined}
+            autoComplete={isRegister ? "new-password" : "current-password"}
             className="rounded border p-2"
           />
         </label>
-        {daftar && (
+        {isRegister && (
           <fieldset className="flex gap-4">
             <legend className="mb-1">Saya mendaftar sebagai</legend>
             <label className="flex items-center gap-1">
-              <input type="radio" name="peran" value="freelancer" required /> Freelancer
+              <input type="radio" name="role" value="freelancer" required /> Freelancer
             </label>
             <label className="flex items-center gap-1">
-              <input type="radio" name="peran" value="klien" /> Klien
+              <input type="radio" name="role" value="client" /> Klien
             </label>
           </fieldset>
         )}
-        {pesan && (
+        {message && (
           <p role="alert" className="text-red-700">
-            {pesan}
+            {message}
           </p>
         )}
-        <button type="submit" disabled={sibuk} className="rounded bg-black p-2 text-white disabled:opacity-50">
-          {daftar ? "Daftar" : "Masuk"}
+        <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">
+          {isRegister ? "Daftar" : "Masuk"}
         </button>
       </form>
-      {daftar ? (
+      {isRegister ? (
         <p className="mt-4 text-sm">
-          Dengan mendaftar, kamu menyetujui <Link href="/kebijakan-privasi" className="underline">kebijakan privasi</Link>.
-          Sudah punya akun? <Link href="/masuk" className="underline">Masuk</Link>
+          Dengan mendaftar, kamu menyetujui <Link href="/privacy" className="underline">kebijakan privasi</Link>.
+          Sudah punya akun? <Link href="/login" className="underline">Masuk</Link>
         </p>
       ) : (
         <p className="mt-4 text-sm">
-          Belum punya akun? <Link href="/daftar" className="underline">Daftar</Link>
+          Belum punya akun? <Link href="/register" className="underline">Daftar</Link>
         </p>
       )}
     </main>

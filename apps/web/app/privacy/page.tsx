@@ -1,6 +1,6 @@
 export const metadata = { title: "Kebijakan privasi · Sealed" };
 
-export default function KebijakanPrivasi() {
+export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-8">
       <h1 className="text-2xl font-semibold">Kebijakan privasi</h1>

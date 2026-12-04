@@ -57,4 +57,4 @@ Single-context: `GLOSSARY.md` dan `docs/adr/` di root. See `docs/agents/domain.m
 
 ## Bahasa
 
-Dokumen, UI, dan prompt AI berbahasa Indonesia. Pesan commit memakai prefix tipe lalu kalimat Indonesia (`docs: kunci keputusan ...`). Nilai status memakai ejaan dokumen desain (`dikerjakan`, `dalam_scope`, `menunggu_label`); nama tabel mengikuti bagian 10 dokumen desain.
+Dokumen, UI, dan prompt AI berbahasa Indonesia. Kode berbahasa Inggris: nama file, folder rute, variabel, fungsi, tipe, nama tes, path API, kunci JSON, dan kolom DB (`CurrentUser`, `/api/auth/login`, `role`); istilah GLOSSARY diterjemahkan di kode, teks yang tampil ke pengguna tetap Indonesia. Pesan commit memakai prefix tipe lalu kalimat Indonesia (`docs: kunci keputusan ...`). Nilai status memakai ejaan dokumen desain (`dikerjakan`, `dalam_scope`, `menunggu_label`); nama tabel mengikuti bagian 10 dokumen desain.
