@@ -1,0 +1,20 @@
+{
+  "contract": {
+    "final_deliverable": "1 logo final + variasi hitam-putih",
+    "initial_concepts": "3 konsep, klien memilih 1",
+    "format_and_size": "PNG transparan, SVG, 3000x3000 px",
+    "revision_quota": "3 kali; berikutnya Rp50.000/putaran",
+    "milestones_and_payment": "50% setelah konsep dipilih, 50% setelah final",
+    "deadline": "7 hari kerja",
+    "exclusions": "Kartu nama, stiker, kemasan, mockup tambahan",
+    "usage_rights": "Hak pakai penuh untuk klien setelah lunas"
+  },
+  "addendums": [],
+  "offer_price": 1500000,
+  "remaining_quota": 1,
+  "requests": [
+    { "id": "p1", "kind": "pin", "comment": "Warna cokelatnya kurang gelap, samakan dengan biji kopi." },
+    { "id": "p2", "kind": "pin", "comment": "Tulisan Kopi Senja agak kecil, tolong diperbesar." },
+    { "id": "p3", "kind": "note", "comment": "Sekalian desain stiker buat gelas takeaway ya, 2 ukuran." }
+  ]
+}

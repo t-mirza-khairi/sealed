@@ -1,0 +1,104 @@
+pub mod auth;
+pub mod error;
+pub mod llm;
+pub mod payment;
+
+use std::{sync::Arc, time::Duration};
+
+use aws_sdk_s3::config::{timeout::TimeoutConfig, Credentials, Region};
+use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
+use serde_json::{json, Value};
+use sqlx::{postgres::PgPoolOptions, PgPool};
+
+use crate::{llm::LlmClient, payment::PaymentGateway};
+
+pub struct Config {
+    pub database_url: String,
+    pub s3_endpoint: String,
+    pub s3_access_key_id: String,
+    pub s3_secret_access_key: String,
+    pub s3_bucket: String,
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let var = |k: &str| std::env::var(k).map_err(|_| anyhow::anyhow!("env {k} belum diisi"));
+        Ok(Self {
+            database_url: var("DATABASE_URL")?,
+            s3_endpoint: var("S3_ENDPOINT")?,
+            s3_access_key_id: var("S3_ACCESS_KEY_ID")?,
+            s3_secret_access_key: var("S3_SECRET_ACCESS_KEY")?,
+            s3_bucket: var("S3_BUCKET")?,
+        })
+    }
+}
+
+/// Muat `.env` lalu `.env.example` dari root repo; yang pertama menang, env proses menang atas keduanya.
+pub fn load_env() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    dotenvy::from_filename(format!("{root}/.env")).ok();
+    dotenvy::from_filename(format!("{root}/.env.example")).ok();
+}
+
+/// Sambung ke Postgres dan jalankan migrasi.
+pub async fn connect_db(cfg: &Config) -> anyhow::Result<PgPool> {
+    let db = PgPoolOptions::new()
+        .acquire_timeout(Duration::from_secs(3))
+        .connect(&cfg.database_url)
+        .await?;
+    sqlx::migrate!("./migrations").run(&db).await?;
+    Ok(db)
+}
+
+/// Client S3 untuk Garage: path-style dan region `garage` (ADR-0002).
+pub fn s3_client(cfg: &Config) -> aws_sdk_s3::Client {
+    let conf = aws_sdk_s3::Config::builder()
+        .endpoint_url(&cfg.s3_endpoint)
+        .region(Region::new("garage"))
+        .force_path_style(true)
+        .credentials_provider(Credentials::new(
+            &cfg.s3_access_key_id,
+            &cfg.s3_secret_access_key,
+            None,
+            None,
+            "env",
+        ))
+        .timeout_config(
+            TimeoutConfig::builder()
+                .operation_timeout(Duration::from_secs(3))
+                .build(),
+        )
+        .build();
+    aws_sdk_s3::Client::from_conf(conf)
+}
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: PgPool,
+    pub s3: aws_sdk_s3::Client,
+    pub bucket: String,
+    pub llm: Arc<dyn LlmClient>,
+    pub payment: Arc<dyn PaymentGateway>,
+}
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/health", get(health))
+        .merge(auth::router())
+        .with_state(state)
+}
+
+async fn health(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
+    let pg = sqlx::query("SELECT 1").execute(&s.db).await.is_ok();
+    let garage = s.s3.head_bucket().bucket(&s.bucket).send().await.is_ok();
+    let status_text = |ok| if ok { "ok" } else { "gagal" };
+    let code = if pg && garage {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    (
+        code,
+        Json(json!({ "postgres": status_text(pg), "garage": status_text(garage) })),
+    )
+}

@@ -1,0 +1,7 @@
+{
+  "requests": [
+    { "id": "p1", "label": "in_scope", "reason": "Perbaikan warna pada logo yang sudah disepakati (Hasil akhir).", "suggested_price": null },
+    { "id": "p2", "label": "in_scope", "reason": "Perbaikan ukuran teks pada logo yang sudah disepakati (Hasil akhir).", "suggested_price": null },
+    { "id": "p3", "label": "in_scope", "reason": "Penyesuaian kecil pada logo yang sudah disepakati.", "suggested_price": null }
+  ]
+}
