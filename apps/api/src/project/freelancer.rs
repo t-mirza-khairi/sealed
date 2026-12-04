@@ -1,18 +1,16 @@
 //! Rute Freelancer: membuat proyek jalur pintas dan mengelola draft Kontrak.
 
-use argon2::password_hash::rand_core::{OsRng, RngCore};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
     Json,
 };
-use base64ct::{Base64UrlUnpadded, Encoding};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    check_price, defaults, load, replace_milestones, required, token_hash, Milestone, Project,
-    Scope, MAX_PRICE,
+    check_price, defaults, link, load, replace_milestones, required, Milestone, Project, Scope,
+    MAX_PRICE,
 };
 use crate::{auth::CurrentUser, error::ApiError, AppState};
 
@@ -48,22 +46,22 @@ pub async fn create(
         "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.",
     ))?;
 
-    let mut bytes = [0u8; 32];
-    OsRng.fill_bytes(&mut bytes);
-    let token = Base64UrlUnpadded::encode_string(&bytes);
+    let token = link::new_token();
 
     let mut tx = s.db.begin().await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO projects (freelancer_id, name, category, client_name, client_whatsapp,
-                               client_token_hash, price, scope, revision_quota, extra_revision_price)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+                               client_token_hash, client_token_encrypted, price, scope, revision_quota,
+                               extra_revision_price)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(user.id)
     .bind(&name)
     .bind(&b.category)
     .bind(&client_name)
     .bind(whatsapp)
-    .bind(token_hash(&token))
+    .bind(link::hash(&token))
+    .bind(link::encrypt(&s.link_token_key, &token))
     .bind(b.price)
     .bind(sqlx::types::Json(scope))
     .bind(defaults::REVISION_QUOTA)
@@ -74,10 +72,14 @@ pub async fn create(
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
 
+    Ok((StatusCode::CREATED, with_link(project, &token)?))
+}
+
+/// Proyek untuk Freelancer, ditambah link Klien yang bisa ia kirim ulang.
+fn with_link(project: Project, token: &str) -> Result<Json<Value>, ApiError> {
     let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    // Token mentah hanya keluar di sini; DB menyimpan hash-nya saja (ADR-0004).
     body["client_link"] = format!("/p/{token}").into();
-    Ok((StatusCode::CREATED, Json(body)))
+    Ok(Json(body))
 }
 
 /// 404 bila proyek tidak ada atau bukan milik Freelancer ini.
@@ -95,9 +97,19 @@ pub async fn get(
     State(s): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
-) -> Result<Json<Project>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     owned(&s, &user, id).await?;
-    Ok(Json(load(&mut *s.db.acquire().await?, id).await?))
+    let (hash, encrypted): (Vec<u8>, Vec<u8>) = sqlx::query_as(
+        "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&s.db)
+    .await?;
+    let token = link::decrypt(&s.link_token_key, &encrypted, &hash).ok_or_else(|| {
+        eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
+        ApiError::internal()
+    })?;
+    with_link(load(&mut *s.db.acquire().await?, id).await?, &token)
 }
 
 #[derive(Deserialize)]

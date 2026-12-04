@@ -20,6 +20,8 @@ pub struct Config {
     pub s3_access_key_id: String,
     pub s3_secret_access_key: String,
     pub s3_bucket: String,
+    /// Kunci ChaCha20-Poly1305 untuk token link proyek yang disimpan terenkripsi.
+    pub link_token_key: [u8; 32],
 }
 
 impl Config {
@@ -31,6 +33,14 @@ impl Config {
             s3_access_key_id: var("S3_ACCESS_KEY_ID")?,
             s3_secret_access_key: var("S3_SECRET_ACCESS_KEY")?,
             s3_bucket: var("S3_BUCKET")?,
+            link_token_key: {
+                use base64ct::{Base64, Encoding};
+                let mut key = [0u8; 32];
+                match Base64::decode(var("LINK_TOKEN_KEY")?, &mut key) {
+                    Ok(k) if k.len() == 32 => key,
+                    _ => anyhow::bail!("LINK_TOKEN_KEY harus 32 byte dalam base64"),
+                }
+            },
         })
     }
 }
@@ -79,6 +89,7 @@ pub struct AppState {
     pub db: PgPool,
     pub s3: aws_sdk_s3::Client,
     pub bucket: String,
+    pub link_token_key: [u8; 32],
     pub llm: Arc<dyn LlmClient>,
     pub payment: Arc<dyn PaymentGateway>,
 }

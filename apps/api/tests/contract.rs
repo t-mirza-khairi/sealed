@@ -498,3 +498,34 @@ async fn contract_approval_starts_project_evidence_chain() {
     h.update(format!("test_event{payload}{created_at}"));
     assert_eq!(hash2, h.finalize().to_vec());
 }
+
+#[tokio::test]
+async fn freelancer_sees_same_link_again_and_db_keeps_it_encrypted() {
+    let app = common::app().await;
+    let cookie = account(&app, "freelancer").await;
+    let (id, token) = create_project(&app, &cookie, "Logo", "graphic_design").await;
+    let res = app
+        .send("GET", &format!("/api/projects/{id}"), None, Some(&cookie))
+        .await;
+    assert_eq!(res.body["client_link"], format!("/p/{token}"));
+    // Klien sudah memegang link; respons untuknya tidak perlu memuatnya.
+    post(
+        &app,
+        &format!("/api/projects/{id}/contract/send"),
+        None,
+        Some(&cookie),
+    )
+    .await;
+    let (_, body) = app.get(&format!("/api/p/{token}")).await;
+    assert!(body.get("client_link").is_none());
+
+    let encrypted: Vec<u8> =
+        sqlx::query_scalar("SELECT client_token_encrypted FROM projects WHERE id = $1")
+            .bind(id)
+            .fetch_one(&app.state.db)
+            .await
+            .unwrap();
+    assert!(!encrypted
+        .windows(token.len())
+        .any(|w| w == token.as_bytes()));
+}

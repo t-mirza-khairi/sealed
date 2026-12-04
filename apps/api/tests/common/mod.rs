@@ -40,6 +40,7 @@ pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
             .expect("Postgres tidak terjangkau"),
         s3: sealed_api::s3_client(&cfg),
         bucket: cfg.s3_bucket.clone(),
+        link_token_key: cfg.link_token_key,
         llm: llm.clone(),
         payment: payment.clone(),
     };

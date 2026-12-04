@@ -4,6 +4,7 @@
 mod client;
 mod defaults;
 mod freelancer;
+mod link;
 
 use axum::{
     http::StatusCode,
@@ -11,7 +12,6 @@ use axum::{
     Router,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use sqlx::{types::Json, PgConnection};
 
 use crate::{error::ApiError, AppState};
@@ -150,11 +150,6 @@ async fn replace_milestones(
         .await?;
     }
     Ok(())
-}
-
-/// Hash SHA-256 token link `/p/{token}`, satu-satunya bentuk token yang disimpan (ADR-0004).
-fn token_hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
 }
 
 const MAX_PRICE: i64 = 1_000_000_000_000;

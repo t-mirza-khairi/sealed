@@ -6,8 +6,11 @@ CREATE TABLE projects (
     category TEXT NOT NULL CHECK (category IN ('graphic_design', 'illustration', 'product_photo_editing')),
     client_name TEXT NOT NULL,
     client_whatsapp TEXT,
-    -- SHA-256 dari token link `/p/{token}`; token mentahnya hanya pernah dikirim ke Freelancer (ADR-0004).
+    -- SHA-256 dari token link `/p/{token}` untuk mencari proyek (ADR-0004).
     client_token_hash BYTEA NOT NULL UNIQUE,
+    -- Token yang sama, dienkripsi ChaCha20-Poly1305 (nonce || ciphertext) dengan LINK_TOKEN_KEY,
+    -- agar link bisa ditampilkan lagi ke Freelancer.
+    client_token_encrypted BYTEA NOT NULL,
     contract_status TEXT NOT NULL DEFAULT 'draft' CHECK (contract_status IN ('draft', 'sent', 'approved')),
     price BIGINT NOT NULL,
     -- 8 butir scope sebagai objek JSON dengan kunci tetap, divalidasi API.

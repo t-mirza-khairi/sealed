@@ -10,6 +10,7 @@ async fn main() -> anyhow::Result<()> {
         db: sealed_api::connect_db(&cfg).await?,
         s3: sealed_api::s3_client(&cfg),
         bucket: cfg.s3_bucket.clone(),
+        link_token_key: cfg.link_token_key,
         // shortcut: fake yang selalu gagal (alur memakai jalur cadangan) dan tanpa QRIS,
         // ganti dengan client LLM dan Midtrans asli di tiket Penjaga Scope dan Tagihan.
         llm: Arc::new(FakeLlm::default()),
