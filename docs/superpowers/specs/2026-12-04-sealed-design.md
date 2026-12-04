@@ -70,15 +70,15 @@ Keputusan produk yang diambil bersama user:
 lomba-web/
   apps/api/      Rust, Axum, sqlx (Postgres), migrations
   apps/web/      Next.js (App Router), Tailwind
-  docker-compose.yml   postgres, minio, api, web
+  docker-compose.yml   postgres, garage, api, web
   docs/
 ```
 
 - **Next.js memanggil API dari server** (server components / route handlers). Sesi login berupa cookie httpOnly yang dikeluarkan API. *Usulanku:* web dan API berada di satu domain lewat reverse proxy (misalnya `/api/*` ke Axum) supaya cookie sederhana dan tidak perlu mengurus CORS.
-- **Storage:** MinIO (lokal dan VPS) atau R2, dengan bucket privat. Dua objek per upload: `original/` (tidak pernah dilayani langsung) dan `preview/` (sudah ber-watermark). Preview juga disajikan lewat presigned URL berumur pendek.
+- **Storage:** Garage (S3-compatible, Rust) satu node dengan `replication_factor = 1`, dipakai di lokal dan VPS, dengan bucket privat. Dipilih ketimbang RustFS karena Garage sudah stabil (rilis 1.x) dan ringan di RAM, sedangkan web harus hidup sampai Januari 2027. Konsekuensinya: client S3 memakai path-style dan region `garage`, dan Garage tidak membuat bucket/kunci dari env, jadi perlu skrip bootstrap sekali jalan (`garage layout assign` + `layout apply`, `bucket create`, `key create`, `bucket allow`) yang idempoten. Dua objek per upload: `original/` (tidak pernah dilayani langsung) dan `preview/` (sudah ber-watermark). Preview juga disajikan lewat presigned URL berumur pendek. Endpoint S3 Garage diekspos lewat Caddy di host publik, dan API menandatangani presigned URL dengan host publik itu (signature SigV4 mengikat host).
 - **Hosting:** satu VPS dengan Docker Compose dan reverse proxy ber-TLS (Caddy). *Usulanku*, builder boleh mengganti.
 
-Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`, `tokio`, `argon2` (password), `image` + `imageproc` + `ab_glyph` (watermark), `sha2` (hash), `aws-sdk-s3` atau `rust-s3` (MinIO/R2 + presign), `reqwest` (Midtrans dan LLM), `serde`, `uuid`, `rand` (token).
+Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`, `tokio`, `argon2` (password), `image` + `imageproc` + `ab_glyph` (watermark), `sha2` (hash), `aws-sdk-s3` atau `rust-s3` (Garage + presign), `reqwest` (Midtrans dan LLM), `serde`, `uuid`, `rand` (token).
 
 ## 6. Pengguna dan akses
 
