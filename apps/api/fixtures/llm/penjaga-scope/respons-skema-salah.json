@@ -1,0 +1,6 @@
+{
+  "permintaan": [
+    { "id": "p1", "label": "revisi", "alasan": "Perbaikan warna.", "usulan_harga": null },
+    { "id": "p3", "label": "di_luar_scope", "alasan": "Stiker tidak termasuk.", "usulan_harga": 155500 }
+  ]
+}

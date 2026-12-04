@@ -1,0 +1,81 @@
+# Sealed
+
+Web app yang menjaga kesepakatan antara freelancer kreatif lokal dan klien, dari brief sampai lunas.
+
+## Pihak
+
+**Klien**:
+Pihak yang memesan pekerjaan. Semua aksinya di proyek terjadi lewat link proyek, baik ia punya akun maupun tidak.
+_Avoid_: pemegang link, pembeli, UMKM (sebagai istilah peran)
+
+**Freelancer**:
+Pihak yang mengerjakan proyek dan selalu punya akun.
+_Avoid_: kreator, vendor
+
+## Papan Brief
+
+**Brief**:
+Kebutuhan pekerjaan yang diposting Klien di Papan agar Freelancer bisa menawar. Brief tertutup begitu Klien memilih satu Penawaran.
+_Avoid_: lowongan, job, request
+
+**Penawaran**:
+Usulan harga, durasi, dan kuota Putaran dari Freelancer untuk satu Brief.
+_Avoid_: bid, offer (di UI), proposal
+
+## Kesepakatan
+
+**Kontrak**:
+Kesepakatan awal proyek: 8 butir scope, milestone, dan kuota Putaran. Kontrak terkunci setelah Klien menyetujuinya.
+_Avoid_: kesepakatan, scope (sebagai nama dokumen)
+
+**Addendum**:
+Perubahan atas Kontrak yang lahir dari respons Klien terhadap satu Paket Revisi, dan hanya ada jika Klien menyetujui minimal satu item. Addendum menempel ke Milestone tempat Paket Revisi itu dikirim.
+_Avoid_: amandemen, perubahan kontrak
+
+## Revisi
+
+**Permintaan**:
+Satu pin di gambar preview atau satu catatan umum dari Klien.
+_Avoid_: item, pin (sebagai istilah umum), revisi
+
+**Paket Revisi**:
+Kumpulan Permintaan yang dikirim Klien sekaligus untuk satu Milestone yang belum disetujui. Pin-nya boleh tersebar di beberapa file dalam Milestone itu.
+_Avoid_: revisi, ronde
+
+**Putaran**:
+Satuan kuota revisi. Satu Paket Revisi memakai paling banyak satu Putaran. Kuota dihitung per proyek.
+_Avoid_: kuota (sebagai satuan), revisi
+
+**Dalam scope / Di luar scope**:
+Label final setiap Permintaan. Dalam scope berarti perbaikan atas hal yang sudah disepakati. Di luar scope berarti pekerjaan baru yang butuh Addendum.
+_Avoid_: revisi (sebagai label), di_luar_kesepakatan
+
+## Pekerjaan dan pembayaran
+
+**Milestone**:
+Tahap pekerjaan di Kontrak yang punya satu Tagihan. Milestone terkunci setelah Klien menyetujuinya.
+_Avoid_: tahap, fase
+
+**Tagihan**:
+Kewajiban bayar atas satu Milestone atau satu Addendum.
+_Avoid_: invoice (di UI), bill
+
+**Pembayaran**:
+Satu transaksi QRIS yang melunasi semua Tagihan milik satu Milestone, termasuk Tagihan Addendum yang menempel padanya.
+_Avoid_: order, transaksi, payment
+
+**Ditolak**:
+Status Permintaan yang tidak disetujui Klien, baik pekerjaan di luar scope maupun Permintaan dalam scope yang biaya Putaran tambahannya ditolak. Freelancer tidak wajib mengerjakannya.
+_Avoid_: dibatalkan
+
+## Bukti
+
+**Paket Bukti**:
+Linimasa peristiwa penting satu proyek yang saling terkait lewat hash, sehingga perubahan di belakang bisa ketahuan. Setiap proyek punya rantainya sendiri.
+_Avoid_: audit log, evidence log (di UI), riwayat
+
+## Demo
+
+**Salinan Demo**:
+Proyek demo milik satu pengunjung, dibuat dari data contoh yang sama dengan data seed, sehingga pengunjung tidak saling bertabrakan.
+_Avoid_: sandbox (itu mode pembayaran), clone, demo project
