@@ -93,7 +93,7 @@ Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`
 
 1. **Posting brief:** kategori (hanya **Desain grafis, Ilustrasi, Edit foto produk**), judul, deskripsi, anggaran (angka), tenggat (tanggal), dan kota.
 2. **Pemeriksaan brief (satu panggilan AI saat submit):**
-   - **Filter joki:** daftar kata dicek *dulu* tanpa AI (skripsi, tugas kuliah, makalah, push rank, joki, followers, dst.). Jika cocok, brief ditolak dengan pesan alasan. AI juga diminta menandai indikasi joki yang tidak tertangkap daftar kata.
+   - **Filter joki:** daftar kata dicek *dulu* tanpa AI (skripsi, tugas kuliah, makalah, push rank, joki, followers, dst.). Jika cocok, brief ditolak dengan pesan alasan. AI juga diminta menandai indikasi joki yang tidak tertangkap daftar kata; jika AI menandainya, brief juga ditolak dengan alasan dari AI, tanpa override.
    - **Butir yang kurang:** AI memetakan isi brief ke 8 butir template scope (bagian 8) dan mengembalikan daftar butir yang kosong. Klien melihatnya sebagai checklist ("Belum disebut: format file, kuota revisi"), bisa melengkapi, atau tetap memposting.
 3. **Papan:** daftar brief terbuka, dengan filter kategori dan kota. Halaman detail brief menampilkan tombol "Ajukan penawaran" untuk freelancer.
 4. **Penawaran:** harga total, durasi (hari), kuota revisi, harga per revisi tambahan, satu catatan, dan satu link/gambar portofolio.
@@ -101,27 +101,29 @@ Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`
 
 ### Fase B — Penjaga Kesepakatan
 
-6. **Kontrak:** berisi 8 butir scope, milestone, kuota revisi, dan harga revisi tambahan. Default milestone 2 tahap (50% konsep dipilih, 50% final), bisa disunting. Kedua pihak menekan "Setuju". Setelah itu kontrak terkunci; perubahan hanya lewat addendum.
+6. **Kontrak:** berisi 8 butir scope, milestone, kuota revisi, dan harga revisi tambahan. Default milestone 2 tahap (50% konsep dipilih, 50% final), bisa disunting. "Kirim kontrak" oleh Freelancer dihitung sebagai persetujuan Freelancer, dan sejak itu kontrak hanya bisa dibaca. Sebelum Klien setuju, Freelancer boleh "Tarik kembali" untuk menyunting. Persetujuan Klien langsung mengunci kontrak; perubahan setelahnya hanya lewat Addendum.
 7. **Upload hasil per milestone:** freelancer mengunggah gambar (PNG/JPG). Server menyimpan file asli secara privat dan membuat preview ber-watermark (teks diagonal berulang "Sealed · PREVIEW · {nama proyek}", resolusi dikecilkan). File non-gambar (SVG, PDF, ZIP) boleh diunggah sebagai lampiran final; klien hanya melihat nama file dan statusnya terkunci, tanpa preview.
-8. **Revisi Terkumpul:** klien menaruh pin di gambar preview (koordinat x,y relatif 0–1) dan mengetik komentar per pin, ditambah catatan umum opsional. Semua dikirim sebagai **satu paket revisi**.
-9. **Penjaga Scope (berjalan saat paket revisi dikirim, satu panggilan AI per paket):** setiap pin dan catatan umum diberi label:
-   - `revisi` — perbaikan atas deliverable yang disepakati.
-   - `di_luar_kesepakatan` — pekerjaan baru (misalnya stiker, padahal kontrak menyebut stiker di "Tidak termasuk"). Disertai alasan singkat yang merujuk butir kontrak dan **usulan harga** berdasarkan harga penawaran freelancer itu sendiri.
-   
-   Paket berlabel `revisi` mengurangi kuota sebesar 1 putaran (satu paket = satu putaran, berapa pun jumlah pinnya). Jika kuota sudah habis, putaran itu dikenai harga revisi tambahan dari kontrak.
-10. **Konfirmasi freelancer:** freelancer melihat label AI sebagai saran. Ia bisa mengubah label setiap item dan menetapkan harga final, lalu mengirimkannya ke klien. AI tidak pernah mengirim apa pun langsung ke klien.
-11. **Persetujuan klien:** untuk item di luar kesepakatan dan revisi berbayar, klien memilih **Setuju** (terbentuk addendum dan tagihan) atau **Tolak** (item dibatalkan dan tercatat). Item `revisi` dalam kuota langsung dikerjakan.
-12. **Tagihan QRIS:** tagihan dibuat untuk setiap milestone dan setiap addendum. Klien membuka halaman tagihan dan QR tampil (Midtrans Core API `payment_type: qris`, sandbox). Webhook memverifikasi signature, lalu status berubah menjadi lunas.
-13. **Buka file:** ketika **semua tagihan proyek lunas** dan milestone final sudah diunggah, tombol unduh file asli muncul. Unduhan memakai presigned URL berumur pendek yang dibuat API setelah mengecek status. *Usulanku:* unlock dilakukan per proyek, bukan per milestone, karena lebih sederhana dan sesuai alur video.
-14. **Paket Bukti:** setiap peristiwa penting ditulis ke `evidence_logs` sebagai rantai hash. Peristiwa itu meliputi kontrak disetujui, file diunggah (beserta sha256 file asli), paket revisi dikirim, label final, addendum disetujui/ditolak, dan tagihan lunas. Rumusnya: `hash = sha256(prev_hash || jenis || payload_json || waktu)`. Halaman Paket Bukti menampilkan linimasa beserta hash, tombol "Verifikasi rantai" (menghitung ulang di server), dan ekspor PDF.
+8. **Paket Revisi:** Klien menaruh pin di gambar preview (koordinat x,y relatif 0–1) dan mengetik komentar per pin, ditambah catatan umum opsional. Setiap pin atau catatan adalah satu **Permintaan**. Semuanya dikirim sekaligus sebagai **satu Paket Revisi**. Paket hanya bisa dikirim untuk Milestone berstatus `dikirim`, dan pin-nya boleh tersebar di beberapa file dalam Milestone itu.
+9. **Penjaga Scope (async, satu panggilan AI per paket):** setelah Paket Revisi tersimpan, API menjalankan AI lewat `tokio::spawn`, dan Klien langsung melihat "Terkirim". Setiap Permintaan diberi label:
+   - `dalam_scope`: perbaikan atas deliverable yang disepakati.
+   - `di_luar_scope`: pekerjaan baru (misalnya stiker, padahal kontrak menyebut stiker di "Tidak termasuk"). Disertai alasan singkat yang merujuk butir kontrak dan **usulan harga** yang dibulatkan ke Rp10.000. Harga diusulkan AI berdasarkan harga penawaran, butir kontrak, dan isi Permintaan; tidak ada rumus di kode.
+
+   Paket yang punya minimal satu Permintaan `dalam_scope` memakai 1 **Putaran** dari kuota (satu paket = satu Putaran, berapa pun jumlah pinnya). Jika kuota sudah habis, Putaran itu dikenai harga revisi tambahan dari kontrak.
+10. **Konfirmasi Freelancer:** Freelancer melihat label AI sebagai saran. Ia bisa mengubah label setiap Permintaan dan menetapkan harga final, lalu mengirimkannya ke Klien. AI tidak pernah mengirim apa pun langsung ke Klien. Klien hanya melihat label final, alasan, dan harga final; label asli AI hanya tampil di sisi Freelancer dan di Paket Bukti.
+11. **Persetujuan Klien:** untuk Permintaan `di_luar_scope` dan biaya Putaran tambahan, Klien memilih **Setuju** atau **Tolak** per item. Jika minimal satu item disetujui, terbentuk **satu Addendum** untuk paket itu beserta satu Tagihan. Item yang ditolak berstatus `ditolak` dan tercatat di Paket Bukti. Jika biaya Putaran tambahan ditolak, semua Permintaan `dalam_scope` di paket itu ikut `ditolak` dan Putaran tidak terpakai. Jika semua Permintaan `dalam_scope` dan kuota masih ada, langkah ini dilewati.
+12. **Tagihan dan Pembayaran QRIS:** satu Tagihan dibuat untuk setiap Milestone dan setiap Addendum. Satu **Pembayaran** (satu QR, satu order Midtrans) melunasi semua Tagihan milik satu Milestone, termasuk Tagihan Addendum yang menempel padanya. Nominal dikunci saat QR dibuat. Klien membuka halaman tagihan dan QR tampil (Midtrans Core API `payment_type: qris`, sandbox). Webhook memverifikasi signature, lalu status berubah menjadi lunas.
+13. **Buka file:** ketika **Milestone final disetujui Klien dan semua Tagihan proyek lunas**, tombol unduh file asli muncul. Unduhan memakai presigned URL berumur pendek yang dibuat API setelah mengecek status. Unlock dilakukan per proyek, bukan per Milestone.
+14. **Paket Bukti:** setiap peristiwa penting ditulis ke `evidence_logs` sebagai rantai hash. Peristiwa itu meliputi kontrak disetujui, file diunggah (beserta sha256 file asli), paket revisi dikirim, label final, addendum disetujui/ditolak, dan tagihan lunas. Rumusnya: `hash = sha256(prev_hash || jenis || payload_json || waktu)`. Rantai dibuat per proyek, bukan global. Halaman Paket Bukti menampilkan linimasa beserta hash, tombol "Verifikasi rantai" (menghitung ulang di server), dan ekspor PDF.
 
 ### Aturan detail (diputuskan saat review; ditandai "usulanku")
 
-- **Milestone dan tagihan (usulanku):** freelancer mengunggah hasil lalu menekan "Kirim milestone". Klien menekan "Setujui milestone". Untuk milestone konsep, klien sekaligus memilih satu gambar sebagai konsep terpilih; tidak ada layar terpisah, cukup tombol "Pilih" di setiap preview. Persetujuan itu menerbitkan tagihan milestone tersebut. Milestone berikutnya bisa dikerjakan sebelum tagihan sebelumnya lunas.
-- **Satu QR untuk beberapa tagihan (usulanku):** halaman tagihan menampilkan semua tagihan yang belum lunas, dan klien membayar sekaligus dengan satu QR (satu order Midtrans → banyak `invoices`). Di video, milestone 1 dibayar di luar kamera; di akhir, satu QR melunasi milestone final + addendum stiker.
-- **Kuota revisi per proyek (usulanku):** kuota berlaku untuk seluruh proyek, bukan per milestone. Setiap paket revisi terikat ke satu file (versi) yang di-pin.
-- **Paket campuran (usulanku):** paket memakai 1 putaran jika minimal satu item berlabel final `revisi`. Item `di_luar_kesepakatan` tidak memakai kuota. Jika kuota sudah habis, biaya revisi tambahan menjadi satu item addendum per paket, dan ditagih lewat jalur addendum yang sama.
-- **Addendum menambah deliverable (usulanku):** addendum yang disetujui menambah butir ke milestone final. File asli terbuka jika semua tagihan lunas **dan** freelancer sudah menekan "Tandai selesai" pada milestone final.
+- **Status Milestone:** `dikerjakan → dikirim → disetujui`. Freelancer mengunggah hasil lalu menekan "Kirim milestone". Klien hanya bisa menyetujui atau mengirim Paket Revisi saat statusnya `dikirim`. Setelah Paket Revisi selesai, status kembali ke `dikerjakan`. Status `disetujui` mengunci Milestone. Untuk Milestone konsep, Klien sekaligus memilih satu gambar sebagai konsep terpilih lewat tombol "Pilih" di setiap preview, tanpa layar terpisah. Persetujuan menerbitkan Tagihan Milestone itu. Milestone berikutnya bisa dikerjakan sebelum Tagihan sebelumnya lunas.
+- **Status Paket Revisi:** `menunggu_label → menunggu_freelancer → menunggu_klien → selesai`. Jika semua Permintaan `dalam_scope` dan kuota masih ada, status melompat dari `menunggu_freelancer` ke `selesai`. Saat API start, paket yang masih `menunggu_label` langsung diberi label cadangan.
+- **Pembayaran per Milestone:** halaman tagihan mengelompokkan Tagihan per Milestone. Di video, Milestone konsep dibayar di luar kamera; di akhir, satu QR melunasi Milestone final + Addendum stiker.
+- **Kuota per proyek:** kuota Putaran berlaku untuk seluruh proyek, bukan per Milestone.
+- **Paket campuran:** paket memakai 1 Putaran jika minimal satu Permintaan berlabel final `dalam_scope`. Permintaan `di_luar_scope` tidak memakai kuota. Jika kuota sudah habis, biaya Putaran tambahan menjadi satu item di Addendum paket itu.
+- **Addendum menempel ke Milestone:** Addendum menempel ke Milestone tempat Paket Revisinya dikirim, dan menambah butir ke Milestone itu. Klien baru bisa menyetujui Milestone setelah butir Addendum dikirim.
+- **Semua aksi Klien lewat `/p/{token}`:** Klien yang punya akun melihat daftar proyek di dashboard, dan setiap proyek menautkan ke link token-nya. Tidak ada jalur aksi kedua.
 
 **Jalur pintas:** alurnya mulai dari langkah 6. Freelancer membuat proyek dan mengisi kontrak sendiri, lalu mengirim link.
 
@@ -160,7 +162,9 @@ Data seed menyediakan akun klien, tiga freelancer berportofolio, dan brief conto
 
 ### Mode coba untuk juri (diputuskan user)
 
-- **Tombol "Coba demo"** di beranda: setiap pengunjung mendapat **salinan baru** proyek demo milik sendiri (klien + freelancer demo, brief, penawaran, kontrak, dan upload contoh), sehingga juri tidak saling bertabrakan. Pengunjung bisa berpindah peran (klien ↔ freelancer) di proyek salinannya. Salinan lama dihapus otomatis, misalnya setelah 24 jam (usulanku).
+- **Tombol "Coba demo"** di beranda: setiap pengunjung mendapat **Salinan Demo** miliknya sendiri, sehingga juri tidak saling bertabrakan. Salinan dimulai dari brief yang sudah diposting dengan 3 Penawaran; juri memilih penawaran lalu menjalani alur penuh. Brief salinan tidak tampil di Papan publik. Halaman upload Freelancer punya tombol "Pakai gambar contoh". Salinan dihapus otomatis setelah 24 jam.
+- **Berpindah peran:** saat salinan dibuat, server membuat akun Freelancer sementara + sesi cookie, lalu menyimpan link `/p/{token}` Klien di sesi itu. Header menampilkan toggle "Lihat sebagai: Klien | Freelancer" yang berpindah antara dua URL tersebut, tanpa jalur khusus.
+- **Satu fungsi seed:** `seed_demo()` dipakai untuk data seed awal (akun tetap yang dicantumkan di README) dan untuk Salinan Demo. Data akun seed direset setiap kali API start dan sekali sehari. README menulis: "Untuk mencoba alur penuh, pakai tombol Coba demo; akun seed bisa sudah dipakai juri lain."
 - **Tombol "Simulasikan bayar"** di halaman tagihan, **hanya muncul saat `PAYMENT_MODE=sandbox`**. Tombol ini memanggil jalur pelunasan yang sama dengan webhook (status lunas, catatan di Paket Bukti, aturan unlock), jadi tidak ada jalan pintas yang membuka file tanpa status lunas. QR Midtrans sandbox tetap tampil di sebelahnya.
 - Halaman tagihan memasang label jelas: "Mode uji (sandbox), tidak ada uang sungguhan". README dan video menjelaskan alasannya: mode produksi butuh verifikasi merchant, dan versi produksi memakai sub-akun per freelancer. Rulebook tidak mengatur soal payment gateway.
 - README mencantumkan cara memakai mode coba.
@@ -173,7 +177,8 @@ Data seed menyediakan akun klien, tiga freelancer berportofolio, dan brief conto
 
 - Dua tugas: **pemeriksaan brief** dan **Penjaga Scope**. Keduanya meminta output JSON terstruktur yang divalidasi oleh API, dan semua prompt berbahasa Indonesia.
 - Input Penjaga Scope: 8 butir kontrak, addendum yang sudah ada, harga penawaran, sisa kuota, serta daftar item (pin dan catatan).
-- **Cadangan bila AI gagal atau timeout:** pemeriksaan brief jatuh ke filter kata + cek field kosong secara sederhana. Penjaga Scope jatuh ke label `revisi` untuk semua item, dengan pesan "AI tidak tersedia, silakan beri label manual". Kontrak tetap bisa disunting freelancer di langkah 10, jadi alur tidak pernah macet.
+- **Cadangan bila AI gagal atau timeout:** pemeriksaan brief jatuh ke filter kata + cek field kosong secara sederhana. Penjaga Scope jatuh ke label `dalam_scope` untuk semua Permintaan dengan harga kosong (wajib diisi Freelancer bila labelnya diubah), dengan pesan "AI tidak tersedia, silakan beri label manual". Label tetap bisa disunting Freelancer di langkah 10, jadi alur tidak pernah macet.
+- **Penjaga Scope async lewat `tokio::spawn`, bukan message broker (Kafka dsb.):** bebannya hanya satu panggilan per Paket Revisi, VPS-nya satu, dan tim harus bisa menjelaskan setiap komponen. Status disimpan di Postgres (lihat Status Paket Revisi).
 - Panggilan AI dibatasi per proyek dan per brief (misalnya maks 20/proyek) untuk menjaga kuota selama penjurian.
 - Penyedia LLM (Gemini atau Claude) diserahkan ke builder, dengan mempertimbangkan biaya dan kuota gratis.
 
@@ -181,6 +186,7 @@ Data seed menyediakan akun klien, tiga freelancer berportofolio, dan brief conto
 
 - Password di-hash dengan argon2. Cookie sesi httpOnly, Secure, SameSite=Lax.
 - Token proyek klien disimpan dalam bentuk hash. Seluruh rute `/p/{token}` hanya bisa membaca dan mengubah data proyek itu.
+- Risiko yang diterima untuk lomba: siapa pun yang memegang link bisa bertindak sebagai Klien. Tidak ada fitur ganti token; README mencatatnya sebagai pekerjaan produksi.
 - File asli tidak pernah mendapat URL sebelum semua tagihan lunas. Pengecekan dilakukan di API setiap kali presigned URL dibuat.
 - Webhook Midtrans diverifikasi dengan `signature_key` (SHA512 dari order_id + status_code + gross_amount + server key) dan dibuat idempoten.
 - Validasi upload: tipe dan ukuran (misalnya maks 20 MB).
