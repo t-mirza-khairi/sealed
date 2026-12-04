@@ -6,10 +6,15 @@
 
 use std::sync::Arc;
 
-use axum::{body::Body, http::Request, Router};
+use axum::{
+    body::Body,
+    http::{header, Request},
+    Router,
+};
 use http_body_util::BodyExt;
 use sealed_api::{llm::FakeLlm, payment::FakePayment, AppState, Config};
 use serde_json::Value;
+use std::sync::atomic::{AtomicU32, Ordering};
 use tower::ServiceExt;
 
 pub struct TestApp {
@@ -51,16 +56,64 @@ impl TestApp {
     }
 
     pub async fn get(&self, uri: &str) -> (u16, Value) {
-        let res = self
-            .router()
-            .oneshot(Request::get(uri).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        let status = res.status().as_u16();
-        let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        (
-            status,
-            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
-        )
+        let res = self.kirim("GET", uri, None, None).await;
+        (res.status, res.body)
     }
+
+    /// Kirim request JSON (opsional dengan cookie); kembalikan status, `Set-Cookie`, dan body.
+    pub async fn kirim(
+        &self,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+        cookie: Option<&str>,
+    ) -> Respons {
+        let mut req = Request::builder().method(method).uri(uri);
+        if let Some(c) = cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        let body = match body {
+            Some(v) => {
+                req = req.header(header::CONTENT_TYPE, "application/json");
+                Body::from(v.to_string())
+            }
+            None => Body::empty(),
+        };
+        let res = self.router().oneshot(req.body(body).unwrap()).await.unwrap();
+        let status = res.status().as_u16();
+        let set_cookie = res
+            .headers()
+            .get(header::SET_COOKIE)
+            .map(|v| v.to_str().unwrap().to_owned());
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        Respons {
+            status,
+            set_cookie,
+            body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        }
+    }
+}
+
+pub struct Respons {
+    pub status: u16,
+    pub set_cookie: Option<String>,
+    pub body: Value,
+}
+
+impl Respons {
+    /// Pasangan `nama=nilai` dari `Set-Cookie`, siap dikirim balik di header `Cookie`.
+    pub fn cookie(&self) -> String {
+        let sc = self.set_cookie.as_deref().expect("tidak ada Set-Cookie");
+        sc.split(';').next().unwrap().to_owned()
+    }
+}
+
+/// Email unik per tes karena semua tes berbagi satu Postgres.
+pub fn email_unik() -> String {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    format!("u{nanos}-{}@contoh.test", N.fetch_add(1, Ordering::Relaxed))
 }

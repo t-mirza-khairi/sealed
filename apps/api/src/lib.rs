@@ -1,3 +1,4 @@
+pub mod akun;
 pub mod llm;
 pub mod payment;
 
@@ -82,6 +83,7 @@ pub struct AppState {
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
+        .merge(akun::router())
         .with_state(state)
 }
 
