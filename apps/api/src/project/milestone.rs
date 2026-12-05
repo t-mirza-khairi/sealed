@@ -126,32 +126,51 @@ struct LockedMilestone {
     files: i64,
 }
 
-/// Kunci baris Milestone milik Freelancer ini agar upload dan "Kirim milestone" tidak berbalapan.
-/// 404 bila Milestone bukan bagian dari proyeknya.
-async fn lock(
-    tx: &mut sqlx::PgConnection,
+/// Baca Milestone milik Freelancer ini. Dengan `for_update`, barisnya dikunci agar upload dan
+/// "Kirim milestone" tidak berbalapan. 404 bila Milestone bukan bagian dari proyeknya.
+async fn fetch(
+    conn: &mut sqlx::PgConnection,
     user: &CurrentUser,
     project_id: i64,
     milestone_id: i64,
+    for_update: bool,
 ) -> Result<LockedMilestone, ApiError> {
-    sqlx::query_as(
+    let sql = format!(
         "SELECT m.status, p.contract_status, p.name AS project_name,
                 m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id)
                   AS is_final,
                 (SELECT count(*) FROM files WHERE milestone_id = m.id) AS files
          FROM milestones m JOIN projects p ON p.id = m.project_id
-         WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3
-         FOR UPDATE OF m",
-    )
-    .bind(milestone_id)
-    .bind(project_id)
-    .bind(user.id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Milestone tidak ditemukan.",
-    ))
+         WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3 {}",
+        if for_update { "FOR UPDATE OF m" } else { "" }
+    );
+    sqlx::query_as(&sql)
+        .bind(milestone_id)
+        .bind(project_id)
+        .bind(user.id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(ApiError(
+            StatusCode::NOT_FOUND,
+            "Milestone tidak ditemukan.",
+        ))
+}
+
+/// Syarat unggah hasil; diperiksa sebelum memproses file dan diulang di dalam transaksi.
+fn check_uploadable(m: &LockedMilestone) -> Result<(), ApiError> {
+    if m.contract_status != "approved" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Hasil baru bisa diunggah setelah Kontrak disetujui Klien.",
+        ));
+    }
+    if m.status != "in_progress" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Hasil hanya bisa diunggah saat Milestone sedang dikerjakan.",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -194,26 +213,22 @@ pub async fn upload(
         }
     };
 
-    let mut tx = s.db.begin().await?;
+    // Pemrosesan file dan kiriman ke Garage berjalan tanpa memegang koneksi DB; transaksi
+    // dibuka sesudahnya dan hanya berisi kunci, periksa ulang, dan penulisan.
+    let m = fetch(
+        &mut *s.db.acquire().await?,
+        &user,
+        project_id,
+        milestone_id,
+        false,
+    )
+    .await?;
+    check_uploadable(&m)?;
     let LockedMilestone {
-        status,
-        contract_status,
         project_name,
         is_final,
         ..
-    } = lock(&mut tx, &user, project_id, milestone_id).await?;
-    if contract_status != "approved" {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "Hasil baru bisa diunggah setelah Kontrak disetujui Klien.",
-        ));
-    }
-    if status != "in_progress" {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "Hasil hanya bisa diunggah saat Milestone sedang dikerjakan.",
-        ));
-    }
+    } = m;
 
     let preview = if is_image {
         let (bytes, project_name) = (bytes.clone(), project_name.clone());
@@ -244,13 +259,15 @@ pub async fn upload(
     let base = format!("{project_id}/{milestone_id}/{}", link::new_token());
     let original_key = format!("original/{base}");
     let preview_key = preview.as_ref().map(|_| format!("preview/{base}.jpg"));
-    // shortcut: bila INSERT atau Paket Bukti gagal setelah ini, objek tertinggal tanpa baris;
-    // tambahkan pembersihan objek yatim bila bucket mulai membengkak.
+    // shortcut: bila pemeriksaan ulang, INSERT, atau Paket Bukti gagal setelah ini, objek
+    // tertinggal tanpa baris; tambahkan pembersihan objek yatim bila bucket mulai membengkak.
     put(&s, &original_key, bytes.to_vec(), None).await?;
     if let (Some(key), Some(jpg)) = (&preview_key, preview) {
         put(&s, key, jpg, Some("image/jpeg")).await?;
     }
 
+    let mut tx = s.db.begin().await?;
+    check_uploadable(&fetch(&mut tx, &user, project_id, milestone_id, true).await?)?;
     let kind = if is_image { "image" } else { "attachment" };
     let size = bytes.len() as i64;
     let file_id: i64 = sqlx::query_scalar(
@@ -322,7 +339,7 @@ pub async fn submit(
 ) -> Result<Json<Vec<MilestoneView>>, ApiError> {
     let mut tx = s.db.begin().await?;
     let LockedMilestone { status, files, .. } =
-        lock(&mut tx, &user, project_id, milestone_id).await?;
+        fetch(&mut tx, &user, project_id, milestone_id, true).await?;
     if status != "in_progress" {
         return Err(ApiError(
             StatusCode::CONFLICT,

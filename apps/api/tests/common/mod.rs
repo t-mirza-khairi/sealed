@@ -17,6 +17,7 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tower::ServiceExt;
 
+#[derive(Clone)]
 pub struct TestApp {
     pub state: AppState,
     pub llm: Arc<FakeLlm>,

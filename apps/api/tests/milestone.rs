@@ -346,3 +346,63 @@ async fn upload_writes_file_uploaded_event_with_original_sha256() {
     assert_eq!(payload["sha256"], expected);
     assert_eq!(payload["name"], "foto.jpg");
 }
+
+#[tokio::test]
+async fn upload_stores_file_before_locking_milestone_and_rechecks_status() {
+    let app = common::app().await;
+    let p = approved_project(&app).await;
+    let m = p.milestones[0];
+    // Tahan kunci Milestone seperti "Kirim milestone" yang sedang berjalan.
+    let mut held = app.state.db.begin().await.unwrap();
+    sqlx::query("SELECT id FROM milestones WHERE id = $1 FOR UPDATE")
+        .bind(m)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+
+    let task = {
+        let (app, cookie, id) = (app.clone(), p.cookie.clone(), p.id);
+        tokio::spawn(async move {
+            upload(&app, &cookie, id, m, "c.png", fixture("concept-1.png")).await
+        })
+    };
+
+    // File asli sudah sampai di Garage walau kunci Milestone masih dipegang pihak lain:
+    // pemrosesan tidak menunggu, apalagi menahan, koneksi DB.
+    let prefix = format!("original/{}/{m}/", p.id);
+    let mut stored = false;
+    for _ in 0..100 {
+        let list = app
+            .state
+            .s3
+            .list_objects_v2()
+            .bucket(&app.state.bucket)
+            .prefix(&prefix)
+            .send()
+            .await
+            .unwrap();
+        if list.key_count().unwrap_or(0) > 0 {
+            stored = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert!(
+        stored,
+        "file asli belum dikirim ke Garage saat Milestone terkunci"
+    );
+    assert!(!task.is_finished());
+
+    sqlx::query("UPDATE milestones SET status = 'submitted' WHERE id = $1")
+        .bind(m)
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    held.commit().await.unwrap();
+
+    let (status, body) = task.await.unwrap();
+    assert_eq!(status, 409, "{body}");
+    assert!(body["message"].is_string());
+    let (_, body) = app.get(&format!("/api/p/{}", p.token)).await;
+    assert_eq!(body["milestones"][0]["files"].as_array().unwrap().len(), 0);
+}
