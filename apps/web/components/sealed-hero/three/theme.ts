@@ -10,6 +10,9 @@ export type HeroTheme = {
   cardInk: string;
   cardMuted: string;
   signatureInk: string;
+  cork: string;
+  boardWood: string;
+  pinHead: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -42,6 +45,9 @@ export const HERO_THEME = {
     cardInk: "#1c1917",
     cardMuted: "#575049",
     signatureInk: "#1e3a8a",
+    cork: "#c4935c",
+    boardWood: "#8a6440",
+    pinHead: "#b3261e",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -72,6 +78,9 @@ export const HERO_THEME = {
     cardInk: "#f5f0e8",
     cardMuted: "#c2b8ac",
     signatureInk: "#a9bdf5",
+    cork: "#6e4f33",
+    boardWood: "#4a3626",
+    pinHead: "#f0776c",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",

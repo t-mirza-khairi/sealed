@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BRIEF_BOARD_BOX,
   CARD_BOXES,
   KEY_LIGHT,
   KEY_LIGHT_THREE,
@@ -535,6 +536,7 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
     const pose = poseAt(p, variant);
     const cards: ReadonlyArray<readonly [string, CardBox, ElementPose]> = [
       ["brief", CARD_BOXES.brief, pose.brief],
+      ["briefBoard", BRIEF_BOARD_BOX, pose.brief],
       ["offers[0]", CARD_BOXES.offers[0], pose.offers[0]],
       ["offers[1]", CARD_BOXES.offers[1], pose.offers[1]],
       ["offers[2]", CARD_BOXES.offers[2], pose.offers[2]],
@@ -569,8 +571,8 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
 
-      // Lembar Kontrak setinggi A4 (top: -10): tepi atas/bawahnya juga harus muat di layar 375×667.
-      if (name === "contract") {
+      // Lembar Kontrak (A4) dan papan Brief menjulang ke atas: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (name === "contract" || name === "briefBoard") {
         const ys = [
           [0, 0],
           [box.width, 0],
@@ -581,7 +583,7 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         const maxY = Math.max(...ys);
         assert.ok(
           minY >= 0 && maxY <= MOBILE_VIEWPORT_HEIGHT,
-          `3D contract overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
+          `3D ${name} overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
         );
       }
     }
@@ -717,14 +719,14 @@ test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the
 
 test("elementToThree and boxSizeToThree convert CSS px/deg/y-down to three.js world units, radians, and y-up", () => {
   const [w, h] = boxSizeToThree(CARD_BOXES.brief);
-  assert.ok(Math.abs(w - 2.6) < 1e-9);
-  assert.ok(Math.abs(h - 1.2) < 1e-9);
+  assert.ok(Math.abs(w - 2.1) < 1e-9);
+  assert.ok(Math.abs(h - 1.68) < 1e-9);
 
-  // Brief box: left=20, top=30, width=260, height=120 -> CSS center relative to 300x300 is (0, -60).
-  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.6, 0).
+  // Brief box: left=45, top=-26, width=210, height=168 -> CSS center relative to 300x300 is (0, -92).
+  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.92, 0).
   const brief0 = elementToThree(poseAt(0).brief, CARD_BOXES.brief);
   assert.equal(brief0.position[0], 0);
-  assert.ok(Math.abs(brief0.position[1] - 0.6) < 1e-9);
+  assert.ok(Math.abs(brief0.position[1] - 0.92) < 1e-9);
   assert.equal(brief0.position[2], 0);
   assert.equal(brief0.opacity, 1);
 

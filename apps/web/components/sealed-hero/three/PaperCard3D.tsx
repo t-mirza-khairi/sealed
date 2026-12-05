@@ -14,7 +14,13 @@ import {
   type ScenePose,
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
-import { applyOpacityTree, createCurledPaperGeometry, createPaperGeometry, getPaperTextures } from "./paperMaterial";
+import {
+  SHADOW_CAST_MIN_OPACITY,
+  applyOpacityTree,
+  createCurledPaperGeometry,
+  createPaperGeometry,
+  getPaperTextures,
+} from "./paperMaterial";
 
 function syncTransparency(mat: THREE.Material, opacity: number) {
   const transparent = opacity < 0.999;
@@ -129,7 +135,7 @@ export default function PaperCard3D({
     syncTransparency(materials[0], opacity);
     syncTransparency(materials[1], opacity);
     if (meshRef.current) {
-      meshRef.current.castShadow = opacity > 0.35;
+      meshRef.current.castShadow = opacity > SHADOW_CAST_MIN_OPACITY;
     }
 
     const content = contentRef.current;

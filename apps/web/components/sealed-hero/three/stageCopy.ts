@@ -1,5 +1,15 @@
 export const DEMO_QR_PAYLOAD = "SEALED-DEMO-INV-0001";
 
+export const BRIEF_CONTENT = {
+  eyebrow: "Brief · Papan Brief",
+  title: "Logo kedai Kopi Senja",
+  needsHeading: "Kebutuhan pekerjaan",
+  needs: ["Logo untuk kedai kopi", "File PNG dan SVG", "Palet warna brand"],
+  budget: 1_200_000,
+  budgetLabel: "Anggaran Rp1.200.000 · 7 hari",
+  client: "Klien: UMKM, Semarang",
+} as const;
+
 export const CONTRACT_CONTENT = {
   letterhead: "Sealed",
   reference: "No. KS-0001",
