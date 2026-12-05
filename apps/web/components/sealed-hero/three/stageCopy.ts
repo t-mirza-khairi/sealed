@@ -1,5 +1,22 @@
 export const DEMO_QR_PAYLOAD = "SEALED-DEMO-INV-0001";
 
+export const CONTRACT_CONTENT = {
+  letterhead: "Sealed",
+  reference: "No. KS-0001",
+  title: "Kontrak",
+  project: "Logo Kopi Senja",
+  scopeHeading: "Pasal 1 · Butir scope",
+  scope: ["3 konsep awal logo", "File PNG dan SVG", "Palet warna brand"],
+  moreScope: "+ 5 butir lain",
+  revisionQuota: "Pasal 2 · Kuota 3 Putaran",
+  milestones: "Pasal 3 · 2 Milestone",
+  signatures: [
+    { role: "Freelancer", name: "Raka Pratama", seed: 7 },
+    { role: "Klien", name: "Kopi Senja", seed: 23 },
+  ],
+  stampLabel: "Terkunci",
+} as const;
+
 export const ADDENDUM_CONTENT = {
   label: "Addendum #1",
   title: "Desain stiker",

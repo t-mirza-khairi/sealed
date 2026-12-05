@@ -9,6 +9,7 @@ export type HeroTheme = {
   paperSheen: string;
   cardInk: string;
   cardMuted: string;
+  signatureInk: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -40,6 +41,7 @@ export const HERO_THEME = {
     paperSheen: "#fffdf8",
     cardInk: "#1c1917",
     cardMuted: "#575049",
+    signatureInk: "#1e3a8a",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -69,6 +71,7 @@ export const HERO_THEME = {
     paperSheen: "#ffeed6",
     cardInk: "#f5f0e8",
     cardMuted: "#c2b8ac",
+    signatureInk: "#a9bdf5",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",

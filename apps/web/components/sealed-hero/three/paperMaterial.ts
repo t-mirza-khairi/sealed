@@ -48,6 +48,43 @@ export function createPaperGeometry(
   return geom;
 }
 
+/** Bagian bawah lembar yang ikut melengkung (fraksi tinggi). */
+export const PAPER_CURL_SPAN = 0.16;
+
+/**
+ * Angkat z lembar di titik (x, y): nol di atas `PAPER_CURL_SPAN`, naik kuadratik ke tepi bawah,
+ * sedikit lebih tinggi di sudut kanan agar terasa seperti kertas yang ujungnya terangkat.
+ * Dipakai juga untuk menaruh teks/tinta di atas permukaan yang melengkung.
+ */
+export function paperCurlZ(x: number, y: number, width: number, height: number, curl: number): number {
+  const v = y / height + 0.5;
+  const s = Math.max(0, Math.min(1, (PAPER_CURL_SPAN - v) / PAPER_CURL_SPAN));
+  if (s === 0) return 0;
+  const u = Math.max(0, Math.min(1, x / width + 0.5));
+  return curl * s * s * (0.6 + 0.4 * u);
+}
+
+/**
+ * Lembar kertas bersegmen (sudut tajam seperti A4) yang tepi bawahnya melengkung lewat `paperCurlZ`.
+ * Tebal sama dengan `createPaperGeometry`; group 0 = muka depan & belakang, group 1 = sisi tebal.
+ */
+export function createCurledPaperGeometry(
+  width: number,
+  height: number,
+  curl: number,
+  segments: readonly [number, number] = [12, 24],
+): THREE.BufferGeometry {
+  const geom = new THREE.BoxGeometry(width, height, PAPER_THICKNESS, segments[0], segments[1], 1);
+  // Urutan group BoxGeometry: +x, -x, +y, -y, +z, -z. Muka ±z memakai material kertas.
+  for (const [i, group] of geom.groups.entries()) group.materialIndex = i >= 4 ? 0 : 1;
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setZ(i, pos.getZ(i) + paperCurlZ(pos.getX(i), pos.getY(i), width, height, curl));
+  }
+  geom.computeVertexNormals();
+  return geom;
+}
+
 /** Geometri datar sisi belakang/lapisan kartu bertepi bulat dengan UV ternormalisasi [0, 1]. */
 export function createPaperBackGeometry(
   width: number,

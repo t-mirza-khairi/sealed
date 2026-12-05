@@ -21,7 +21,8 @@ export const CARD_BOXES = {
     { left: 75, top: 178, width: 150, height: 56 },
     { left: 290, top: 178, width: 150, height: 56 },
   ],
-  contract: { left: 20, top: 10, width: 260, height: 270 },
+  // Rasio A4 (1:1,414); pusat tetap di (150, 145) seperti kotak lama.
+  contract: { left: 40, top: -10, width: 220, height: 311 },
   addendum: { left: -150, top: 190, width: 170, height: 96 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
   // Lebar 220 agar rincian Tagihan muat di text-xs; tepi kanan tetap di 465.

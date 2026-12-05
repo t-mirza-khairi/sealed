@@ -41,8 +41,8 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 |---|---|
 | Judul Brief, anggaran, tenggat | `three/BriefCard3D.tsx` |
 | Tiga Penawaran (harga · Putaran) dan yang dipilih (`picked`) | `three/OfferCards3D.tsx` |
-| Judul Kontrak dan butir scope (`ITEMS`) | `three/ContractCard3D.tsx` |
 | Gambar dan nama di preview | `three/PreviewCard3D.tsx` dan `three/previewLayout.ts` |
+| Kop, judul, pasal, kuota Putaran, Milestone, dan pihak penanda tangan Kontrak (`CONTRACT_CONTENT`) | `three/stageCopy.ts` (dirender `ContractCard3D.tsx`) |
 | Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
 | Isi QR (`DEMO_QR_PAYLOAD` / `SEALED-DEMO-INV-0001`) | `three/stageCopy.ts`, `lib/hero-qr.ts`, dan `app/page.tsx` |
 | Caption tahap | `STEPS` di `timeline.ts` |
@@ -56,6 +56,15 @@ Saat mengganti konten:
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
 - **QR tetap dibuat di server.** Isinya berupa string demo, bukan link pembayaran sungguhan.
 - **Buat ulang poster setelah konten atau tema berubah**, agar poster cadangan tetap seragam dengan adegan 3D.
+
+## Benda nyata
+
+Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digambar di kode, bukan foto, gambar hasil AI, atau model glTF (lihat ADR 0006). Kontrak menjadi acuan gaya:
+
+- **Lembar kertas:** `createCurledPaperGeometry` di `three/paperMaterial.ts` membuat lembar bersudut tajam dan bersegmen yang tepi bawahnya melengkung (`paperCurlZ`), dengan tebal, serat, dan roughness yang sama dengan kartu lain. Aktifkan lewat prop `curl` di `PaperCard3D`. Taruh teks atau tinta di dekat tepi bawah dengan z dari `paperCurlZ` agar tidak tenggelam di lengkungan.
+- **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
+- **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
+- **Ukuran:** Kontrak memakai rasio A4 di `CARD_BOXES.contract`.
 
 ## Membuat ulang poster
 

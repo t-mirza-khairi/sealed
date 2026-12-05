@@ -14,7 +14,7 @@ import {
   type ScenePose,
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
-import { applyOpacityTree, createPaperGeometry, getPaperTextures } from "./paperMaterial";
+import { applyOpacityTree, createCurledPaperGeometry, createPaperGeometry, getPaperTextures } from "./paperMaterial";
 
 function syncTransparency(mat: THREE.Material, opacity: number) {
   const transparent = opacity < 0.999;
@@ -35,9 +35,12 @@ export default function PaperCard3D({
   pose,
   progress,
   variant,
+  curl,
   children,
 }: {
   box: CardBox;
+  /** Bila diisi, kartu jadi lembar bersudut tajam yang tepi bawahnya melengkung setinggi `curl`. */
+  curl?: number;
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
@@ -54,7 +57,10 @@ export default function PaperCard3D({
   poseRef.current = pose;
 
   const [cardW, cardH] = boxSizeToThree(box);
-  const geometry = useMemo(() => createPaperGeometry(cardW, cardH), [cardW, cardH]);
+  const geometry = useMemo(
+    () => (curl ? createCurledPaperGeometry(cardW, cardH, curl) : createPaperGeometry(cardW, cardH)),
+    [cardW, cardH, curl],
+  );
   const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
 
   const materials = useMemo(() => {
