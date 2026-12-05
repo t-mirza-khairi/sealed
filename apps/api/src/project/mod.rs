@@ -1,0 +1,184 @@
+//! Proyek dan Kontraknya. Freelancer bekerja lewat `/api/projects/*` dengan sesi login;
+//! Klien hanya lewat `/api/p/{token}` (ADR-0004).
+
+mod client;
+mod defaults;
+mod freelancer;
+mod link;
+mod milestone;
+
+use axum::{
+    extract::DefaultBodyLimit,
+    http::StatusCode,
+    routing::{get, post, put},
+    Router,
+};
+use serde::{Deserialize, Serialize};
+use sqlx::{types::Json, PgConnection};
+
+use crate::{error::ApiError, AppState};
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/api/projects", post(freelancer::create))
+        .route("/api/projects/{id}", get(freelancer::get))
+        .route(
+            "/api/projects/{id}/contract",
+            put(freelancer::update_contract),
+        )
+        .route("/api/projects/{id}/contract/send", post(freelancer::send))
+        .route(
+            "/api/projects/{id}/contract/withdraw",
+            post(freelancer::withdraw),
+        )
+        .route(
+            "/api/projects/{id}/milestones/{milestone_id}/files",
+            post(milestone::upload).layer(DefaultBodyLimit::max(milestone::MAX_UPLOAD)),
+        )
+        .route(
+            "/api/projects/{id}/milestones/{milestone_id}/submit",
+            post(milestone::submit),
+        )
+        .route("/api/p/{token}", get(client::get))
+        .route("/api/p/{token}/contract/approve", post(client::approve))
+}
+
+/// 8 butir scope Kontrak (dokumen desain bagian 8).
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scope {
+    pub deliverable: String,
+    pub initial_concepts: String,
+    pub format: String,
+    pub revision_quota: String,
+    pub milestones_payment: String,
+    pub deadline: String,
+    pub exclusions: String,
+    pub usage_rights: String,
+}
+
+#[derive(Serialize, Deserialize, sqlx::FromRow)]
+#[serde(deny_unknown_fields)]
+pub struct Milestone {
+    pub title: String,
+    pub percent: i32,
+}
+
+#[derive(Serialize)]
+pub struct Contract {
+    /// `draft`, `sent`, atau `approved`.
+    pub status: String,
+    pub price: i64,
+    pub scope: Scope,
+    pub milestones: Vec<Milestone>,
+    pub revision_quota: i32,
+    pub extra_revision_price: i64,
+    pub approved_name: Option<String>,
+    pub approved_at: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Project {
+    pub id: i64,
+    pub name: String,
+    pub category: String,
+    pub client_name: String,
+    pub client_whatsapp: Option<String>,
+    pub contract: Contract,
+}
+
+#[derive(sqlx::FromRow)]
+struct ProjectRow {
+    id: i64,
+    name: String,
+    category: String,
+    client_name: String,
+    client_whatsapp: Option<String>,
+    contract_status: String,
+    price: i64,
+    scope: Json<Scope>,
+    revision_quota: i32,
+    extra_revision_price: i64,
+    contract_approved_name: Option<String>,
+    contract_approved_at: Option<String>,
+}
+
+async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
+    let r: ProjectRow = sqlx::query_as(
+        r#"SELECT id, name, category, client_name, client_whatsapp, contract_status, price, scope,
+                  revision_quota, extra_revision_price, contract_approved_name,
+                  to_char(contract_approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                    AS contract_approved_at
+           FROM projects WHERE id = $1"#,
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    let milestones = sqlx::query_as(
+        "SELECT title, percent FROM milestones WHERE project_id = $1 ORDER BY position",
+    )
+    .bind(id)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(Project {
+        id: r.id,
+        name: r.name,
+        category: r.category,
+        client_name: r.client_name,
+        client_whatsapp: r.client_whatsapp,
+        contract: Contract {
+            status: r.contract_status,
+            price: r.price,
+            scope: r.scope.0,
+            milestones,
+            revision_quota: r.revision_quota,
+            extra_revision_price: r.extra_revision_price,
+            approved_name: r.contract_approved_name,
+            approved_at: r.contract_approved_at,
+        },
+    })
+}
+
+async fn replace_milestones(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestones: &[Milestone],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM milestones WHERE project_id = $1")
+        .bind(project_id)
+        .execute(&mut *conn)
+        .await?;
+    for (i, m) in milestones.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO milestones (project_id, position, title, percent) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(project_id)
+        .bind(i as i32)
+        .bind(&m.title)
+        .bind(m.percent)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+const MAX_PRICE: i64 = 1_000_000_000_000;
+
+/// Teks wajib: dipangkas, tidak kosong, paling banyak `max` karakter.
+fn required(v: &str, max: usize, msg: &'static str) -> Result<String, ApiError> {
+    let v = v.trim();
+    if v.is_empty() || v.chars().count() > max {
+        return Err(ApiError(StatusCode::BAD_REQUEST, msg));
+    }
+    Ok(v.to_owned())
+}
+
+fn check_price(price: i64) -> Result<(), ApiError> {
+    if !(1..=MAX_PRICE).contains(&price) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Harga harus lebih dari Rp0.",
+        ));
+    }
+    Ok(())
+}

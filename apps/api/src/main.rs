@@ -8,8 +8,10 @@ async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env()?;
     let state = AppState {
         db: sealed_api::connect_db(&cfg).await?,
-        s3: sealed_api::s3_client(&cfg),
+        s3: sealed_api::s3_client(&cfg, &cfg.s3_endpoint),
+        s3_public: sealed_api::s3_client(&cfg, &cfg.s3_public_endpoint),
         bucket: cfg.s3_bucket.clone(),
+        link_token_key: cfg.link_token_key,
         // shortcut: fake yang selalu gagal (alur memakai jalur cadangan) dan tanpa QRIS,
         // ganti dengan client LLM dan Midtrans asli di tiket Penjaga Scope dan Tagihan.
         llm: Arc::new(FakeLlm::default()),

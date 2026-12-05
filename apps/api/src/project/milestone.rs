@@ -1,0 +1,344 @@
+//! Milestone dan hasil unggahan Freelancer (dokumen desain bagian 7 langkah 7).
+//! File asli dan preview disimpan di bucket privat; yang keluar hanya presigned URL preview.
+
+use std::time::Duration;
+
+use aws_sdk_s3::{presigning::PresigningConfig, primitives::ByteStream};
+use axum::{
+    body::Bytes,
+    extract::{rejection::BytesRejection, Path, Query, State},
+    http::StatusCode,
+    Json,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sha2::{Digest, Sha256};
+
+use super::{link, required};
+use crate::{auth::CurrentUser, error::ApiError, evidence, watermark, AppState};
+
+pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
+const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
+
+#[derive(Serialize)]
+pub struct MilestoneView {
+    id: i64,
+    title: String,
+    percent: i32,
+    /// `in_progress`, `submitted`, atau `approved`.
+    status: String,
+    files: Vec<FileView>,
+}
+
+#[derive(Serialize)]
+pub struct FileView {
+    id: i64,
+    name: String,
+    /// `image` atau `attachment`.
+    kind: String,
+    /// Hanya untuk `image`. Lampiran tampil sebagai nama file terkunci tanpa URL.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preview_url: Option<String>,
+    /// File asli terkunci sampai syarat buka file terpenuhi.
+    locked: bool,
+}
+
+async fn presign(s: &AppState, key: &str) -> Result<String, ApiError> {
+    let cfg = PresigningConfig::expires_in(PREVIEW_TTL).map_err(|_| ApiError::internal())?;
+    let req = s
+        .s3_public
+        .get_object()
+        .bucket(&s.bucket)
+        .key(key)
+        .presigned(cfg)
+        .await
+        .map_err(|e| {
+            eprintln!("presign {key}: {e}");
+            ApiError::internal()
+        })?;
+    Ok(req.uri().to_owned())
+}
+
+#[derive(sqlx::FromRow)]
+struct FileRow {
+    id: i64,
+    milestone_id: i64,
+    name: String,
+    kind: String,
+    preview_key: Option<String>,
+}
+
+async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
+    let preview_url = match f.preview_key {
+        Some(k) => Some(presign(s, &k).await?),
+        None => None,
+    };
+    Ok(FileView {
+        id: f.id,
+        name: f.name,
+        kind: f.kind,
+        preview_url,
+        locked: true,
+    })
+}
+
+/// Milestone proyek beserta file-nya, sama untuk Freelancer dan Klien.
+pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, ApiError> {
+    let milestones: Vec<(i64, String, i32, String)> = sqlx::query_as(
+        "SELECT id, title, percent, status FROM milestones WHERE project_id = $1 ORDER BY position",
+    )
+    .bind(project_id)
+    .fetch_all(&s.db)
+    .await?;
+    let mut files: Vec<FileRow> = sqlx::query_as(
+        "SELECT f.id, f.milestone_id, f.name, f.kind, f.preview_key
+         FROM files f JOIN milestones m ON m.id = f.milestone_id
+         WHERE m.project_id = $1 ORDER BY f.id",
+    )
+    .bind(project_id)
+    .fetch_all(&s.db)
+    .await?;
+    let mut out = Vec::with_capacity(milestones.len());
+    for (id, title, percent, status) in milestones {
+        let mut views = Vec::new();
+        let (mine, rest) = files.into_iter().partition(|f| f.milestone_id == id);
+        files = rest;
+        for f in mine {
+            views.push(file_view(s, f).await?);
+        }
+        out.push(MilestoneView {
+            id,
+            title,
+            percent,
+            status,
+            files: views,
+        });
+    }
+    Ok(out)
+}
+
+#[derive(sqlx::FromRow)]
+struct LockedMilestone {
+    status: String,
+    contract_status: String,
+    project_name: String,
+    is_final: bool,
+    files: i64,
+}
+
+/// Kunci baris Milestone milik Freelancer ini agar upload dan "Kirim milestone" tidak berbalapan.
+/// 404 bila Milestone bukan bagian dari proyeknya.
+async fn lock(
+    tx: &mut sqlx::PgConnection,
+    user: &CurrentUser,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<LockedMilestone, ApiError> {
+    sqlx::query_as(
+        "SELECT m.status, p.contract_status, p.name AS project_name,
+                m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id)
+                  AS is_final,
+                (SELECT count(*) FROM files WHERE milestone_id = m.id) AS files
+         FROM milestones m JOIN projects p ON p.id = m.project_id
+         WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3
+         FOR UPDATE OF m",
+    )
+    .bind(milestone_id)
+    .bind(project_id)
+    .bind(user.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct UploadQuery {
+    name: String,
+}
+
+/// Freelancer mengunggah satu file ke Milestone yang sedang dikerjakan. Body adalah byte file.
+pub async fn upload(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path((project_id, milestone_id)): Path<(i64, i64)>,
+    Query(q): Query<UploadQuery>,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<(StatusCode, Json<FileView>), ApiError> {
+    let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+    let name = required(&q.name, 200, "Nama file wajib diisi.")?;
+    let bytes = body.map_err(|e| match e.status() {
+        StatusCode::PAYLOAD_TOO_LARGE => ApiError(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "Ukuran file paling besar 20 MB.",
+        ),
+        _ => bad("File gagal dibaca."),
+    })?;
+    if bytes.is_empty() {
+        return Err(bad("File kosong."));
+    }
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    let is_image = match ext.as_str() {
+        "png" | "jpg" | "jpeg" => true,
+        "svg" | "pdf" | "zip" => false,
+        _ => {
+            return Err(ApiError(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "Tipe file tidak didukung. Pakai PNG, JPG, SVG, PDF, atau ZIP.",
+            ))
+        }
+    };
+
+    let mut tx = s.db.begin().await?;
+    let LockedMilestone {
+        status,
+        contract_status,
+        project_name,
+        is_final,
+        ..
+    } = lock(&mut tx, &user, project_id, milestone_id).await?;
+    if contract_status != "approved" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Hasil baru bisa diunggah setelah Kontrak disetujui Klien.",
+        ));
+    }
+    if status != "in_progress" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Hasil hanya bisa diunggah saat Milestone sedang dikerjakan.",
+        ));
+    }
+
+    let preview = if is_image {
+        let (bytes, project_name) = (bytes.clone(), project_name.clone());
+        let preview =
+            tokio::task::spawn_blocking(move || watermark::preview(&bytes, &project_name))
+                .await
+                .map_err(|_| ApiError::internal())?;
+        Some(preview.ok_or(bad("Isi file bukan gambar PNG atau JPG yang valid."))?)
+    } else {
+        if !is_final {
+            return Err(bad(
+                "Lampiran SVG, PDF, atau ZIP hanya untuk Milestone final.",
+            ));
+        }
+        let head = &bytes[..bytes.len().min(4096)];
+        let matches = match ext.as_str() {
+            "pdf" => head.starts_with(b"%PDF-"),
+            "zip" => head.starts_with(b"PK\x03\x04"),
+            _ => String::from_utf8_lossy(head).contains("<svg"),
+        };
+        if !matches {
+            return Err(bad("Isi file tidak sesuai dengan tipenya."));
+        }
+        None
+    };
+
+    let sha256 = Sha256::digest(&bytes).to_vec();
+    let base = format!("{project_id}/{milestone_id}/{}", link::new_token());
+    let original_key = format!("original/{base}");
+    let preview_key = preview.as_ref().map(|_| format!("preview/{base}.jpg"));
+    // shortcut: bila INSERT atau Paket Bukti gagal setelah ini, objek tertinggal tanpa baris;
+    // tambahkan pembersihan objek yatim bila bucket mulai membengkak.
+    put(&s, &original_key, bytes.to_vec(), None).await?;
+    if let (Some(key), Some(jpg)) = (&preview_key, preview) {
+        put(&s, key, jpg, Some("image/jpeg")).await?;
+    }
+
+    let kind = if is_image { "image" } else { "attachment" };
+    let size = bytes.len() as i64;
+    let file_id: i64 = sqlx::query_scalar(
+        "INSERT INTO files (milestone_id, name, kind, size, original_key, preview_key, sha256)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+    )
+    .bind(milestone_id)
+    .bind(&name)
+    .bind(kind)
+    .bind(size)
+    .bind(&original_key)
+    .bind(&preview_key)
+    .bind(&sha256)
+    .fetch_one(&mut *tx)
+    .await?;
+    let sha256_hex: String = sha256.iter().map(|b| format!("{b:02x}")).collect();
+    evidence::append(
+        &mut tx,
+        project_id,
+        evidence::FILE_UPLOADED,
+        &json!({
+            "milestone_id": milestone_id,
+            "file_id": file_id,
+            "name": name,
+            "kind": kind,
+            "size": size,
+            "sha256": sha256_hex,
+        }),
+    )
+    .await?;
+    tx.commit().await?;
+
+    let row = FileRow {
+        id: file_id,
+        milestone_id,
+        name,
+        kind: kind.into(),
+        preview_key,
+    };
+    let view = file_view(&s, row).await?;
+    Ok((StatusCode::CREATED, Json(view)))
+}
+
+async fn put(
+    s: &AppState,
+    key: &str,
+    bytes: Vec<u8>,
+    content_type: Option<&str>,
+) -> Result<(), ApiError> {
+    s.s3.put_object()
+        .bucket(&s.bucket)
+        .key(key)
+        .set_content_type(content_type.map(Into::into))
+        .body(ByteStream::from(bytes))
+        .send()
+        .await
+        .map_err(|e| {
+            eprintln!("put {key}: {e}");
+            ApiError::internal()
+        })?;
+    Ok(())
+}
+
+/// "Kirim milestone": `in_progress → submitted`, hanya bila sudah ada hasil.
+pub async fn submit(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path((project_id, milestone_id)): Path<(i64, i64)>,
+) -> Result<Json<Vec<MilestoneView>>, ApiError> {
+    let mut tx = s.db.begin().await?;
+    let LockedMilestone { status, files, .. } =
+        lock(&mut tx, &user, project_id, milestone_id).await?;
+    if status != "in_progress" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Milestone sudah dikirim atau disetujui.",
+        ));
+    }
+    if files == 0 {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Unggah hasil dulu sebelum mengirim Milestone.",
+        ));
+    }
+    sqlx::query("UPDATE milestones SET status = 'submitted' WHERE id = $1")
+        .bind(milestone_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(list(&s, project_id).await?))
+}
