@@ -66,7 +66,8 @@ export type ScenePose = {
   aiChip: ElementPose;
   confirmedChip: ElementPose;
   seal: SealPose;
-  invoice: ElementPose;
+  /** Shading per sisi: >0 lebih gelap, <0 lebih terang dari kartu yang menghadap lurus ke depan. */
+  invoice: ElementPose & { frontShade: number; backShade: number };
   invoiceStamp: ElementPose;
   evidence: ElementPose;
 };
@@ -113,6 +114,16 @@ function sealHalf(dir: -1 | 1, open: number): ElementPose {
   });
 }
 
+/**
+ * Selisih pencahayaan Lambert satu sisi kartu setelah rotateY dibanding saat menghadap lurus, terhadap KEY_LIGHT.
+ * Normal sisi depan setelah rotateY(θ) di CSS: (sin θ, 0, cos θ); sisi belakang kebalikannya.
+ */
+function faceShade(rotateYDeg: number, side: 1 | -1): number {
+  const t = (rotateYDeg * Math.PI) / 180;
+  const lit = side * (KEY_LIGHT.x * Math.sin(t) + KEY_LIGHT.z * Math.cos(t));
+  return Math.round((KEY_LIGHT.z - lit) * 1000) / 1000 + 0; // + 0 membuang -0
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   // shortcut: varian mobile dan reduced mengikuti desktop sampai #36 dan #42
@@ -139,6 +150,7 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
     open >= 1 ? "broken" : crack >= 1 ? "shattering" : p >= R.seal.crack[0] ? "cracking" : "intact";
 
   const invoiceFlip = at(p, R.invoice.flip);
+  const invoiceRotateY = lerp(180, 0, invoiceFlip);
   const invoiceStamp = at(p, R.invoice.stamp);
   const evidenceIn = at(p, R.evidence.in);
 
@@ -216,11 +228,15 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       rightHalf: sealHalf(1, open),
       fragments: [],
     },
-    invoice: element({
-      z: 90,
-      rotateY: lerp(180, 0, invoiceFlip),
-      opacity: invoiceFlip > 0 ? 1 : 0,
-    }),
+    invoice: {
+      ...element({
+        z: 90,
+        rotateY: invoiceRotateY,
+        opacity: invoiceFlip > 0 ? 1 : 0,
+      }),
+      frontShade: faceShade(invoiceRotateY, 1),
+      backShade: faceShade(invoiceRotateY, -1),
+    },
     invoiceStamp: element({
       rotateZ: -12,
       scale: lerp(2, 1, invoiceStamp),

@@ -123,3 +123,22 @@ test("toTransform and cameraTransform never produce NaN or undefined", () => {
     }
   }
 });
+
+test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the key light", () => {
+  assert.equal(poseAt(0.64).invoice.rotateY, 180);
+  assert.equal(poseAt(0.72).invoice.rotateY, 0);
+  // Ujung flip: sisi yang menghadap lurus ke depan tanpa bayangan tambahan, agar QR terbaca.
+  assert.equal(poseAt(0.64).invoice.backShade, 0);
+  assert.equal(poseAt(0.72).invoice.frontShade, 0);
+  assert.equal(poseAt(0.9).invoice.frontShade, 0);
+
+  // Tiap sisi diberi shading sendiri, karena kamera ikut memutar kartu dan menggeser kapan sisi berganti.
+  // Paruh pertama: sisi belakang menghadap kiri, ke arah cahaya → lebih terang (shade < 0).
+  // Paruh kedua: sisi depan menghadap kanan, menjauhi cahaya → lebih gelap (shade > 0).
+  const firstHalf = poseAt(0.66).invoice;
+  const secondHalf = poseAt(0.70).invoice;
+  assert.ok(firstHalf.rotateY > 90, `back face must face viewer early in the flip, got ${firstHalf.rotateY}`);
+  assert.ok(firstHalf.backShade < 0, `back face toward light must brighten, got ${firstHalf.backShade}`);
+  assert.ok(secondHalf.rotateY < 90);
+  assert.ok(secondHalf.frontShade > 0, `front face away from light must darken, got ${secondHalf.frontShade}`);
+});
