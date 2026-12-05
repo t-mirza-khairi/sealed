@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { SoftShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
@@ -15,8 +16,11 @@ import {
   type PoseVariant,
 } from "../pose";
 import BriefCard3D from "./BriefCard3D";
+import { HeroThemeContext } from "./HeroThemeContext";
+import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
 
-const LIGHT_POS = keyLightPosition(12);
+const LIGHT_POS = keyLightPosition(10);
+const DESK_SHADOW_Z = -0.06;
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function subscribeDark(onChange: () => void) {
@@ -32,10 +36,12 @@ function CameraRig({
   progress,
   variant,
   inView,
+  theme,
 }: {
   progress: MotionValue<number>;
   variant: PoseVariant;
   inView: boolean;
+  theme: HeroTheme;
 }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
@@ -73,9 +79,11 @@ function CameraRig({
     });
   }, [progress, invalidate]);
 
+  // SoftShadows memodifikasi shader shadow map di useEffect; pastikan frame pertama & ganti tema di-render ulang.
   useEffect(() => {
-    if (inView) invalidate();
-  }, [inView, variant, size.width, size.height, invalidate]);
+    const id = requestAnimationFrame(() => invalidate());
+    return () => cancelAnimationFrame(id);
+  }, [inView, variant, size.width, size.height, theme, invalidate]);
 
   useFrame(applyCamera);
 
@@ -91,25 +99,52 @@ export default function HeroCanvas({
   variant: PoseVariant;
   inView: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const dark = useSyncExternalStore(subscribeDark, getDark, getServerDark);
+  const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[dark ? "dark" : "light"]);
+
+  useLayoutEffect(() => {
+    setTheme(readHeroTheme(containerRef.current, dark));
+  }, [dark]);
+
   return (
-    <div aria-hidden className={`absolute inset-0 ${styles.desk}`}>
+    <div ref={containerRef} aria-hidden className={`absolute inset-0 ${styles.desk}`}>
+      <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
+      <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
+      {/* Memakai "percentage" (PCFShadowMap) bukan "basic" agar SoftShadows memicu kompilasi ulang shader PCSS tanpa peringatan PCFSoftShadowMap. */}
       <Canvas
         aria-hidden="true"
+        shadows="percentage"
         frameloop={inView ? "demand" : "never"}
         dpr={[1, 2]}
-        gl={{ antialias: true, alpha: true }}
+        gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1 }}
         camera={{ near: 0.1, far: 100 }}
       >
-        <CameraRig progress={progress} variant={variant} inView={inView} />
-        <ambientLight intensity={dark ? 1.4 : 2.1} />
-        <directionalLight position={LIGHT_POS} intensity={dark ? 1.8 : 2.4} />
-        {/* Di belakang z = -1.6 (posisi Brief saat keluar) agar kartu tidak terpotong bidang meja. */}
-        <mesh position={[0, 0, -2.4]}>
-          <planeGeometry args={[60, 60]} />
-          <meshStandardMaterial color={dark ? "#141210" : "#e8e2d8"} roughness={1} />
-        </mesh>
-        <BriefCard3D progress={progress} variant={variant} />
+        <SoftShadows size={75} samples={20} focus={0} />
+        <HeroThemeContext value={theme}>
+          <CameraRig progress={progress} variant={variant} inView={inView} theme={theme} />
+          <ambientLight intensity={theme.ambientIntensity} />
+          <directionalLight
+            position={LIGHT_POS}
+            color={theme.keyLightColor}
+            intensity={theme.keyLightIntensity}
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+            shadow-camera-near={5}
+            shadow-camera-far={17}
+            shadow-camera-left={-5.5}
+            shadow-camera-right={5.5}
+            shadow-camera-top={5.5}
+            shadow-camera-bottom={-5.5}
+            shadow-bias={-0.0005}
+            shadow-normalBias={0.02}
+          />
+          <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
+            <planeGeometry args={[14, 14]} />
+            <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
+          </mesh>
+          <BriefCard3D progress={progress} variant={variant} />
+        </HeroThemeContext>
       </Canvas>
     </div>
   );

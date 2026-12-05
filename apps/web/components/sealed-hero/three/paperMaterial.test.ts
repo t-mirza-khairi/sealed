@@ -1,0 +1,74 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  PAPER_THICKNESS,
+  createPaperGeometry,
+  generatePaperTextureData,
+} from "./paperMaterial.ts";
+
+test("createPaperGeometry builds centered cardstock with exact dimensions and 2 material groups", () => {
+  const geom = createPaperGeometry(2.6, 1.2);
+  geom.computeBoundingBox();
+  const bbox = geom.boundingBox!;
+  assert.ok(Math.abs(bbox.min.x - -1.3) < 1e-5, `min.x=${bbox.min.x}`);
+  assert.ok(Math.abs(bbox.max.x - 1.3) < 1e-5, `max.x=${bbox.max.x}`);
+  assert.ok(Math.abs(bbox.min.y - -0.6) < 1e-5, `min.y=${bbox.min.y}`);
+  assert.ok(Math.abs(bbox.max.y - 0.6) < 1e-5, `max.y=${bbox.max.y}`);
+  assert.ok(Math.abs(bbox.min.z - -PAPER_THICKNESS / 2) < 1e-5, `min.z=${bbox.min.z}`);
+  assert.ok(Math.abs(bbox.max.z - PAPER_THICKNESS / 2) < 1e-5, `max.z=${bbox.max.z}`);
+
+  const materialIndices = [...new Set(geom.groups.map((g) => g.materialIndex))];
+  assert.deepEqual(materialIndices, [0, 1]);
+  geom.dispose();
+});
+
+test("createPaperGeometry clamps corner radius cleanly for small cards", () => {
+  const small = createPaperGeometry(1.5, 0.56, 0.8);
+  small.computeBoundingBox();
+  const bbox = small.boundingBox!;
+  assert.ok(Math.abs(bbox.max.x - bbox.min.x - 1.5) < 1e-5);
+  assert.ok(Math.abs(bbox.max.y - bbox.min.y - 0.56) < 1e-5);
+  const pos = small.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+  }
+  small.dispose();
+});
+
+test("generatePaperTextureData is deterministic, non-flat, tileable, and bounded for paper roughness", () => {
+  const size = 64;
+  const a = generatePaperTextureData(size);
+  const b = generatePaperTextureData(size);
+
+  assert.equal(a.bump.length, size * size * 4);
+  assert.equal(a.roughness.length, size * size * 4);
+  assert.deepEqual(a.bump, b.bump);
+  assert.deepEqual(a.roughness, b.roughness);
+
+  let minRough = 255;
+  let maxRough = 0;
+  let minBump = 255;
+  let maxBump = 0;
+  for (let i = 0; i < size * size; i++) {
+    const r = a.roughness[i * 4];
+    const h = a.bump[i * 4];
+    if (r < minRough) minRough = r;
+    if (r > maxRough) maxRough = r;
+    if (h < minBump) minBump = h;
+    if (h > maxBump) maxBump = h;
+  }
+
+  assert.ok(minRough >= 180 && maxRough <= 242, `roughness out of [180,242]: [${minRough}, ${maxRough}]`);
+  assert.ok(maxRough - minRough >= 15, `roughness too flat: [${minRough}, ${maxRough}]`);
+  assert.ok(maxBump - minBump >= 40, `bump too flat: [${minBump}, ${maxBump}]`);
+
+  // Sambungan tile tanpa garis: selisih tepi atas-bawah dan kiri-kanan tetap wajar.
+  let maxWrapDiff = 0;
+  for (let i = 0; i < size; i++) {
+    const horiz = Math.abs(a.bump[(i * size + (size - 1)) * 4] - a.bump[(i * size + 0) * 4]);
+    const vert = Math.abs(a.bump[((size - 1) * size + i) * 4] - a.bump[(0 * size + i) * 4]);
+    if (horiz > maxWrapDiff) maxWrapDiff = horiz;
+    if (vert > maxWrapDiff) maxWrapDiff = vert;
+  }
+  assert.ok(maxWrapDiff < 140, `seam discontinuity too high: ${maxWrapDiff}`);
+});
