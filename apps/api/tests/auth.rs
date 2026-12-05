@@ -125,6 +125,8 @@ async fn expired_session_rejected() {
     let app = common::app().await;
     let email = common::unique_email();
     let cookie = register(&app, &email).await.cookie();
+    let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
+    assert_eq!(me.status, 200);
     // Waktu tidak bisa dimajukan lewat API, jadi kedaluwarsa dimundurkan langsung di tabel.
     sqlx::query(
         "UPDATE sessions SET expires_at = now() - interval '1 second'
