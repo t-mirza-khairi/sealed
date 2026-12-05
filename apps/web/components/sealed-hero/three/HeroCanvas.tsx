@@ -17,6 +17,7 @@ import {
 } from "../pose";
 import BriefCard3D from "./BriefCard3D";
 import { HeroThemeContext } from "./HeroThemeContext";
+import PreviewCard3D from "./PreviewCard3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
 
 const LIGHT_POS = keyLightPosition(10);
@@ -144,6 +145,7 @@ export default function HeroCanvas({
             <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
           </mesh>
           <BriefCard3D progress={progress} variant={variant} />
+          <PreviewCard3D progress={progress} variant={variant} />
         </HeroThemeContext>
       </Canvas>
     </div>

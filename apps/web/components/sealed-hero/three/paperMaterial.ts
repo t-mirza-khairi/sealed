@@ -6,18 +6,10 @@ export const PAPER_BEVEL = 0.005;
 export const PAPER_FRONT_Z = PAPER_THICKNESS / 2 + 0.002;
 export const PAPER_BACK_Z = -PAPER_THICKNESS / 2 - 0.002;
 
-/**
- * Geometri kartu kertas bertebal dengan sudut membulat dan bevel halus.
- * Group 0 = muka depan & belakang, group 1 = tepi potongan kertas (bevel + sisi tebal).
- */
-export function createPaperGeometry(
-  width: number,
-  height: number,
-  radius: number = PAPER_CORNER_RADIUS,
-): THREE.ExtrudeGeometry {
-  const hw = Math.max(0.01, width / 2 - PAPER_BEVEL);
-  const hh = Math.max(0.01, height / 2 - PAPER_BEVEL);
-  const cr = Math.max(0.005, Math.min(radius - PAPER_BEVEL, hw - 1e-4, hh - 1e-4));
+export function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
+  const hw = Math.max(0.01, width / 2);
+  const hh = Math.max(0.01, height / 2);
+  const cr = Math.max(0.005, Math.min(radius, hw - 1e-4, hh - 1e-4));
 
   const shape = new THREE.Shape();
   shape.moveTo(-hw + cr, -hh);
@@ -29,6 +21,19 @@ export function createPaperGeometry(
   shape.quadraticCurveTo(-hw, hh, -hw, hh - cr);
   shape.lineTo(-hw, -hh + cr);
   shape.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+  return shape;
+}
+
+/**
+ * Geometri kartu kertas bertebal dengan sudut membulat dan bevel halus.
+ * Group 0 = muka depan & belakang, group 1 = tepi potongan kertas (bevel + sisi tebal).
+ */
+export function createPaperGeometry(
+  width: number,
+  height: number,
+  radius: number = PAPER_CORNER_RADIUS,
+): THREE.ExtrudeGeometry {
+  const shape = createRoundedRectShape(width - PAPER_BEVEL * 2, height - PAPER_BEVEL * 2, radius - PAPER_BEVEL);
 
   const depth = Math.max(0.002, PAPER_THICKNESS - PAPER_BEVEL * 2);
   const geom = new THREE.ExtrudeGeometry(shape, {

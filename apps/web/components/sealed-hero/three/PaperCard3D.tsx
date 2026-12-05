@@ -25,6 +25,21 @@ function syncTransparency(mat: THREE.Material, opacity: number) {
   mat.opacity = opacity;
 }
 
+function syncContentOpacity(obj: THREE.Object3D, opacity: number) {
+  if (obj.userData.ownOpacity) return;
+  if (obj instanceof THREE.Mesh && obj.material) {
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      // Konten kartu (teks SDF, ilustrasi) tetap transparent agar tepi SDF selalu halus.
+      mat.transparent = true;
+      mat.opacity = opacity;
+    }
+  }
+  for (const child of obj.children) {
+    syncContentOpacity(child, opacity);
+  }
+}
+
 /**
  * Kartu kertas 3D fisik bersama untuk seluruh kartu adegan.
  * Keputusan DoF: blur DoF per-kartu dihapus di three.js (tanpa postprocessing) karena kedalaman
@@ -128,16 +143,7 @@ export default function PaperCard3D({
 
     const content = contentRef.current;
     if (content) {
-      content.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const mat of mats) {
-            // Konten kartu (teks SDF, stempel) tetap transparent agar tepi SDF selalu halus.
-            mat.transparent = true;
-            mat.opacity = opacity;
-          }
-        }
-      });
+      syncContentOpacity(content, opacity);
     }
   }, [box, materials, progress]);
 
