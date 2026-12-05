@@ -7,6 +7,7 @@ Web app lomba TECHCOMFEST 2027 yang menjaga kesepakatan Freelancer dan Klien dar
 - **Desain dan keputusan produk:** `docs/superpowers/specs/2026-12-04-sealed-design.md`. Baca sebelum mengubah alur, status, aturan Putaran, pembayaran, atau Paket Bukti.
 - **Istilah domain:** `GLOSSARY.md`. Pakai istilahnya persis di UI, dokumen, commit, dan issue; kolom _Avoid_ menandai sinonim yang harus diganti.
 - **Keputusan teknis dan alasannya:** `docs/adr/`. Baca ADR yang menyentuh area kerja sebelum mengganti stack, storage, cara async, akses Klien, atau pembayaran.
+- **Kontrak API (endpoint, body, respons, error):** `docs/api.md`, dengan spec OpenAPI-nya di `docs/openapi.yml`. Baca sebelum `apps/web` memanggil API; perbarui keduanya di PR yang sama saat rute, body, respons, atau status di `apps/api` berubah.
 - **Lomba, tenggat, penilaian, dan pembagian tim:** `CONTEXT.md`. Baca saat menimbang prioritas atau memotong scope.
 - **Spec dan pekerjaan:** GitHub Issues di repo ini. Issue berlabel `ready-for-agent` siap dikerjakan tanpa triage lagi.
 
