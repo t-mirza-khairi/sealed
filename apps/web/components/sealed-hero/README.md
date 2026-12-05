@@ -70,6 +70,7 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 - **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.
 - **Struk thermal:** prop `finish="thermal"` di `PaperCard3D` memberi tepi atas dan bawah bergerigi, serat `generateThermalTextureData` yang lebih licin daripada kertas katun, dan token `thermal*` di `three/theme.ts` (kontras ≥ 4.5:1, dijaga `three/receipt.test.ts`).
+- **Map Paket Bukti:** `three/folder.ts` memuat ukuran map (`FOLDER`), panel belakang bertab, sampul depan, dan posisi tiga dokumen terselip (Kontrak, Addendum, struk Pembayaran). Labelnya dari `EVIDENCE_CONTENT`; warnanya token `folder` dan `folderBack` (kontras tinta ≥ 4.5:1, dijaga `three/folder.test.ts`).
 
 ## Membuat ulang poster
 
