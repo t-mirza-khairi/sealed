@@ -59,6 +59,8 @@ function Stage({ qrSvg, sectionRef }: { qrSvg: string; sectionRef: React.RefObje
     <>
       <p className="sr-only">
         Alur satu proyek di Sealed: {STEPS.map((s, i) => `${i + 1}. ${s.caption}.`).join(" ")}
+        Contoh proyek logo kedai Kopi Senja: satu Pembayaran QRIS Rp750.000 melunasi Tagihan Milestone 2 Rp600.000
+        dan Tagihan Addendum #1 Rp150.000.
       </p>
       <Scene>
         <BriefCard />

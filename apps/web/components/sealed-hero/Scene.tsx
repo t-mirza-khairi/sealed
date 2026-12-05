@@ -11,7 +11,8 @@ export default function Scene({ children }: { children: ReactNode }) {
   const camera = usePose((s) => cameraTransform(s.camera));
   const perspectiveOrigin = usePose((s) => cameraPerspectiveOrigin(s.camera));
   return (
-    <div className={`absolute inset-0 flex items-center justify-center ${styles.desk}`}>
+    // Seluruh adegan visual; pembaca layar mendapat deskripsi sr-only alur di SealedHero, bukan teks kartu yang tumpang tindih.
+    <div aria-hidden className={`absolute inset-0 flex items-center justify-center ${styles.desk}`}>
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
       <motion.div

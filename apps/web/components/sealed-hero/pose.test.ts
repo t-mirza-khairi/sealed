@@ -5,6 +5,7 @@ import {
   KEY_LIGHT,
   cameraPerspectiveOrigin,
   cameraTransform,
+  isMoving,
   poseAt,
   toDofFilter,
   toSheenTransform,
@@ -709,4 +710,18 @@ test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the
   assert.ok(firstHalf.backShade < 0, `back face toward light must brighten, got ${firstHalf.backShade}`);
   assert.ok(secondHalf.rotateY < 90);
   assert.ok(secondHalf.frontShade > 0, `front face away from light must darken, got ${secondHalf.frontShade}`);
+});
+
+test("isMoving marks only visible cards inside their active range (will-change)", () => {
+  const between = (p: number, pick: (s: ScenePose) => ElementPose) => isMoving(pick(poseAt(p)), pick(poseAt(p + 0.002)));
+  // Kontrak bergerak saat masuk dan saat stempel; diam di antara rentang.
+  assert.equal(between(0.22, (s) => s.contract), true);
+  assert.equal(between(0.5, (s) => s.contract), false);
+  // Brief sudah keluar dan tak terlihat: tidak pernah aktif walau p berjalan.
+  assert.equal(between(0.6, (s) => s.brief), false);
+  // Pembayaran aktif selama flip, diam setelah pantulan stempel Lunas selesai (.772).
+  assert.equal(between(0.68, (s) => s.invoice), true);
+  assert.equal(between(0.8, (s) => s.invoice), false);
+  // Pose yang sama persis tidak pernah aktif.
+  for (const p of [0, 0.3, 0.64, 1]) assert.equal(isMoving(poseAt(p).preview, poseAt(p).preview), false);
 });

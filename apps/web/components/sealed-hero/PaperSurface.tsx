@@ -14,7 +14,7 @@ import {
   type ElementPose,
   type ScenePose,
 } from "./pose";
-import { usePose } from "./useStageProgress";
+import { usePose, useWillChange } from "./useStageProgress";
 
 const CONTACT_SHADOW_TRANSFORM = `translate3d(${((-KEY_LIGHT.x / KEY_LIGHT.z) * 1.5).toFixed(1)}px, ${((-KEY_LIGHT.y / KEY_LIGHT.z) * 1.5).toFixed(1)}px, -3.5px)`;
 
@@ -36,6 +36,7 @@ export default function PaperSurface({
   const transform = usePose((s) => toTransform(pose(s)));
   const opacity = usePose((s) => pose(s).opacity);
   const filter = usePose((s) => toDofFilter(pose(s)));
+  const willChange = useWillChange(pose);
 
   const shadowTransform = usePose((s) => toShadowTransform(pose(s).shadow));
   const shadowOpacity = usePose((s) => pose(s).shadow.opacity);
@@ -48,7 +49,7 @@ export default function PaperSurface({
   return (
     <motion.div
       className={`absolute rounded-xl [transform-style:preserve-3d] ${backfaceClass}`}
-      style={{ ...box, transform, opacity, filter }}
+      style={{ ...box, transform, opacity, filter, willChange }}
     >
       <motion.div
         aria-hidden

@@ -482,6 +482,14 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   };
 }
 
+const MOTION_KEYS = [...TRANSFORM_KEYS, "opacity", "blur"] as const;
+
+/** Elemen di rentang aktif: terlihat dan pose-nya berubah antara dua frame. Hanya elemen ini yang diberi will-change. */
+export function isMoving(prev: ElementPose, next: ElementPose): boolean {
+  if (prev.opacity === 0 && next.opacity === 0) return false;
+  return MOTION_KEYS.some((k) => prev[k] !== next[k]);
+}
+
 export function toTransform(e: ElementPose): string {
   return `translate3d(${e.x}px, ${e.y}px, ${e.z}px) rotateX(${e.rotateX}deg) rotateY(${e.rotateY}deg) rotateZ(${e.rotateZ}deg) scale(${e.scale})`;
 }

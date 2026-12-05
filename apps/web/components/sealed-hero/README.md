@@ -51,7 +51,7 @@ Konten contoh ditulis langsung di kartu. Hero sengaja tidak mengambil data dari 
 
 Saat mengganti konten:
 
-- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum.
+- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Kalimat sr-only di `SealedHero.tsx` ikut menyebut angka ini; ubah juga.
 - **Pakai istilah GLOSSARY persis**, misalnya Permintaan (bukan "pin revisi") dan Putaran.
 - **Tetap non-escrow.** Teks hanya bicara Tagihan dan Pembayaran, tanpa saldo atau dana ditahan.
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
