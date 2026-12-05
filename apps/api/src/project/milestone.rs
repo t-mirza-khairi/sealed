@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use super::{link, required};
-use crate::{auth::CurrentUser, error::ApiError, evidence, watermark, AppState};
+use super::required;
+use crate::{auth::CurrentUser, error::ApiError, evidence, token, watermark, AppState};
 
 pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
 const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
@@ -241,7 +241,7 @@ pub async fn upload(
     };
 
     let sha256 = Sha256::digest(&bytes).to_vec();
-    let base = format!("{project_id}/{milestone_id}/{}", link::new_token());
+    let base = format!("{project_id}/{milestone_id}/{}", token::new());
     let original_key = format!("original/{base}");
     let preview_key = preview.as_ref().map(|_| format!("preview/{base}.jpg"));
     // shortcut: bila INSERT atau Paket Bukti gagal setelah ini, objek tertinggal tanpa baris;

@@ -4,6 +4,7 @@ pub mod evidence;
 pub mod llm;
 pub mod payment;
 pub mod project;
+pub mod token;
 pub mod watermark;
 
 use std::{sync::Arc, time::Duration};

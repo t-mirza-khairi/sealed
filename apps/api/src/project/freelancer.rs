@@ -15,7 +15,7 @@ use super::{
 use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
-    AppState,
+    token, AppState,
 };
 
 #[derive(Deserialize)]
@@ -56,7 +56,7 @@ pub async fn create(
         "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.",
     ))?;
 
-    let token = link::new_token();
+    let token = token::new();
 
     let mut tx = s.db.begin().await?;
     let id: i64 = sqlx::query_scalar(
@@ -70,7 +70,7 @@ pub async fn create(
     .bind(&b.category)
     .bind(&b.client_name)
     .bind(&b.client_whatsapp)
-    .bind(link::hash(&token))
+    .bind(token::hash(&token))
     .bind(link::encrypt(&s.link_token_key, &token))
     .bind(b.price)
     .bind(sqlx::types::Json(scope))

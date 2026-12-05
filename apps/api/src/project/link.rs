@@ -2,20 +2,7 @@
 //! (ChaCha20-Poly1305) agar link bisa ditampilkan lagi ke Freelancer.
 
 use argon2::password_hash::rand_core::{OsRng, RngCore};
-use base64ct::{Base64UrlUnpadded, Encoding};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305, NONCE_LEN};
-use sha2::{Digest, Sha256};
-
-/// Token acak 32 byte dalam base64url tanpa padding.
-pub fn new_token() -> String {
-    let mut bytes = [0u8; 32];
-    OsRng.fill_bytes(&mut bytes);
-    Base64UrlUnpadded::encode_string(&bytes)
-}
-
-pub fn hash(token: &str) -> Vec<u8> {
-    Sha256::digest(token.as_bytes()).to_vec()
-}
 
 fn cipher(key: &[u8; 32]) -> LessSafeKey {
     LessSafeKey::new(UnboundKey::new(&CHACHA20_POLY1305, key).expect("kunci 32 byte"))
@@ -29,7 +16,7 @@ pub fn encrypt(key: &[u8; 32], token: &str) -> Vec<u8> {
     cipher(key)
         .seal_in_place_append_tag(
             Nonce::assume_unique_for_key(nonce),
-            Aad::from(hash(token)),
+            Aad::from(crate::token::hash(token)),
             &mut sealed,
         )
         .expect("enkripsi token");
