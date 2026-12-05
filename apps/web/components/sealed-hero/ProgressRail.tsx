@@ -40,8 +40,9 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
                   {s.caption}
                 </span>
                 <span
-                  className={`block size-2 rounded-full transition-colors ${
-                    i === step ? "bg-[var(--hero-rail-active)]" : "bg-[var(--hero-rail-dot)] group-hover:bg-[var(--hero-ink)]"
+                  className={`block size-2 rounded-full transition-[background-color,scale] duration-200 ${
+                    // Aktif juga lebih besar, agar titik yang di-hover tidak terbaca sebagai tahap aktif.
+                    i === step ? "scale-150 bg-[var(--hero-rail-active)]" : "bg-[var(--hero-rail-dot)] group-hover:bg-[var(--hero-ink)]"
                   }`}
                 />
               </button>

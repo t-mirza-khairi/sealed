@@ -50,8 +50,9 @@ export default function SealedHero({ qrSvg }: { qrSvg: string }) {
         </section>
         {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
         <section aria-labelledby="outro-title" className={`relative ${styles.hero} ${styles.desk}`}>
-          <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
-          <div className="relative mx-auto flex min-h-[60svh] max-w-2xl flex-col items-start justify-center gap-3 px-4 py-16 md:px-8">
+          {/* Vignette dicerminkan: tepi atasnya sama dengan tepi bawah vignette hero (keduanya setinggi layar), jadi tanpa garis sambung. */}
+          <div aria-hidden className={`pointer-events-none absolute inset-0 -scale-y-100 ${styles.vignette}`} />
+          <div className="relative mx-auto flex min-h-svh max-w-2xl flex-col items-start justify-center gap-3 px-4 py-16 md:px-8">
             <h2 id="outro-title" className="text-2xl font-semibold text-[var(--hero-ink)] md:text-3xl">
               Mulai proyek pertamamu
             </h2>
