@@ -9,13 +9,33 @@ use axum::{
 use serde::Deserialize;
 
 use super::{password, session, CurrentUser};
-use crate::{error::ApiError, AppState};
+use crate::{
+    error::{ApiError, JsonBody},
+    AppState,
+};
 
 #[derive(Deserialize)]
 pub struct RegisterBody {
     email: String,
     password: String,
     role: String,
+}
+
+impl RegisterBody {
+    fn validate(&mut self) -> Result<(), ApiError> {
+        let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+        self.email = self.email.trim().to_lowercase();
+        if !self.email.contains('@') || self.email.len() > 254 {
+            return Err(bad("Email tidak valid."));
+        }
+        if self.password.chars().count() < 8 || self.password.len() > 256 {
+            return Err(bad("Password minimal 8 karakter."));
+        }
+        if self.role != "freelancer" && self.role != "client" {
+            return Err(bad("Peran harus Freelancer atau Klien."));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -26,24 +46,10 @@ pub struct LoginBody {
 
 pub async fn register(
     State(s): State<AppState>,
-    Json(b): Json<RegisterBody>,
+    JsonBody(mut b): JsonBody<RegisterBody>,
 ) -> Result<Response, ApiError> {
-    let email = b.email.trim().to_lowercase();
-    if !email.contains('@') || email.len() > 254 {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "Email tidak valid."));
-    }
-    if b.password.chars().count() < 8 || b.password.len() > 256 {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "Password minimal 8 karakter.",
-        ));
-    }
-    if b.role != "freelancer" && b.role != "client" {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "Peran harus Freelancer atau Klien.",
-        ));
-    }
+    b.validate()?;
+    let email = b.email;
     let hash = password::hash(b.password).await?;
 
     let id: i64 = match sqlx::query_scalar(
@@ -76,7 +82,7 @@ pub async fn register(
 
 pub async fn login(
     State(s): State<AppState>,
-    Json(b): Json<LoginBody>,
+    JsonBody(b): JsonBody<LoginBody>,
 ) -> Result<Response, ApiError> {
     let invalid = || ApiError(StatusCode::UNAUTHORIZED, "Email atau password salah.");
     let email = b.email.trim().to_lowercase();

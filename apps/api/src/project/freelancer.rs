@@ -12,7 +12,11 @@ use super::{
     check_price, defaults, link, load, milestone, replace_milestones, required, Milestone, Project,
     Scope, MAX_PRICE,
 };
-use crate::{auth::CurrentUser, error::ApiError, AppState};
+use crate::{
+    auth::CurrentUser,
+    error::{ApiError, JsonBody},
+    AppState,
+};
 
 #[derive(Deserialize)]
 pub struct CreateBody {
@@ -23,10 +27,22 @@ pub struct CreateBody {
     price: i64,
 }
 
+impl CreateBody {
+    fn validate(&mut self) -> Result<(), ApiError> {
+        self.name = required(&self.name, 200, "Nama proyek wajib diisi.")?;
+        self.client_name = required(&self.client_name, 200, "Nama Klien wajib diisi.")?;
+        self.client_whatsapp = match self.client_whatsapp.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(w) => Some(required(w, 30, "No. WhatsApp terlalu panjang.")?),
+        };
+        check_price(self.price)
+    }
+}
+
 pub async fn create(
     State(s): State<AppState>,
     user: CurrentUser,
-    Json(b): Json<CreateBody>,
+    JsonBody(mut b): JsonBody<CreateBody>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     if user.role != "freelancer" {
         return Err(ApiError(
@@ -34,13 +50,7 @@ pub async fn create(
             "Hanya Freelancer yang bisa membuat proyek.",
         ));
     }
-    let name = required(&b.name, 200, "Nama proyek wajib diisi.")?;
-    let client_name = required(&b.client_name, 200, "Nama Klien wajib diisi.")?;
-    let whatsapp = match b.client_whatsapp.as_deref().map(str::trim) {
-        None | Some("") => None,
-        Some(w) => Some(required(w, 30, "No. WhatsApp terlalu panjang.")?),
-    };
-    check_price(b.price)?;
+    b.validate()?;
     let scope = defaults::scope(&b.category).ok_or(ApiError(
         StatusCode::BAD_REQUEST,
         "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.",
@@ -56,10 +66,10 @@ pub async fn create(
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(user.id)
-    .bind(&name)
+    .bind(&b.name)
     .bind(&b.category)
-    .bind(&client_name)
-    .bind(whatsapp)
+    .bind(&b.client_name)
+    .bind(&b.client_whatsapp)
     .bind(link::hash(&token))
     .bind(link::encrypt(&s.link_token_key, &token))
     .bind(b.price)
@@ -124,48 +134,55 @@ pub struct ContractBody {
     extra_revision_price: i64,
 }
 
+impl ContractBody {
+    fn validate(&mut self) -> Result<(), ApiError> {
+        let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+        check_price(self.price)?;
+        if !(0..=100).contains(&self.revision_quota) {
+            return Err(bad("Kuota Putaran harus 0 sampai 100."));
+        }
+        if !(0..=MAX_PRICE).contains(&self.extra_revision_price) {
+            return Err(bad("Harga Putaran tambahan tidak valid."));
+        }
+        let scope = &self.scope;
+        for item in [
+            &scope.deliverable,
+            &scope.initial_concepts,
+            &scope.format,
+            &scope.revision_quota,
+            &scope.milestones_payment,
+            &scope.deadline,
+            &scope.exclusions,
+            &scope.usage_rights,
+        ] {
+            if item.chars().count() > 2000 {
+                return Err(bad("Butir scope paling panjang 2000 karakter."));
+            }
+        }
+        if !(1..=10).contains(&self.milestones.len()) {
+            return Err(bad("Kontrak butuh 1 sampai 10 Milestone."));
+        }
+        for m in &mut self.milestones {
+            m.title = required(&m.title, 200, "Nama Milestone wajib diisi.")?;
+            if !(1..=100).contains(&m.percent) {
+                return Err(bad("Persentase Milestone harus 1 sampai 100."));
+            }
+        }
+        if self.milestones.iter().map(|m| m.percent).sum::<i32>() != 100 {
+            return Err(bad("Total persentase Milestone harus 100%."));
+        }
+        Ok(())
+    }
+}
+
 pub async fn update_contract(
     State(s): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
-    Json(mut b): Json<ContractBody>,
+    JsonBody(mut b): JsonBody<ContractBody>,
 ) -> Result<Json<Project>, ApiError> {
     owned(&s, &user, id).await?;
-    let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
-    check_price(b.price)?;
-    if !(0..=100).contains(&b.revision_quota) {
-        return Err(bad("Kuota Putaran harus 0 sampai 100."));
-    }
-    if !(0..=MAX_PRICE).contains(&b.extra_revision_price) {
-        return Err(bad("Harga Putaran tambahan tidak valid."));
-    }
-    let scope = &b.scope;
-    for item in [
-        &scope.deliverable,
-        &scope.initial_concepts,
-        &scope.format,
-        &scope.revision_quota,
-        &scope.milestones_payment,
-        &scope.deadline,
-        &scope.exclusions,
-        &scope.usage_rights,
-    ] {
-        if item.chars().count() > 2000 {
-            return Err(bad("Butir scope paling panjang 2000 karakter."));
-        }
-    }
-    if !(1..=10).contains(&b.milestones.len()) {
-        return Err(bad("Kontrak butuh 1 sampai 10 Milestone."));
-    }
-    for m in &mut b.milestones {
-        m.title = required(&m.title, 200, "Nama Milestone wajib diisi.")?;
-        if !(1..=100).contains(&m.percent) {
-            return Err(bad("Persentase Milestone harus 1 sampai 100."));
-        }
-    }
-    if b.milestones.iter().map(|m| m.percent).sum::<i32>() != 100 {
-        return Err(bad("Total persentase Milestone harus 100%."));
-    }
+    b.validate()?;
 
     let mut tx = s.db.begin().await?;
     let updated = sqlx::query(

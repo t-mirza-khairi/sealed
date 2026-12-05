@@ -10,7 +10,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::{link, load, milestone, required, Project};
-use crate::{error::ApiError, evidence, AppState};
+use crate::{
+    error::{ApiError, JsonBody},
+    evidence, AppState,
+};
 
 fn not_found() -> ApiError {
     ApiError(StatusCode::NOT_FOUND, "Link proyek tidak ditemukan.")
@@ -44,13 +47,21 @@ pub struct ApproveBody {
     name: String,
 }
 
+impl ApproveBody {
+    fn validate(&mut self) -> Result<(), ApiError> {
+        self.name = required(&self.name, 100, "Ketik nama Anda untuk menyetujui Kontrak.")?;
+        Ok(())
+    }
+}
+
 /// Klien menyetujui Kontrak yang sudah dikirim: Kontrak terkunci dan rantai Paket Bukti dimulai.
 pub async fn approve(
     State(s): State<AppState>,
     Path(token): Path<String>,
-    Json(b): Json<ApproveBody>,
+    JsonBody(mut b): JsonBody<ApproveBody>,
 ) -> Result<Json<Project>, ApiError> {
-    let name = required(&b.name, 100, "Ketik nama Anda untuk menyetujui Kontrak.")?;
+    b.validate()?;
+    let name = b.name;
     let hash = link::hash(&token);
     let mut tx = s.db.begin().await?;
     let id: Option<i64> = sqlx::query_scalar(
