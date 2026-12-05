@@ -121,6 +121,27 @@ async fn session_invalid_after_logout() {
 }
 
 #[tokio::test]
+async fn expired_session_rejected() {
+    let app = common::app().await;
+    let email = common::unique_email();
+    let cookie = register(&app, &email).await.cookie();
+    let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
+    assert_eq!(me.status, 200);
+    // Waktu tidak bisa dimajukan lewat API, jadi kedaluwarsa dimundurkan langsung di tabel.
+    sqlx::query(
+        "UPDATE sessions SET expires_at = now() - interval '1 second'
+         WHERE user_id = (SELECT id FROM users WHERE email = $1)",
+    )
+    .bind(&email)
+    .execute(&app.state.db)
+    .await
+    .unwrap();
+    let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
+    assert_eq!(me.status, 401);
+    assert!(me.body["message"].is_string(), "{}", me.body);
+}
+
+#[tokio::test]
 async fn protected_route_rejects_missing_or_forged_session() {
     let app = common::app().await;
     for cookie in [None, Some("session=forged"), Some("other=1")] {
