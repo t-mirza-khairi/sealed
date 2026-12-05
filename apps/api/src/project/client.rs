@@ -9,10 +9,10 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{link, load, milestone, required, Project};
+use super::{load, milestone, required, Project};
 use crate::{
     error::{ApiError, JsonBody},
-    evidence, AppState,
+    evidence, token, AppState,
 };
 
 fn not_found() -> ApiError {
@@ -25,7 +25,7 @@ pub async fn get(
 ) -> Result<Json<Value>, ApiError> {
     let (id, status): (i64, String) =
         sqlx::query_as("SELECT id, contract_status FROM projects WHERE client_token_hash = $1")
-            .bind(link::hash(&token))
+            .bind(token::hash(&token))
             .fetch_optional(&s.db)
             .await?
             .ok_or_else(not_found)?;
@@ -62,7 +62,7 @@ pub async fn approve(
 ) -> Result<Json<Project>, ApiError> {
     b.validate()?;
     let name = b.name;
-    let hash = link::hash(&token);
+    let hash = token::hash(&token);
     let mut tx = s.db.begin().await?;
     let id: Option<i64> = sqlx::query_scalar(
         "UPDATE projects
