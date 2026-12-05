@@ -28,7 +28,7 @@ function subscribeDesktop(onChange: () => void) {
 const getPoseVariant = (): PoseVariant => (window.matchMedia(DESKTOP_QUERY).matches ? "desktop" : "mobile");
 const getServerPoseVariant = (): PoseVariant => "desktop";
 
-export default function SealedHero({ qrSvg: _qrSvg }: { qrSvg: string }) {
+export default function SealedHero({ qrDataUrl }: { qrDataUrl: string }) {
   const sectionRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(true);
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function SealedHero({ qrSvg: _qrSvg }: { qrSvg: string }) {
       <PoseContext value={pose}>
         <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
           <div className="sticky top-0 h-svh overflow-hidden">
-            <Stage p={p} variant={variant} inView={inView} sectionRef={sectionRef} />
+            <Stage p={p} variant={variant} inView={inView} qrDataUrl={qrDataUrl} sectionRef={sectionRef} />
           </div>
         </section>
         {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
@@ -104,11 +104,13 @@ function Stage({
   p,
   variant,
   inView,
+  qrDataUrl,
   sectionRef,
 }: {
   p: MotionValue<number>;
   variant: PoseVariant;
   inView: boolean;
+  qrDataUrl: string;
   sectionRef: React.RefObject<HTMLElement | null>;
 }) {
   const step = useActiveStep();
@@ -120,7 +122,7 @@ function Stage({
         Contoh proyek logo kedai Kopi Senja: satu Pembayaran QRIS Rp750.000 melunasi Tagihan Milestone 2 Rp600.000
         dan Tagihan Addendum #1 Rp150.000.
       </p>
-      <HeroCanvas progress={p} variant={variant} inView={inView} />
+      <HeroCanvas progress={p} variant={variant} inView={inView} qrDataUrl={qrDataUrl} />
       <StepCaption step={step} />
       <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
         <h1

@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
+  PAPER_BEVEL,
   PAPER_THICKNESS,
   applyOpacityTree,
+  createPaperBackGeometry,
   createPaperGeometry,
+  generateCardBackTextureData,
   generatePaperTextureData,
 } from "./paperMaterial.ts";
 
@@ -75,19 +78,81 @@ test("generatePaperTextureData is deterministic, non-flat, tileable, and bounded
   assert.ok(maxWrapDiff < 140, `seam discontinuity too high: ${maxWrapDiff}`);
 });
 
-test("applyOpacityTree multiplies parent opacity with nested userData.opacityScale", () => {
+test("createPaperBackGeometry builds inset flat rounded rect with [0,1] UVs", () => {
+  const geom = createPaperBackGeometry(2.2, 2.6);
+  geom.computeBoundingBox();
+  const bbox = geom.boundingBox!;
+  const expectedHalfW = 1.1 - PAPER_BEVEL;
+  const expectedHalfH = 1.3 - PAPER_BEVEL;
+  assert.ok(Math.abs(bbox.min.x - -expectedHalfW) < 1e-5);
+  assert.ok(Math.abs(bbox.max.x - expectedHalfW) < 1e-5);
+  assert.ok(Math.abs(bbox.min.y - -expectedHalfH) < 1e-5);
+  assert.ok(Math.abs(bbox.max.y - expectedHalfH) < 1e-5);
+  assert.ok(Math.abs(bbox.min.z) < 1e-5 && Math.abs(bbox.max.z) < 1e-5);
+
+  const uv = geom.attributes.uv;
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (let i = 0; i < uv.count; i++) {
+    minU = Math.min(minU, uv.getX(i));
+    maxU = Math.max(maxU, uv.getX(i));
+    minV = Math.min(minV, uv.getY(i));
+    maxV = Math.max(maxV, uv.getY(i));
+  }
+  assert.ok(minU >= -1e-5 && maxU <= 1 + 1e-5);
+  assert.ok(minV >= -1e-5 && maxV <= 1 + 1e-5);
+  assert.ok(maxU - minU > 0.9 && maxV - minV > 0.9);
+  geom.dispose();
+});
+
+test("generateCardBackTextureData produces deterministic tileable subtle diagonal hatch", () => {
+  const size = 64;
+  const a = generateCardBackTextureData(size);
+  const b = generateCardBackTextureData(size);
+  assert.equal(a.length, size * size * 4);
+  assert.deepEqual(a, b);
+
+  let minLum = 255;
+  let maxLum = 0;
+  for (let i = 0; i < size * size; i++) {
+    const v = a[i * 4];
+    minLum = Math.min(minLum, v);
+    maxLum = Math.max(maxLum, v);
+    assert.equal(a[i * 4 + 3], 255);
+  }
+  assert.ok(minLum >= 210 && maxLum === 255, `unexpected hatch range: [${minLum}, ${maxLum}]`);
+  assert.ok(maxLum - minLum >= 12, `hatch contrast too subtle: [${minLum}, ${maxLum}]`);
+});
+
+test("applyOpacityTree multiplies parent opacity with nested userData.opacityScale and skips ownOpacity", () => {
   const root = new THREE.Group();
-  const plainMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+  const plainMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial(),
+  );
   const childGroup = new THREE.Group();
   childGroup.userData.opacityScale = 0.5;
-  const scaledMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+  const scaledMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial(),
+  );
   const nestedGroup = new THREE.Group();
   nestedGroup.userData.opacityScale = 0.25;
-  const nestedMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+  const nestedMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial(),
+  );
+  const ownGroup = new THREE.Group();
+  ownGroup.userData.ownOpacity = true;
+  const ownMat = new THREE.MeshBasicMaterial({ opacity: 0.42 });
+  const ownMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), ownMat);
+  ownGroup.add(ownMesh);
 
   nestedGroup.add(nestedMesh);
   childGroup.add(scaledMesh, nestedGroup);
-  root.add(plainMesh, childGroup);
+  root.add(plainMesh, childGroup, ownGroup);
 
   applyOpacityTree(root, 0.8);
 
@@ -95,6 +160,7 @@ test("applyOpacityTree multiplies parent opacity with nested userData.opacitySca
   assert.ok(Math.abs((plainMesh.material as THREE.MeshBasicMaterial).opacity - 0.8) < 1e-6);
   assert.ok(Math.abs((scaledMesh.material as THREE.MeshBasicMaterial).opacity - 0.4) < 1e-6);
   assert.ok(Math.abs((nestedMesh.material as THREE.MeshBasicMaterial).opacity - 0.1) < 1e-6);
+  assert.ok(Math.abs(ownMat.opacity - 0.42) < 1e-6);
 
   plainMesh.geometry.dispose();
   (plainMesh.material as THREE.Material).dispose();
@@ -102,4 +168,6 @@ test("applyOpacityTree multiplies parent opacity with nested userData.opacitySca
   (scaledMesh.material as THREE.Material).dispose();
   nestedMesh.geometry.dispose();
   (nestedMesh.material as THREE.Material).dispose();
+  ownMesh.geometry.dispose();
+  ownMat.dispose();
 });

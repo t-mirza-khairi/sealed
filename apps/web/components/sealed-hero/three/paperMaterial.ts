@@ -48,17 +48,36 @@ export function createPaperGeometry(
   return geom;
 }
 
-function hash2D(ix: number, iy: number, period: number, seed: number): number {
-  const px = ((ix % period) + period) % period;
-  const py = ((iy % period) + period) % period;
+/** Geometri datar sisi belakang/lapisan kartu bertepi bulat dengan UV ternormalisasi [0, 1]. */
+export function createPaperBackGeometry(
+  width: number,
+  height: number,
+  radius: number = PAPER_CORNER_RADIUS,
+): THREE.ShapeGeometry {
+  const hw = Math.max(0.01, width / 2 - PAPER_BEVEL);
+  const hh = Math.max(0.01, height / 2 - PAPER_BEVEL);
+  const shape = createRoundedRectShape(hw * 2, hh * 2, radius - PAPER_BEVEL);
+  const geom = new THREE.ShapeGeometry(shape, 8);
+  const uv = geom.attributes.uv;
+  const spanX = hw * 2;
+  const spanY = hh * 2;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (uv.getX(i) + hw) / spanX, (uv.getY(i) + hh) / spanY);
+  }
+  uv.needsUpdate = true;
+  return geom;
+}
+
+function hash2D(ix: number, iy: number, period: number | null, seed: number): number {
+  const px = period === null ? ix : ((ix % period) + period) % period;
+  const py = period === null ? iy : ((iy % period) + period) % period;
   let h = (px * 374761393 + py * 668265263 + seed * 1442695041) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-function periodicNoise(u: number, v: number, period: number, seed: number): number {
-  const x = u * period;
-  const y = v * period;
+/** Noise 2D bilinear smoothstep; gunakan `period` positif agar menyambung tanpa garis (tileable), atau `null` untuk bidang tak berulang. */
+export function smoothValueNoise(x: number, y: number, seed: number, period: number | null = null): number {
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const fx = x - ix;
@@ -74,6 +93,10 @@ function periodicNoise(u: number, v: number, period: number, seed: number): numb
   const nx0 = n00 + (n10 - n00) * sx;
   const nx1 = n01 + (n11 - n01) * sx;
   return nx0 + (nx1 - nx0) * sy;
+}
+
+function periodicNoise(u: number, v: number, period: number, seed: number): number {
+  return smoothValueNoise(u * period, v * period, seed, period);
 }
 
 /**
@@ -147,7 +170,41 @@ export function getPaperTextures(): PaperTextures {
   return cachedTextures;
 }
 
-/** Terapkan opacity induk secara hierarkis, mengalikan `userData.opacityScale` pada subtree anak (mis. cincin sorotan/stempel). */
+/** Pola arsir diagonal 135° berulang untuk sisi belakang kartu yang dapat dibalik. */
+export function generateCardBackTextureData(size = 128): Uint8Array {
+  const data = new Uint8Array(size * size * 4);
+  const period = 16;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = (x + y) % period;
+      const lineDist = Math.min(d, period - d);
+      const stripe = lineDist <= 1 ? (lineDist === 0 ? 1 : 0.45) : 0;
+      const shade = Math.round(255 - stripe * 32);
+      const idx = (y * size + x) * 4;
+      data[idx] = shade;
+      data[idx + 1] = shade;
+      data[idx + 2] = shade;
+      data[idx + 3] = 255;
+    }
+  }
+  return data;
+}
+
+let cachedCardBackTexture: THREE.DataTexture | null = null;
+
+/** Singleton tekstur sisi belakang kartu (tileable) dengan colorSpace sRGB agar modulasi warna akurat. */
+export function getCardBackTexture(): THREE.DataTexture {
+  if (!cachedCardBackTexture) {
+    const size = 128;
+    const tex = createTileTexture(generateCardBackTextureData(size), size);
+    tex.repeat.set(6, 6);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    cachedCardBackTexture = tex;
+  }
+  return cachedCardBackTexture;
+}
+
+/** Terapkan opacity induk secara hierarkis, mengalikan `userData.opacityScale` pada subtree anak (mis. stempel/badge) kecuali `userData.ownOpacity`. */
 export function applyOpacityTree(obj: THREE.Object3D, parentOpacity: number): void {
   if (obj.userData.ownOpacity) return;
   const scale = typeof obj.userData.opacityScale === "number" ? obj.userData.opacityScale : 1;

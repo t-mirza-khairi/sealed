@@ -15,9 +15,12 @@ import {
   stageScaleForViewport,
   type PoseVariant,
 } from "../pose";
+import AddendumCard3D from "./AddendumCard3D";
 import BriefCard3D from "./BriefCard3D";
 import ContractCard3D from "./ContractCard3D";
+import EvidenceCard3D from "./EvidenceCard3D";
 import { HeroThemeContext } from "./HeroThemeContext";
+import InvoiceCard3D from "./InvoiceCard3D";
 import OfferCards3D from "./OfferCards3D";
 import PreviewCard3D from "./PreviewCard3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
@@ -97,10 +100,12 @@ export default function HeroCanvas({
   progress,
   variant,
   inView,
+  qrDataUrl,
 }: {
   progress: MotionValue<number>;
   variant: PoseVariant;
   inView: boolean;
+  qrDataUrl: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const dark = useSyncExternalStore(subscribeDark, getDark, getServerDark);
@@ -150,6 +155,9 @@ export default function HeroCanvas({
           <OfferCards3D progress={progress} variant={variant} />
           <ContractCard3D progress={progress} variant={variant} />
           <PreviewCard3D progress={progress} variant={variant} />
+          <AddendumCard3D progress={progress} variant={variant} />
+          <InvoiceCard3D qrDataUrl={qrDataUrl} progress={progress} variant={variant} />
+          <EvidenceCard3D progress={progress} variant={variant} />
         </HeroThemeContext>
       </Canvas>
     </div>
