@@ -8,8 +8,10 @@ import * as THREE from "three";
 import { CARD_BOXES, poseAt, type PoseVariant, type ScenePose } from "../pose";
 import AiChip3D from "./AiChip3D";
 import { useHeroTheme } from "./HeroThemeContext";
+import OpenPill3D from "./OpenPill3D";
 import PaperCard3D from "./PaperCard3D";
 import RevisionPin3D from "./RevisionPin3D";
+import WaxSeal3D from "./WaxSeal3D";
 import { PAPER_FRONT_Z, createRoundedRectShape, getPaperTextures } from "./paperMaterial";
 import { HERO_FONTS, PREVIEW_ART, prepareSdfText, setTroikaFillOpacity, watermarkToThree } from "./previewLayout";
 
@@ -214,6 +216,8 @@ export default function PreviewCard3D({
       </group>
       <RevisionPin3D progress={progress} variant={variant} />
       <AiChip3D progress={progress} variant={variant} />
+      <WaxSeal3D progress={progress} variant={variant} />
+      <OpenPill3D progress={progress} variant={variant} />
     </PaperCard3D>
   );
 }

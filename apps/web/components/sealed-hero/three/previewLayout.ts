@@ -24,12 +24,25 @@ export function prepareSdfText(troika: THREE.Mesh): void {
   }
 }
 
-export function setTroikaFillOpacity(mesh: THREE.Mesh & { fillOpacity: number }, opacity: number): void {
+export type TroikaTextMesh = THREE.Mesh & { fillOpacity: number };
+
+export function setTroikaFillOpacity(mesh: TroikaTextMesh, opacity: number): void {
   mesh.fillOpacity = opacity;
   const raw = mesh.material;
   if (!raw) return;
   const mats = Array.isArray(raw) ? raw : [raw];
   for (const mat of mats) mat.opacity = 1;
+}
+
+/** Atur transparansi & depthWrite material padat hanya saat status transparansinya berubah. */
+export function syncSolidOpacity(mat: THREE.Material, opacity: number): void {
+  const transparent = opacity < 0.999;
+  if (mat.transparent !== transparent) {
+    mat.transparent = transparent;
+    mat.depthWrite = !transparent;
+    mat.needsUpdate = true;
+  }
+  mat.opacity = opacity;
 }
 
 export const PREVIEW_ART = {

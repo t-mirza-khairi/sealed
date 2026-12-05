@@ -120,13 +120,15 @@ test("success keeps WCAG AA >= 4.5:1 against paper and lit paper across stage 2-
   }
 });
 
-test("AI chip inks and Kopi Senja preview ink keep WCAG AA >= 4.5:1", () => {
+test("AI chip inks, open pill ink, and Kopi Senja preview ink keep WCAG AA >= 4.5:1", () => {
   for (const mode of ["light", "dark"] as const) {
     const theme = HERO_THEME[mode];
     const aiRatio = contrastRatio(theme.aiInk, theme.aiBg);
     const confirmedRatio = contrastRatio(theme.aiConfirmedInk, theme.aiConfirmedBg);
+    const pillRatio = contrastRatio(theme.successPillInk, theme.successPillBg);
     assert.ok(aiRatio >= 4.5, `${mode} aiInk contrast ${aiRatio.toFixed(2)} < 4.5`);
     assert.ok(confirmedRatio >= 4.5, `${mode} aiConfirmedInk contrast ${confirmedRatio.toFixed(2)} < 4.5`);
+    assert.ok(pillRatio >= 4.5, `${mode} successPillInk contrast ${pillRatio.toFixed(2)} < 4.5`);
   }
 
   const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);

@@ -7,17 +7,7 @@ import * as THREE from "three";
 import { elementToThree, poseAt, type PoseVariant } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
 import { PAPER_FRONT_Z } from "./paperMaterial";
-import { PIN_BOX, PIN_SPOT, getPinShadowTexture, pinShadowToThree } from "./previewLayout";
-
-function syncSolidOpacity(mat: THREE.Material, opacity: number) {
-  const transparent = opacity < 0.999;
-  if (mat.transparent !== transparent) {
-    mat.transparent = transparent;
-    mat.depthWrite = !transparent;
-    mat.needsUpdate = true;
-  }
-  mat.opacity = opacity;
-}
+import { PIN_BOX, PIN_SPOT, getPinShadowTexture, pinShadowToThree, syncSolidOpacity } from "./previewLayout";
 
 /** Pin Permintaan 3D: kepala ungu mengilap + jarum logam, jatuh ke Preview dengan bayangan lembut di kartu. */
 export default function RevisionPin3D({
