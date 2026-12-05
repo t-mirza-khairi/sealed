@@ -141,3 +141,19 @@ export function getPaperTextures(): PaperTextures {
   }
   return cachedTextures;
 }
+
+/** Terapkan opacity induk secara hierarkis, mengalikan `userData.opacityScale` pada subtree anak (mis. cincin sorotan/stempel). */
+export function applyOpacityTree(obj: THREE.Object3D, parentOpacity: number): void {
+  const scale = typeof obj.userData.opacityScale === "number" ? obj.userData.opacityScale : 1;
+  const effective = parentOpacity * scale;
+  if (obj instanceof THREE.Mesh && obj.material) {
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      mat.transparent = true;
+      mat.opacity = effective;
+    }
+  }
+  for (const child of obj.children) {
+    applyOpacityTree(child, effective);
+  }
+}

@@ -97,3 +97,24 @@ test("cardInk and cardMuted keep >= 4.5:1 against worst-case lit paper across +-
     }
   }
 });
+
+test("success keeps WCAG AA >= 4.5:1 against paper and lit paper across stage 2-3 card tilt", () => {
+  const angles = [0, 7, 14].map((deg) => (deg * Math.PI) / 180);
+  const normals = angles.map((ay) => [Math.sin(ay), 0, Math.cos(ay)] as const);
+
+  for (const mode of ["light", "dark"] as const) {
+    const theme = HERO_THEME[mode];
+    const unlit = contrastRatio(theme.success, theme.paper);
+    assert.ok(unlit >= 4.5, `${mode} success unlit contrast ${unlit.toFixed(2)} < 4.5`);
+
+    const successLum = relativeLuminance(theme.success);
+    for (const normal of normals) {
+      const paperLum = litPaperLuminance(theme, normal, KEY_LIGHT_THREE);
+      const litContrast = contrastFromLuminance(successLum, paperLum);
+      assert.ok(
+        litContrast >= 4.5,
+        `${mode} lit success contrast ${litContrast.toFixed(2)} < 4.5 for normal=${normal.join(",")}`,
+      );
+    }
+  }
+});

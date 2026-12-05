@@ -893,3 +893,62 @@ test("KEY_LIGHT_THREE and keyLightPosition point from top-left-front with Y flip
   assert.ok(Math.abs(pos[1] / 12 - -KEY_LIGHT.y) < 1e-9);
   assert.ok(Math.abs(pos[2] / 12 - KEY_LIGHT.z) < 1e-9);
 });
+
+test("Three.js projection matches CSS and keeps stage 2-3 offers and contract within 375px", () => {
+  const checkpoints = [0.08, 0.13, 0.17, 0.22, 0.26, 0.29, 0.3, 0.36];
+  const targets: ReadonlyArray<readonly [string, CardBox, (s: ScenePose) => ElementPose]> = [
+    ["offers[0]", CARD_BOXES.offers[0], (s) => s.offers[0]],
+    ["offers[1]", CARD_BOXES.offers[1], (s) => s.offers[1]],
+    ["offers[2]", CARD_BOXES.offers[2], (s) => s.offers[2]],
+    ["contract", CARD_BOXES.contract, (s) => s.contract],
+  ];
+
+  for (const p of checkpoints) {
+    for (const variant of ["mobile", "reduced"] as const) {
+      const s = poseAt(p, variant);
+      for (const [name, box, select] of targets) {
+        const el = select(s);
+        if (el.opacity <= 0) continue;
+        for (const [cx, cy] of [
+          [0, 0],
+          [box.width, 0],
+          [0, box.height],
+          [box.width, box.height],
+        ]) {
+          const cssX = projectCornerX(cx, cy, box, el, s.camera);
+          const cssY = projectCornerCssY(cx, cy, box, el, s.camera);
+          const [threeX, threeY] = projectCornerThree(cx, cy, box, el, s.camera);
+          assert.ok(Math.abs(cssX - threeX) < 1e-6, `${variant} ${name} X mismatch at p=${p}: ${cssX} vs ${threeX}`);
+          assert.ok(Math.abs(cssY - threeY) < 1e-6, `${variant} ${name} Y mismatch at p=${p}: ${cssY} vs ${threeY}`);
+          assert.ok(
+            threeX >= 0 && threeX <= MOBILE_VIEWPORT_WIDTH,
+            `${variant} ${name} overflows 375px in Three.js at p=${p}: x=${threeX.toFixed(1)}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test("elementToThree maps contractStamp landing and contract impact dip/rebound", () => {
+  const start = elementToThree(poseAt(RANGES.contract.stamp[0]).contractStamp);
+  const mid = elementToThree(poseAt(0.27).contractStamp);
+  const landed = elementToThree(poseAt(RANGES.contract.stamp[1]).contractStamp);
+
+  assert.equal(start.opacity, 0);
+  assert.ok(Math.abs(start.scale - 1.8) < 1e-9);
+  assert.ok(mid.opacity > 0 && mid.opacity < 1);
+  assert.ok(mid.scale > 1 && mid.scale < 1.8);
+  assert.equal(landed.opacity, 1);
+  assert.equal(landed.scale, 1);
+  assert.ok(Math.abs(landed.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
+
+  const restY = elementToThree(poseAt(0.285).contract, CARD_BOXES.contract).position[1];
+  const hitY = elementToThree(poseAt(RANGES.contract.stamp[1]).contract, CARD_BOXES.contract).position[1];
+  assert.ok(hitY < restY, `contract must dip downward in Y-up at impact: hitY=${hitY}, restY=${restY}`);
+
+  const reboundYs = Array.from({ length: 15 }, (_, i) =>
+    elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
+  );
+  assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
+});

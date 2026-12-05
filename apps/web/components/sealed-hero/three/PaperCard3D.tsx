@@ -14,7 +14,7 @@ import {
   type ScenePose,
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
-import { createPaperGeometry, getPaperTextures } from "./paperMaterial";
+import { applyOpacityTree, createPaperGeometry, getPaperTextures } from "./paperMaterial";
 
 function syncTransparency(mat: THREE.Material, opacity: number) {
   const transparent = opacity < 0.999;
@@ -128,16 +128,8 @@ export default function PaperCard3D({
 
     const content = contentRef.current;
     if (content) {
-      content.traverse((obj) => {
-        if (obj instanceof THREE.Mesh && obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const mat of mats) {
-            // Konten kartu (teks SDF, stempel) tetap transparent agar tepi SDF selalu halus.
-            mat.transparent = true;
-            mat.opacity = opacity;
-          }
-        }
-      });
+      // Konten kartu (teks SDF, stempel) tetap transparent; kalikan opacityScale agar animasi anak tidak tertimpa.
+      applyOpacityTree(content, opacity);
     }
   }, [box, materials, progress]);
 

@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as THREE from "three";
 import {
   PAPER_THICKNESS,
+  applyOpacityTree,
   createPaperGeometry,
   generatePaperTextureData,
 } from "./paperMaterial.ts";
@@ -71,4 +73,33 @@ test("generatePaperTextureData is deterministic, non-flat, tileable, and bounded
     if (vert > maxWrapDiff) maxWrapDiff = vert;
   }
   assert.ok(maxWrapDiff < 140, `seam discontinuity too high: ${maxWrapDiff}`);
+});
+
+test("applyOpacityTree multiplies parent opacity with nested userData.opacityScale", () => {
+  const root = new THREE.Group();
+  const plainMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+  const childGroup = new THREE.Group();
+  childGroup.userData.opacityScale = 0.5;
+  const scaledMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+  const nestedGroup = new THREE.Group();
+  nestedGroup.userData.opacityScale = 0.25;
+  const nestedMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+
+  nestedGroup.add(nestedMesh);
+  childGroup.add(scaledMesh, nestedGroup);
+  root.add(plainMesh, childGroup);
+
+  applyOpacityTree(root, 0.8);
+
+  assert.equal((plainMesh.material as THREE.MeshBasicMaterial).transparent, true);
+  assert.ok(Math.abs((plainMesh.material as THREE.MeshBasicMaterial).opacity - 0.8) < 1e-6);
+  assert.ok(Math.abs((scaledMesh.material as THREE.MeshBasicMaterial).opacity - 0.4) < 1e-6);
+  assert.ok(Math.abs((nestedMesh.material as THREE.MeshBasicMaterial).opacity - 0.1) < 1e-6);
+
+  plainMesh.geometry.dispose();
+  (plainMesh.material as THREE.Material).dispose();
+  scaledMesh.geometry.dispose();
+  (scaledMesh.material as THREE.Material).dispose();
+  nestedMesh.geometry.dispose();
+  (nestedMesh.material as THREE.Material).dispose();
 });
