@@ -46,11 +46,12 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 | Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
 | Isi QR (`DEMO_QR_PAYLOAD` / `SEALED-DEMO-INV-0001`) | `three/stageCopy.ts`, `lib/hero-qr.ts`, dan `app/page.tsx` |
 | Caption tahap | `STEPS` di `timeline.ts` |
-| Judul `<h1>`, subjudul, dan deskripsi sr-only alur | `SealedHero.tsx` |
+| Judul `<h1>` dan subjudul | `SealedHero.tsx` |
+| Deskripsi sr-only alur dan benda nyata | `srSummary.ts` (dirender di `app/page.tsx`, tampil lewat `SealedHero.tsx`) |
 
 Saat mengganti konten:
 
-- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Kalimat sr-only di `SealedHero.tsx` ikut menyebut angka ini; ubah juga.
+- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Deskripsi sr-only di `srSummary.ts` mengambil angka dari `INVOICE_CONTENT` secara otomatis.
 - **Pakai istilah GLOSSARY persis**, misalnya Permintaan (bukan "pin revisi") dan Putaran.
 - **Tetap non-escrow.** Teks hanya bicara Tagihan dan Pembayaran, tanpa saldo atau dana ditahan.
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
