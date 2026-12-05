@@ -124,40 +124,16 @@
   background: var(--hero-vignette);
 }
 
-.paperFace {
-  background-color: var(--hero-paper);
-  border: 1px solid var(--hero-paper-border);
-  box-shadow: inset 1px 1px 0 var(--hero-paper-highlight);
-}
-
-.paperGrain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 120px 120px;
-  opacity: var(--hero-grain-opacity);
-}
-
-.paperSheen {
-  inset: -60%;
-  background: linear-gradient(
-    125deg,
-    transparent 30%,
-    var(--hero-paper-sheen) 48%,
-    transparent 66%
-  );
-}
-
-/* Skala adegan mengikuti viewport: tan(atan2(a, b)) = a / b tanpa satuan, jadi tanpa JS.
-   Mobile: jejak terlebar (tiga Penawaran, Pembayaran di samping) ~485 unit, maka 500px = skala 1.
-   Desktop: jejak condong ke kanan (~412 unit dari tengah), jadi lebar efektif 880 unit; 560 unit tinggi menyisakan ruang headline di bawah adegan. */
-.stage {
-  scale: 0.75;
-  scale: min(tan(atan2(100vw, 500px)), 1);
+/* Ukuran bingkai poster menyamai stageScaleForViewport di pose.ts (880×560 unit dunia). */
+.posterFrame {
+  position: relative;
+  flex-shrink: 0;
+  width: min(calc(100vw * 880 / 500), 880px);
+  aspect-ratio: 880 / 560;
 }
 
 @media (min-width: 768px) {
-  .stage {
-    scale: 1;
-    scale: min(tan(atan2(100vw, 880px)), tan(atan2(100svh, 560px)), 1.35);
+  .posterFrame {
+    width: min(100vw, calc(100svh * 880 / 560), 1188px);
   }
 }

@@ -3,13 +3,17 @@ import assert from "node:assert/strict";
 import {
   CARD_BOXES,
   KEY_LIGHT,
-  cameraPerspectiveOrigin,
-  cameraTransform,
-  isMoving,
+  KEY_LIGHT_THREE,
+  SCENE_PERSPECTIVE,
+  SCENE_SIZE,
+  WORLD_UNIT,
+  boxSizeToThree,
+  cameraToThree,
+  elementToThree,
+  keyLightPosition,
   poseAt,
-  toDofFilter,
-  toSheenTransform,
-  toTransform,
+  stageFovForViewport,
+  stageScaleForViewport,
   type CameraPose,
   type CardBox,
   type ElementPose,
@@ -115,32 +119,36 @@ test("story beat poses match captionAt thresholds", () => {
   assert.equal(s100.openPill.opacity, 0);
 });
 
-test("toTransform and cameraTransform never produce NaN or undefined", () => {
+test("elementToThree and cameraToThree never produce NaN or Infinity across all steps", () => {
   const samples = STEPS.map((s) => s.captionAt).concat(0.845);
   for (const p of samples) {
     const s = poseAt(p);
-    const strings = [
-      cameraTransform(s.camera),
-      cameraPerspectiveOrigin(s.camera),
-      toTransform(s.brief),
-      toTransform(s.offers[0]),
-      toTransform(s.offers[1]),
-      toTransform(s.offers[2]),
-      toTransform(s.contract),
-      toTransform(s.contractStamp),
-      toTransform(s.addendum),
-      toTransform(s.preview),
-      toTransform(s.openPill),
-      toTransform(s.pin),
-      toTransform(s.aiChip),
-      toTransform(s.confirmedChip),
-      ...s.seal.fragments.map(toTransform),
-      toTransform(s.invoice),
-      toTransform(s.invoiceStamp),
-      toTransform(s.evidence),
+    const cam = cameraToThree(s.camera);
+    for (const v of [...cam.position, ...cam.rotation, cam.perspectiveOriginX, cam.perspectiveOriginY]) {
+      assert.ok(Number.isFinite(v), `non-finite camera value at p=${p}: ${v}`);
+    }
+    const threePoses = [
+      elementToThree(s.brief, CARD_BOXES.brief),
+      elementToThree(s.offers[0], CARD_BOXES.offers[0]),
+      elementToThree(s.offers[1], CARD_BOXES.offers[1]),
+      elementToThree(s.offers[2], CARD_BOXES.offers[2]),
+      elementToThree(s.contract, CARD_BOXES.contract),
+      elementToThree(s.contractStamp),
+      elementToThree(s.addendum, CARD_BOXES.addendum),
+      elementToThree(s.preview, CARD_BOXES.preview),
+      elementToThree(s.openPill),
+      elementToThree(s.pin),
+      elementToThree(s.aiChip),
+      elementToThree(s.confirmedChip),
+      ...s.seal.fragments.map((f) => elementToThree(f)),
+      elementToThree(s.invoice, CARD_BOXES.invoice),
+      elementToThree(s.invoiceStamp),
+      elementToThree(s.evidence, CARD_BOXES.evidence),
     ];
-    for (const str of strings) {
-      assert.ok(!str.includes("NaN") && !str.includes("undefined"), `invalid transform at p=${p}: ${str}`);
+    for (const tp of threePoses) {
+      for (const v of [...tp.position, ...tp.rotation, tp.scale, tp.opacity]) {
+        assert.ok(Number.isFinite(v), `non-finite element value at p=${p}: ${v}`);
+      }
     }
   }
 });
@@ -281,8 +289,9 @@ test("camera dolly shifts perspective-origin and translateZ across p", () => {
   assert.equal(s100.y, -40);
 
   for (const p of [0, 0.5, 1]) {
-    const origin = cameraPerspectiveOrigin(poseAt(p).camera);
-    assert.match(origin, /^-?\d+(\.\d+)?% -?\d+(\.\d+)?%$/);
+    const cam = cameraToThree(poseAt(p).camera);
+    assert.ok(cam.perspectiveOriginX > 0 && cam.perspectiveOriginX < 100);
+    assert.ok(cam.perspectiveOriginY > 0 && cam.perspectiveOriginY < 100);
   }
 });
 
@@ -456,7 +465,7 @@ const cardPoses = (s: ScenePose) => [
   s.evidence,
 ];
 
-test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast", () => {
+test("depth-of-field blur applies 1-3px only when z < -80", () => {
   const samples = Array.from({ length: 51 }, (_, i) => i * 0.02);
   const points = [...new Set([...samples, ...STEPS.map((s) => s.captionAt)])];
 
@@ -464,12 +473,8 @@ test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast",
     for (const card of cardPoses(poseAt(p))) {
       if (card.z >= -80) {
         assert.equal(card.blur, 0, `expected zero DoF blur at z=${card.z} (p=${p})`);
-        assert.equal(toDofFilter(card), "none");
       } else {
         assert.ok(card.blur >= 1 && card.blur <= 3, `expected 1 <= blur <= 3 at z=${card.z}, got ${card.blur}`);
-        const filter = toDofFilter(card);
-        assert.match(filter, /blur\(/);
-        assert.match(filter, /contrast\(/);
       }
     }
   }
@@ -485,27 +490,8 @@ test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast",
   assert.equal(s30.preview.blur, 3);
 });
 
-test("toSheenTransform never produces NaN/undefined and shifts with rotateY", () => {
-  for (const step of STEPS) {
-    const s = poseAt(step.captionAt);
-    for (const card of cardPoses(s)) {
-      const sheen = toSheenTransform(card, s.camera);
-      assert.ok(!sheen.includes("NaN") && !sheen.includes("undefined"), `invalid sheen at p=${step.captionAt}: ${sheen}`);
-    }
-  }
-
-  const midFlip = poseAt(0.68);
-  const doneFlip = poseAt(0.72);
-  assert.notEqual(
-    toSheenTransform(midFlip.invoice, midFlip.camera),
-    toSheenTransform(doneFlip.invoice, doneFlip.camera),
-  );
-});
-
 const MOBILE_VIEWPORT_WIDTH = 375;
-const SCENE_SIZE = 300;
 const MOBILE_SCALE = 0.75;
-const SCENE_PERSPECTIVE = 1100;
 
 function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
   const rad = Math.PI / 180;
@@ -712,16 +698,221 @@ test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the
   assert.ok(secondHalf.frontShade > 0, `front face away from light must darken, got ${secondHalf.frontShade}`);
 });
 
-test("isMoving marks only visible cards inside their active range (will-change)", () => {
-  const between = (p: number, pick: (s: ScenePose) => ElementPose) => isMoving(pick(poseAt(p)), pick(poseAt(p + 0.002)));
-  // Kontrak bergerak saat masuk dan saat stempel; diam di antara rentang.
-  assert.equal(between(0.22, (s) => s.contract), true);
-  assert.equal(between(0.5, (s) => s.contract), false);
-  // Brief sudah keluar dan tak terlihat: tidak pernah aktif walau p berjalan.
-  assert.equal(between(0.6, (s) => s.brief), false);
-  // Pembayaran aktif selama flip, diam setelah pantulan stempel Lunas selesai (.772).
-  assert.equal(between(0.68, (s) => s.invoice), true);
-  assert.equal(between(0.8, (s) => s.invoice), false);
-  // Pose yang sama persis tidak pernah aktif.
-  for (const p of [0, 0.3, 0.64, 1]) assert.equal(isMoving(poseAt(p).preview, poseAt(p).preview), false);
+test("elementToThree and boxSizeToThree convert CSS px/deg/y-down to three.js world units, radians, and y-up", () => {
+  const [w, h] = boxSizeToThree(CARD_BOXES.brief);
+  assert.ok(Math.abs(w - 2.6) < 1e-9);
+  assert.ok(Math.abs(h - 1.2) < 1e-9);
+
+  // Brief box: left=20, top=30, width=260, height=120 -> CSS center relative to 300x300 is (0, -60).
+  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.6, 0).
+  const brief0 = elementToThree(poseAt(0).brief, CARD_BOXES.brief);
+  assert.equal(brief0.position[0], 0);
+  assert.ok(Math.abs(brief0.position[1] - 0.6) < 1e-9);
+  assert.equal(brief0.position[2], 0);
+  assert.equal(brief0.opacity, 1);
+
+  // Positive CSS y moves down -> negative three.js y; degrees -> radians with X/Z negated for right-handed Y-up.
+  const custom = elementToThree({
+    x: 50,
+    y: 40,
+    z: -100,
+    rotateX: 18,
+    rotateY: 90,
+    rotateZ: -12,
+    scale: 0.9,
+    opacity: 0.75,
+    blur: 0,
+    shadow: poseAt(0).brief.shadow,
+  });
+  assert.ok(Math.abs(custom.position[0] - 50 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.position[1] - -40 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.position[2] - -100 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[0] - (-18 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[1] - (90 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[2] - (12 * Math.PI) / 180) < 1e-9);
+  assert.equal(custom.scale, 0.9);
+  assert.equal(custom.opacity, 0.75);
+
+  for (const step of STEPS) {
+    const t = elementToThree(poseAt(step.captionAt).brief, CARD_BOXES.brief);
+    for (const v of [...t.position, ...t.rotation, t.scale, t.opacity]) {
+      assert.ok(Number.isFinite(v), `non-finite value at p=${step.captionAt}`);
+    }
+  }
+});
+
+function projectCornerThree(
+  cx: number,
+  cy: number,
+  box: CardBox,
+  el: ElementPose,
+  cam: CameraPose,
+): readonly [number, number] {
+  const pose = elementToThree(el, box);
+  const c = cameraToThree(cam);
+  let x = (cx - box.width / 2) * WORLD_UNIT * pose.scale;
+  let y = -(cy - box.height / 2) * WORLD_UNIT * pose.scale;
+  let z = 0;
+
+  // Euler "XYZ": R_x * R_y * R_z (intrinsic XYZ = Z then Y then X)
+  const [rx, ry, rz] = pose.rotation;
+  [x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)];
+  [x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
+  [y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)];
+
+  x += pose.position[0] - c.position[0];
+  y += pose.position[1] - c.position[1];
+  z += pose.position[2] - c.position[2];
+
+  // Inverse of camera Euler "YXZ" (R_y(cy) * R_x(cx)) is R_x(-cx) * R_y(-cy)
+  const [crx, cry] = c.rotation;
+  [x, z] = [x * Math.cos(-cry) + z * Math.sin(-cry), -x * Math.sin(-cry) + z * Math.cos(-cry)];
+  [y, z] = [y * Math.cos(-crx) - z * Math.sin(-crx), y * Math.sin(-crx) + z * Math.cos(-crx)];
+
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oyDown = (c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const screenWorldX = ox + (x * d) / -z;
+  const screenWorldYDown = oyDown + (-y * d) / -z;
+  return [
+    MOBILE_VIEWPORT_WIDTH / 2 + MOBILE_SCALE * (screenWorldX / WORLD_UNIT),
+    MOBILE_SCALE * (screenWorldYDown / WORLD_UNIT),
+  ];
+}
+
+function projectCornerCssY(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
+  const rad = Math.PI / 180;
+  let x = (cx - box.width / 2) * el.scale;
+  let y = (cy - box.height / 2) * el.scale;
+  let z = 0;
+
+  [x, y] = [x * Math.cos(el.rotateZ * rad) - y * Math.sin(el.rotateZ * rad), x * Math.sin(el.rotateZ * rad) + y * Math.cos(el.rotateZ * rad)];
+  [x, z] = [x * Math.cos(el.rotateY * rad) + z * Math.sin(el.rotateY * rad), -x * Math.sin(el.rotateY * rad) + z * Math.cos(el.rotateY * rad)];
+  [y, z] = [y * Math.cos(el.rotateX * rad) - z * Math.sin(el.rotateX * rad), y * Math.sin(el.rotateX * rad) + z * Math.cos(el.rotateX * rad)];
+
+  x += el.x + box.left + box.width / 2 - SCENE_SIZE / 2 + cam.x;
+  y += el.y + box.top + box.height / 2 - SCENE_SIZE / 2 + cam.y;
+  z += el.z + cam.z;
+
+  [x, z] = [x * Math.cos(cam.rotateY * rad) + z * Math.sin(cam.rotateY * rad), -x * Math.sin(cam.rotateY * rad) + z * Math.cos(cam.rotateY * rad)];
+  [y, z] = [y * Math.cos(cam.rotateX * rad) - z * Math.sin(cam.rotateX * rad), y * Math.sin(cam.rotateX * rad) + z * Math.cos(cam.rotateX * rad)];
+
+  const oy = (cam.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE;
+  return MOBILE_SCALE * (oy + ((y - oy) * SCENE_PERSPECTIVE) / (SCENE_PERSPECTIVE - z));
+}
+
+test("cameraToThree and stageFovForViewport match CSS camera projection and viewport scale", () => {
+  const c0 = cameraToThree(poseAt(0).camera);
+  const c1 = cameraToThree(poseAt(1).camera);
+
+  assert.equal(c0.order, "YXZ");
+  assert.ok(Math.abs(c0.rotation[0] - (18 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(c0.rotation[1] - (26 * Math.PI) / 180) < 1e-9);
+  assert.equal(c0.rotation[2], 0);
+
+  // Camera dolly z increases in CSS (closer to viewer -> smaller camera-to-origin distance in three.js).
+  assert.ok(Math.hypot(...c1.position) < Math.hypot(...c0.position));
+  // CSS camera.y = -40 shifts the world up on screen, so the three.js camera moves down by 0.4 world units.
+  const baseCam = poseAt(0.9).camera;
+  const liftedCam = { ...baseCam, y: -40 };
+  assert.ok(Math.abs(cameraToThree(liftedCam).position[1] - cameraToThree(baseCam).position[1] - -0.4) < 1e-9);
+
+  // Projection of Brief corners via cameraToThree matches CSS projection on both X and Y across steps.
+  for (const step of STEPS) {
+    const s = poseAt(step.captionAt, "mobile");
+    for (const [cx, cy] of [
+      [0, 0],
+      [CARD_BOXES.brief.width, 0],
+      [0, CARD_BOXES.brief.height],
+      [CARD_BOXES.brief.width, CARD_BOXES.brief.height],
+    ]) {
+      const cssX = projectCornerX(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      const cssY = projectCornerCssY(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      const [threeX, threeY] = projectCornerThree(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      assert.ok(Math.abs(cssX - threeX) < 1e-6, `X projection mismatch at p=${step.captionAt}: ${cssX} vs ${threeX}`);
+      assert.ok(Math.abs(cssY - threeY) < 1e-6, `Y projection mismatch at p=${step.captionAt}: ${cssY} vs ${threeY}`);
+    }
+  }
+
+  assert.ok(Math.abs(stageScaleForViewport(375, 667) - 0.75) < 1e-9);
+  assert.ok(Math.abs(stageScaleForViewport(1440, 900) - 1.35) < 1e-9);
+  const fovDesktop = stageFovForViewport(1440, 900);
+  const fovMobile = stageFovForViewport(375, 667);
+  assert.ok(fovDesktop > 25 && fovDesktop < 45, `unexpected desktop fov=${fovDesktop}`);
+  assert.ok(fovMobile > 35 && fovMobile < 55, `unexpected mobile fov=${fovMobile}`);
+});
+
+test("KEY_LIGHT_THREE and keyLightPosition point from top-left-front with Y flipped from KEY_LIGHT", () => {
+  assert.equal(KEY_LIGHT_THREE[0], KEY_LIGHT.x);
+  assert.equal(KEY_LIGHT_THREE[1], -KEY_LIGHT.y);
+  assert.equal(KEY_LIGHT_THREE[2], KEY_LIGHT.z);
+  assert.ok(KEY_LIGHT_THREE[0] < 0);
+  assert.ok(KEY_LIGHT_THREE[1] > 0);
+  assert.ok(KEY_LIGHT_THREE[2] > 0);
+  assert.ok(Math.abs(Math.hypot(...KEY_LIGHT_THREE) - 1) < 1e-9);
+
+  const pos = keyLightPosition(12);
+  assert.ok(Math.abs(Math.hypot(...pos) - 12) < 1e-9);
+  assert.ok(Math.abs(pos[0] / 12 - KEY_LIGHT.x) < 1e-9);
+  assert.ok(Math.abs(pos[1] / 12 - -KEY_LIGHT.y) < 1e-9);
+  assert.ok(Math.abs(pos[2] / 12 - KEY_LIGHT.z) < 1e-9);
+});
+
+test("Three.js projection matches CSS and keeps stage 2-3 offers and contract within 375px", () => {
+  const checkpoints = [0.08, 0.13, 0.17, 0.22, 0.26, 0.29, 0.3, 0.36];
+  const targets: ReadonlyArray<readonly [string, CardBox, (s: ScenePose) => ElementPose]> = [
+    ["offers[0]", CARD_BOXES.offers[0], (s) => s.offers[0]],
+    ["offers[1]", CARD_BOXES.offers[1], (s) => s.offers[1]],
+    ["offers[2]", CARD_BOXES.offers[2], (s) => s.offers[2]],
+    ["contract", CARD_BOXES.contract, (s) => s.contract],
+  ];
+
+  for (const p of checkpoints) {
+    for (const variant of ["mobile", "reduced"] as const) {
+      const s = poseAt(p, variant);
+      for (const [name, box, select] of targets) {
+        const el = select(s);
+        if (el.opacity <= 0) continue;
+        for (const [cx, cy] of [
+          [0, 0],
+          [box.width, 0],
+          [0, box.height],
+          [box.width, box.height],
+        ]) {
+          const cssX = projectCornerX(cx, cy, box, el, s.camera);
+          const cssY = projectCornerCssY(cx, cy, box, el, s.camera);
+          const [threeX, threeY] = projectCornerThree(cx, cy, box, el, s.camera);
+          assert.ok(Math.abs(cssX - threeX) < 1e-6, `${variant} ${name} X mismatch at p=${p}: ${cssX} vs ${threeX}`);
+          assert.ok(Math.abs(cssY - threeY) < 1e-6, `${variant} ${name} Y mismatch at p=${p}: ${cssY} vs ${threeY}`);
+          assert.ok(
+            threeX >= 0 && threeX <= MOBILE_VIEWPORT_WIDTH,
+            `${variant} ${name} overflows 375px in Three.js at p=${p}: x=${threeX.toFixed(1)}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test("elementToThree maps contractStamp landing and contract impact dip/rebound", () => {
+  const start = elementToThree(poseAt(RANGES.contract.stamp[0]).contractStamp);
+  const mid = elementToThree(poseAt(0.27).contractStamp);
+  const landed = elementToThree(poseAt(RANGES.contract.stamp[1]).contractStamp);
+
+  assert.equal(start.opacity, 0);
+  assert.ok(Math.abs(start.scale - 1.8) < 1e-9);
+  assert.ok(mid.opacity > 0 && mid.opacity < 1);
+  assert.ok(mid.scale > 1 && mid.scale < 1.8);
+  assert.equal(landed.opacity, 1);
+  assert.equal(landed.scale, 1);
+  assert.ok(Math.abs(landed.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
+
+  const restY = elementToThree(poseAt(0.285).contract, CARD_BOXES.contract).position[1];
+  const hitY = elementToThree(poseAt(RANGES.contract.stamp[1]).contract, CARD_BOXES.contract).position[1];
+  assert.ok(hitY < restY, `contract must dip downward in Y-up at impact: hitY=${hitY}, restY=${restY}`);
+
+  const reboundYs = Array.from({ length: 15 }, (_, i) =>
+    elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
+  );
+  assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
 });

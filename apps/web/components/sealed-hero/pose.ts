@@ -4,8 +4,6 @@ const K = 1 / Math.sqrt(3);
 /** Arah key light tunggal dari kiri atas (vektor satuan menuju sumber cahaya). */
 export const KEY_LIGHT = { x: -K, y: -K, z: K } as const;
 const LIGHT_DIR = { x: -KEY_LIGHT.x / KEY_LIGHT.z, y: -KEY_LIGHT.y / KEY_LIGHT.z } as const;
-const CAMERA_BASE_TILT_X = 12;
-const MAX_SHEEN_SHIFT_PCT = 28;
 
 export type PoseVariant = "desktop" | "mobile" | "reduced";
 
@@ -485,46 +483,86 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   };
 }
 
-const MOTION_KEYS = [...TRANSFORM_KEYS, "opacity", "blur"] as const;
+export const SCENE_SIZE = 300;
+export const SCENE_PERSPECTIVE = 1100;
+/** 100 CSS px = 1 unit dunia three.js. */
+export const WORLD_UNIT = 0.01;
+const DEG_TO_RAD = Math.PI / 180;
 
-/** Elemen di rentang aktif: terlihat dan pose-nya berubah antara dua frame. Hanya elemen ini yang diberi will-change. */
-export function isMoving(prev: ElementPose, next: ElementPose): boolean {
-  if (prev.opacity === 0 && next.opacity === 0) return false;
-  return MOTION_KEYS.some((k) => prev[k] !== next[k]);
+export type Vec3 = readonly [x: number, y: number, z: number];
+
+export type ThreePose = {
+  position: Vec3;
+  rotation: Vec3;
+  scale: number;
+  opacity: number;
+};
+
+export type ThreeCameraPose = {
+  position: Vec3;
+  rotation: Vec3;
+  order: "YXZ";
+  perspectiveOriginX: number;
+  perspectiveOriginY: number;
+};
+
+/** Konversi ukuran kotak CSS (px) ke [width, height] dalam unit dunia three.js. */
+export function boxSizeToThree(box: CardBox): readonly [width: number, height: number] {
+  return [box.width * WORLD_UNIT, box.height * WORLD_UNIT];
 }
 
-export function toTransform(e: ElementPose): string {
-  return `translate3d(${e.x}px, ${e.y}px, ${e.z}px) rotateX(${e.rotateX}deg) rotateY(${e.rotateY}deg) rotateZ(${e.rotateZ}deg) scale(${e.scale})`;
+/** Pemetaan murni ElementPose (px, derajat, sumbu y ke bawah) ke ruang three.js (unit dunia, radian, sumbu y ke atas). */
+export function elementToThree(e: ElementPose, box?: CardBox): ThreePose {
+  const bx = box ? box.left + box.width / 2 - SCENE_SIZE / 2 : 0;
+  const by = box ? box.top + box.height / 2 - SCENE_SIZE / 2 : 0;
+  return {
+    position: [(bx + e.x) * WORLD_UNIT + 0, -(by + e.y) * WORLD_UNIT + 0, e.z * WORLD_UNIT + 0],
+    rotation: [-e.rotateX * DEG_TO_RAD + 0, e.rotateY * DEG_TO_RAD + 0, -e.rotateZ * DEG_TO_RAD + 0],
+    scale: e.scale,
+    opacity: e.opacity,
+  };
 }
 
-export function toDofFilter(e: ElementPose): string {
-  if (e.blur <= 0) return "none";
-  const contrast = lerp(1, 0.86, clamp01(e.blur / 3));
-  return `blur(${e.blur.toFixed(2)}px) contrast(${contrast.toFixed(2)})`;
+/** Pemetaan murni CameraPose CSS ke kamera three.js (Euler YXZ, invers rotasi & translasi adegan). */
+export function cameraToThree(c: CameraPose): ThreeCameraPose {
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oy = -(c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const rx = c.rotateX * DEG_TO_RAD;
+  const ry = -c.rotateY * DEG_TO_RAD;
+
+  const y1 = oy * Math.cos(rx) - d * Math.sin(rx);
+  const z1 = oy * Math.sin(rx) + d * Math.cos(rx);
+  const x2 = ox * Math.cos(ry) + z1 * Math.sin(ry);
+  const z2 = -ox * Math.sin(ry) + z1 * Math.cos(ry);
+
+  return {
+    position: [x2 - c.x * WORLD_UNIT + 0, y1 + c.y * WORLD_UNIT + 0, z2 - c.z * WORLD_UNIT + 0],
+    rotation: [rx + 0, ry + 0, 0],
+    order: "YXZ",
+    perspectiveOriginX: c.perspectiveOriginX,
+    perspectiveOriginY: c.perspectiveOriginY,
+  };
 }
 
-export function toShadowTransform(s: ShadowPose): string {
-  return `translate3d(${s.offsetX.toFixed(1)}px, ${s.offsetY.toFixed(1)}px, -4px) scale(${(1 + s.spread / 120).toFixed(3)})`;
+/** Skala adegan mengikuti ukuran viewport (selaras dengan .posterFrame di CSS) agar kartu muat di desktop maupun 375px. */
+export function stageScaleForViewport(width: number, height: number): number {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  return w >= 768 ? Math.min(w / 880, h / 560, 1.35) : Math.min(w / 500, 1);
 }
 
-export function toShadowFilter(s: ShadowPose): string {
-  return `blur(${s.blur.toFixed(1)}px)`;
+/** FOV vertikal kamera perspektif (derajat) yang menyamai CSS perspective + skala viewport. */
+export function stageFovForViewport(width: number, height: number): number {
+  const h = Math.max(1, height);
+  const scale = stageScaleForViewport(width, h);
+  return 2 * Math.atan(h / scale / (2 * SCENE_PERSPECTIVE)) * (180 / Math.PI);
 }
 
-export function toSheenTransform(e: ElementPose, c: CameraPose): string {
-  const rx = c.rotateX + e.rotateX;
-  const ry = c.rotateY + e.rotateY;
-  const normRy = ((((ry + 180) % 360) + 360) % 360) - 180;
-  // Geser kilap relatif terhadap kemiringan rata-rata kamera (12°) dan batasi agar tepi gradien tetap di dalam kartu.
-  const tx = Math.max(-MAX_SHEEN_SHIFT_PCT, Math.min(MAX_SHEEN_SHIFT_PCT, normRy * 0.6));
-  const ty = Math.max(-MAX_SHEEN_SHIFT_PCT, Math.min(MAX_SHEEN_SHIFT_PCT, (rx - CAMERA_BASE_TILT_X) * 0.8));
-  return `translate3d(${tx.toFixed(1)}%, ${ty.toFixed(1)}%, 0)`;
-}
+/** Arah key light tunggal di ruang three.js (sumbu y ke atas). */
+export const KEY_LIGHT_THREE: Vec3 = [KEY_LIGHT.x, -KEY_LIGHT.y, KEY_LIGHT.z];
 
-export function cameraTransform(c: CameraPose): string {
-  return `rotateX(${c.rotateX}deg) rotateY(${c.rotateY}deg) translate3d(${c.x}px, ${c.y}px, ${c.z}px)`;
-}
-
-export function cameraPerspectiveOrigin(c: CameraPose): string {
-  return `${c.perspectiveOriginX}% ${c.perspectiveOriginY}%`;
+/** Posisi directional light pada jarak tertentu searah KEY_LIGHT_THREE. */
+export function keyLightPosition(distance = 10): Vec3 {
+  return [KEY_LIGHT_THREE[0] * distance, KEY_LIGHT_THREE[1] * distance, KEY_LIGHT_THREE[2] * distance];
 }
