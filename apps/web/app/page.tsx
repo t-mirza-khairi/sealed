@@ -1,65 +1,31 @@
-// Halaman sementara untuk memeriksa kerangka; tampilan akhir dikerjakan tim web.
 import Link from "next/link";
-import { cookies } from "next/headers";
-import LogoutButton from "./LogoutButton";
-
-export const dynamic = "force-dynamic";
-
-const API = process.env.API_URL ?? "http://localhost:8080";
-
-type Health = { postgres: string; garage: string };
-type Me = { email: string; role: "freelancer" | "client" };
-
-const ROLE_LABEL: Record<Me["role"], string> = { freelancer: "Freelancer", client: "Klien" };
-
-// Dipanggil dari server: langsung ke container API di path /api/* yang sama, tanpa rewrite Next.
-async function fetchHealth(): Promise<Health | null> {
-  try {
-    const res = await fetch(`${API}/api/health`, { cache: "no-store" });
-    return (await res.json()) as Health;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchMe(cookie: string): Promise<Me | null> {
-  try {
-    const res = await fetch(`${API}/api/auth/me`, { cache: "no-store", headers: { cookie } });
-    return res.ok ? ((await res.json()) as Me) : null;
-  } catch {
-    return null;
-  }
-}
+import QRCode from "qrcode";
+import SealedHero from "@/components/sealed-hero/SealedHero";
+import SmoothScroll from "@/lib/smooth-scroll";
 
 export default async function Home() {
-  const cookie = (await cookies()).toString();
-  const [health, me] = await Promise.all([fetchHealth(), fetchMe(cookie)]);
+  // QR sungguhan dibuat di server: library qrcode tidak ikut ke bundle klien.
+  const qrSvg = await QRCode.toString("SEALED-DEMO-INV-0001", {
+    type: "svg",
+    margin: 1,
+    errorCorrectionLevel: "M",
+    color: { dark: "#1c1917", light: "#ffffff" },
+  });
   return (
-    <main className="mx-auto max-w-md p-8">
-      <h1 className="text-2xl font-semibold">Sealed</h1>
-      {me ? (
-        <div className="mt-4 flex items-center justify-between">
-          <p data-testid="me">
-            {me.email} ({ROLE_LABEL[me.role]})
+    <SmoothScroll>
+      <main>
+        <SealedHero qrSvg={qrSvg} />
+        <section className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-start justify-center gap-4 p-8">
+          <h2 className="text-2xl font-semibold">Mulai proyek pertamamu</h2>
+          <p className="text-stone-600">
+            Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas.
           </p>
-          <LogoutButton />
-        </div>
-      ) : (
-        <p className="mt-4 flex gap-4">
-          <Link href="/login" className="underline">Masuk</Link>
-          <Link href="/register" className="underline">Daftar</Link>
-        </p>
-      )}
-      {health ? (
-        <dl className="mt-4 grid grid-cols-2 gap-2">
-          <dt>Postgres</dt>
-          <dd data-testid="postgres">{health.postgres}</dd>
-          <dt>Garage</dt>
-          <dd data-testid="garage">{health.garage}</dd>
-        </dl>
-      ) : (
-        <p className="mt-4">API tidak terjangkau.</p>
-      )}
-    </main>
+          <p className="flex gap-3">
+            <Link href="/register" className="rounded-lg bg-stone-900 px-4 py-2 text-white">Daftar</Link>
+            <Link href="/login" className="rounded-lg border border-stone-300 px-4 py-2">Masuk</Link>
+          </p>
+        </section>
+      </main>
+    </SmoothScroll>
   );
 }

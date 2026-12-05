@@ -1,0 +1,25 @@
+"use client";
+
+import { useState } from "react";
+import { useMotionValueEvent } from "motion/react";
+import { STEPS, stepAt } from "./timeline";
+import { useProgress } from "./useStageProgress";
+
+/** Indeks tahap aktif; state React hanya berubah saat melewati ambang, bukan per frame. */
+export function useActiveStep() {
+  const p = useProgress();
+  const [step, setStep] = useState(() => stepAt(p.get()));
+  useMotionValueEvent(p, "change", (v) => setStep(stepAt(v)));
+  return step;
+}
+
+export default function StepCaption({ step }: { step: number }) {
+  return (
+    <p aria-live="polite" className="absolute left-4 top-4 z-10 text-sm text-stone-900 md:left-8 md:top-6">
+      <span className="mr-1.5 text-stone-600">
+        {step + 1}/{STEPS.length}
+      </span>
+      {STEPS[step].caption}
+    </p>
+  );
+}

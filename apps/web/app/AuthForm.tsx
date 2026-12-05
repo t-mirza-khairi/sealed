@@ -22,7 +22,7 @@ export default function AuthForm({ mode }: { mode: "register" | "login" }) {
         body: JSON.stringify(data),
       });
       if (res.ok) {
-        router.push("/");
+        router.push("/dashboard");
         router.refresh();
         return;
       }
