@@ -14,7 +14,17 @@ import {
   type ScenePose,
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
-import { applyOpacityTree, createPaperGeometry, getPaperTextures } from "./paperMaterial";
+import {
+  PAPER_FINISH,
+  SHADOW_CAST_MIN_OPACITY,
+  applyOpacityTree,
+  applyPaperFaceTheme,
+  createCurledPaperGeometry,
+  createPaperFaceMaterial,
+  createPaperGeometry,
+  getPaperTextures,
+  getThermalTextures,
+} from "./paperMaterial";
 
 function syncTransparency(mat: THREE.Material, opacity: number) {
   const transparent = opacity < 0.999;
@@ -24,6 +34,8 @@ function syncTransparency(mat: THREE.Material, opacity: number) {
   }
   mat.opacity = opacity;
 }
+
+const TORN_EDGE = { teeth: 14, depth: 0.05 } as const;
 
 /**
  * Kartu kertas 3D fisik bersama untuk seluruh kartu adegan.
@@ -35,15 +47,32 @@ export default function PaperCard3D({
   pose,
   progress,
   variant,
+  curl,
+  finish = "matte",
+  radius,
+  color,
+  createBody,
   children,
 }: {
   box: CardBox;
+  /** Bila diisi, kartu jadi lembar bersudut tajam yang tepi bawahnya melengkung setinggi `curl`. */
+  curl?: number;
+  /** Rupa muka lembar; dibaca saat material dibuat. "thermal" = struk bertepi atas dan bawah bergerigi. */
+  finish?: keyof typeof PAPER_FINISH;
+  radius?: number;
+  /** Warna muka dan tepi bila bendanya bukan kertas putih (mis. amplop). */
+  color?: string;
+  /** Geometri badan bila bukan lembar persegi (mis. panel map bertab), mengalahkan `curl`, `radius`, dan `finish`; harus fungsi tingkat modul. */
+  createBody?: (width: number, height: number) => THREE.BufferGeometry;
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
   children?: ReactNode;
 }) {
   const theme = useHeroTheme();
+  const thermal = finish === "thermal";
+  const face = color ?? (thermal ? theme.thermalPaper : theme.paper);
+  const edge = color ?? (thermal ? theme.thermalEdge : theme.paperBorder);
   const invalidate = useThree((s) => s.invalidate);
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -54,35 +83,21 @@ export default function PaperCard3D({
   poseRef.current = pose;
 
   const [cardW, cardH] = boxSizeToThree(box);
-  const geometry = useMemo(() => createPaperGeometry(cardW, cardH), [cardW, cardH]);
-  const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
+  const geometry = useMemo(() => {
+    if (createBody) return createBody(cardW, cardH);
+    return thermal || curl
+      ? createCurledPaperGeometry(cardW, cardH, curl ?? 0, thermal ? TORN_EDGE : undefined)
+      : createPaperGeometry(cardW, cardH, radius);
+  }, [cardW, cardH, curl, radius, thermal, createBody]);
+  const { bumpMap } = useMemo(() => (thermal ? getThermalTextures() : getPaperTextures()), [thermal]);
 
   const materials = useMemo(() => {
-    const face = new THREE.MeshPhysicalMaterial({
-      color: theme.paper,
-      roughness: 1,
-      roughnessMap,
-      bumpMap,
-      bumpScale: theme.paperBumpScale,
-      metalness: 0,
-      sheen: theme.paperSheenIntensity,
-      sheenRoughness: 0.48,
-      sheenColor: theme.paperSheen,
-      specularIntensity: 0.55,
-      clearcoat: 0.06,
-      clearcoatRoughness: 0.5,
-    });
-    const edge = new THREE.MeshStandardMaterial({
-      color: theme.paperBorder,
-      roughness: 0.94,
-      metalness: 0,
-      bumpMap,
-      bumpScale: theme.paperBumpScale * 1.4,
-    });
-    return [face, edge] as const;
-    // Material dibuat sekali lalu diperbarui lewat useLayoutEffect saat tema berubah.
+    const faceMat = createPaperFaceMaterial(finish);
+    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap });
+    return [faceMat, edgeMat] as const;
+    // Material dibuat sekali; warna tema diisi useLayoutEffect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bumpMap, roughnessMap]);
+  }, [bumpMap]);
 
   useEffect(() => {
     return () => {
@@ -98,15 +113,12 @@ export default function PaperCard3D({
   }, [materials]);
 
   useLayoutEffect(() => {
-    const [face, edge] = materials;
-    face.color.set(theme.paper);
-    face.bumpScale = theme.paperBumpScale;
-    face.sheen = theme.paperSheenIntensity;
-    face.sheenColor.set(theme.paperSheen);
-    edge.color.set(theme.paperBorder);
-    edge.bumpScale = theme.paperBumpScale * 1.4;
+    const [faceMat, edgeMat] = materials;
+    applyPaperFaceTheme(faceMat, theme, face, finish);
+    edgeMat.color.set(edge);
+    edgeMat.bumpScale = theme.paperBumpScale * (thermal ? PAPER_FINISH.thermal.bumpFactor : 1) * 1.4;
     invalidate();
-  }, [materials, theme, invalidate]);
+  }, [materials, finish, thermal, theme, face, edge, invalidate]);
 
   const applyPose = useCallback(() => {
     const group = groupRef.current;
@@ -123,7 +135,7 @@ export default function PaperCard3D({
     syncTransparency(materials[0], opacity);
     syncTransparency(materials[1], opacity);
     if (meshRef.current) {
-      meshRef.current.castShadow = opacity > 0.35;
+      meshRef.current.castShadow = opacity > SHADOW_CAST_MIN_OPACITY;
     }
 
     const content = contentRef.current;

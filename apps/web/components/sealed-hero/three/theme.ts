@@ -9,6 +9,20 @@ export type HeroTheme = {
   paperSheen: string;
   cardInk: string;
   cardMuted: string;
+  signatureInk: string;
+  cork: string;
+  boardWood: string;
+  pinHead: string;
+  envelope: string;
+  envelopeFlap: string;
+  envelopeInner: string;
+  stapleMetal: string;
+  folder: string;
+  folderBack: string;
+  thermalPaper: string;
+  thermalEdge: string;
+  thermalInk: string;
+  thermalMuted: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -40,6 +54,20 @@ export const HERO_THEME = {
     paperSheen: "#fffdf8",
     cardInk: "#1c1917",
     cardMuted: "#575049",
+    signatureInk: "#1e3a8a",
+    cork: "#c4935c",
+    boardWood: "#8a6440",
+    pinHead: "#b3261e",
+    envelope: "#dcc49c",
+    envelopeFlap: "#d3b98d",
+    envelopeInner: "#bd9f70",
+    stapleMetal: "#7d848c",
+    folder: "#bccde3",
+    folderBack: "#a7bbd6",
+    thermalPaper: "#f6f9fd",
+    thermalEdge: "#d3dde8",
+    thermalInk: "#1b2027",
+    thermalMuted: "#48515e",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -69,6 +97,20 @@ export const HERO_THEME = {
     paperSheen: "#ffeed6",
     cardInk: "#f5f0e8",
     cardMuted: "#c2b8ac",
+    signatureInk: "#a9bdf5",
+    cork: "#6e4f33",
+    boardWood: "#4a3626",
+    pinHead: "#f0776c",
+    envelope: "#55452f",
+    envelopeFlap: "#4b3d2a",
+    envelopeInner: "#665339",
+    stapleMetal: "#b4bac2",
+    folder: "#35465c",
+    folderBack: "#2a3849",
+    thermalPaper: "#2a303a",
+    thermalEdge: "#465160",
+    thermalInk: "#eef4fb",
+    thermalMuted: "#bcc8d6",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",
@@ -100,7 +142,14 @@ export const HERO_CSS_COLOR_VARS = [
   ["paperSheen", "--hero-paper-sheen"],
   ["cardInk", "--hero-card-ink"],
   ["cardMuted", "--hero-card-muted"],
+  ["envelope", "--hero-envelope"],
+  ["envelopeFlap", "--hero-envelope-flap"],
+  ["envelopeInner", "--hero-envelope-inner"],
   ["shadow", "--hero-shadow-color"],
+  ["thermalPaper", "--hero-thermal-paper"],
+  ["thermalEdge", "--hero-thermal-edge"],
+  ["thermalInk", "--hero-thermal-ink"],
+  ["thermalMuted", "--hero-thermal-muted"],
   ["success", "--hero-success"],
   ["successDeep", "--hero-success-deep"],
   ["successBorder", "--hero-success-border"],
@@ -188,8 +237,8 @@ function neutralToneMap(r: number, g: number, b: number): readonly [number, numb
 }
 
 /** Estimasi luminansi kertas yang diterangi ambient + directional light melalui NeutralToneMapping. */
-export function litPaperLuminance(theme: HeroTheme, normal: Vec3, lightDir: Vec3): number {
-  const [ar, ag, ab] = parseHexLinear(theme.paper);
+export function litPaperLuminance(theme: HeroTheme, normal: Vec3, lightDir: Vec3, surface = theme.paper): number {
+  const [ar, ag, ab] = parseHexLinear(surface);
   const [lr, lg, lb] = parseHexLinear(theme.keyLightColor);
   const dotNL = Math.max(0, normal[0] * lightDir[0] + normal[1] * lightDir[1] + normal[2] * lightDir[2]);
   const r = (ar * (theme.ambientIntensity + theme.keyLightIntensity * lr * dotNL)) / Math.PI;

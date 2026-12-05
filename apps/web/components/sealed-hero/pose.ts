@@ -15,18 +15,24 @@ export type CardBox = {
 };
 
 export const CARD_BOXES = {
-  brief: { left: 20, top: 30, width: 260, height: 120 },
+  // Lembar memo; papan gabus di belakangnya adalah `BRIEF_BOARD_BOX`.
+  brief: { left: 45, top: -26, width: 210, height: 168 },
   offers: [
-    { left: -140, top: 178, width: 150, height: 56 },
-    { left: 75, top: 178, width: 150, height: 56 },
-    { left: 290, top: 178, width: 150, height: 56 },
+    // Badan amplop; slip dan tutupnya menjulur ke atas (lihat `three/envelope.ts`).
+    { left: -138, top: 230, width: 146, height: 96 },
+    { left: 77, top: 230, width: 146, height: 96 },
+    { left: 292, top: 230, width: 146, height: 96 },
   ],
-  contract: { left: 20, top: 10, width: 260, height: 270 },
-  addendum: { left: -150, top: 190, width: 170, height: 96 },
+  // Rasio A4 (1:1,414); pusat tetap di (150, 145) seperti kotak lama.
+  contract: { left: 40, top: -10, width: 220, height: 311 },
+  // Rasio A4; kotak ini ≈ posisi diamnya di desktop saat ter-staples ke Kontrak (lihat `stapledOn`).
+  addendum: { left: -253, top: 49, width: 200, height: 283 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
-  // Lebar 220 agar rincian Tagihan muat di text-xs; tepi kanan tetap di 465.
-  invoice: { left: 245, top: 70, width: 220, height: 260 },
-  evidence: { left: 50, top: 330, width: 200, height: 64 },
+  // Struk memanjang ke bawah dari tepi atas 70 agar chip label di preview tidak tertutup;
+  // lebar 190 masih memuat satu baris rincian Tagihan.
+  invoice: { left: 260, top: 70, width: 190, height: 330 },
+  // Map dokumen bertab, di bawah nama file Preview (lihat `three/folder.ts`).
+  evidence: { left: 50, top: 298, width: 200, height: 104 },
 } as const satisfies {
   brief: CardBox;
   offers: readonly [CardBox, CardBox, CardBox];
@@ -36,6 +42,21 @@ export const CARD_BOXES = {
   invoice: CardBox;
   evidence: CardBox;
 };
+
+const BRIEF_BOARD_MARGIN = 16;
+
+/** Jejak luar papan gabus Brief: memo ditambah margin rata, sepusat dengan `CARD_BOXES.brief`. */
+export const BRIEF_BOARD_BOX: CardBox = {
+  left: CARD_BOXES.brief.left - BRIEF_BOARD_MARGIN,
+  top: CARD_BOXES.brief.top - BRIEF_BOARD_MARGIN,
+  width: CARD_BOXES.brief.width + 2 * BRIEF_BOARD_MARGIN,
+  height: CARD_BOXES.brief.height + 2 * BRIEF_BOARD_MARGIN,
+};
+
+/** Pusat staples logam relatif pusat lembar Addendum (px): pojok kiri atas, di atas lembar Kontrak. */
+export const ADDENDUM_STAPLE = { x: -62, y: -127 } as const;
+/** Pusat Addendum di bidang lokal Kontrak (px); `z` cukup untuk melewati lengkung tepi bawah Kontrak. */
+const ADDENDUM_ON_CONTRACT = { x: -36, y: 62, z: 10 } as const;
 
 export type ShadowPose = {
   offsetX: number;
@@ -271,6 +292,23 @@ function faceShade(rotateYDeg: number, side: 1 | -1): number {
   return Math.round((KEY_LIGHT.z - lit) * 1000) / 1000 + 0; // + 0 membuang -0
 }
 
+const firstThird = ([a, b]: Range): Range => [a, a + (b - a) / 3];
+
+/** Pose Addendum yang menempel di depan lembar Kontrak: ikut posisi, putar Y, dan skala Kontrak. */
+function stapledOn(contract: ElementPose) {
+  const { contract: c, addendum: a } = CARD_BOXES;
+  const t = (contract.rotateY * Math.PI) / 180;
+  const o = ADDENDUM_ON_CONTRACT;
+  const s = contract.scale;
+  return {
+    x: c.left + c.width / 2 + contract.x + s * (o.x * Math.cos(t) + o.z * Math.sin(t)) - (a.left + a.width / 2),
+    y: c.top + c.height / 2 + contract.y + s * o.y - (a.top + a.height / 2),
+    z: contract.z + s * (o.z * Math.cos(t) - o.x * Math.sin(t)),
+    rotateY: contract.rotateY,
+    scale: s,
+  };
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   return variant === "reduced" ? reducedPoseAt(p) : motionPoseAt(p, variant === "mobile");
@@ -357,6 +395,20 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
 
   const addendumIn = at(p, R.addendum.in);
   const addendumMove = overshootAt(p, R.addendum.in);
+  // Bundel Kontrak + Addendum keluar dari balik foto Preview agar Addendum terbaca. Desktop cukup bergeser ke kiri;
+  // layar sempit tak punya ruang, jadi bundelnya maju ke depan Preview lalu mundur lagi saat Pembayaran datang.
+  // Maju dan mundurnya dipadatkan di sepertiga awal rentang, agar lembar tak lama mengiris bidang foto.
+  const bundleOut = mobile ? sg(p, ...firstThird(R.addendum.in)) * (1 - sg(p, ...firstThird(R.invoice.flip))) : addendumIn;
+  const contract = element({
+    x: lerp(0, mobile ? -140 : -190, contractAsideMove) + (mobile ? 20 : -90) * bundleOut,
+    y: contractDip,
+    z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 140 : 60) * bundleOut,
+    rotateY: lerp(0, 14, contractAsideMove),
+    rotateZ: tiltAt(p, R.contract.aside, -1.8),
+    scale: lerp(0.9, 1, contractInMove) * lerp(1, 0.72, contractAsideMove),
+    opacity: contractIn * lerp(1, 0.9, contractBack * (1 - bundleOut)),
+  });
+  const stapled = stapledOn(contract);
   const previewIn = at(p, R.preview.in);
   const openPillIn = at(p, R.openPill.in);
   const aiIn = at(p, R.aiChip.in);
@@ -399,15 +451,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       opacity: 1 - briefOut,
     }),
     offers: [offerPose(p, false, mobile ? 62 : 0), offerPose(p, true), offerPose(p, false, mobile ? -62 : 0)],
-    contract: element({
-      x: lerp(0, mobile ? -140 : -190, contractAsideMove),
-      y: contractDip,
-      z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove),
-      rotateY: lerp(0, 14, contractAsideMove),
-      rotateZ: tiltAt(p, R.contract.aside, -1.8),
-      scale: lerp(0.9, 1, contractInMove) * lerp(1, 0.72, contractAsideMove),
-      opacity: contractIn * lerp(1, 0.9, contractBack),
-    }),
+    contract,
     contractStamp: element({
       rotateZ: -6,
       scale: lerp(1.8, 1, contractStamp),
@@ -416,8 +460,10 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     }),
     addendum: {
       ...element({
-        x: mobile ? lerp(130, 75, addendumMove) : lerp(100, 0, addendumMove),
-        z: mobile ? 30 : -50,
+        ...stapled,
+        // Datang dari kanan dan dari atas Kontrak, lalu menempel.
+        x: stapled.x + lerp(mobile ? 55 : 100, 0, addendumMove),
+        z: stapled.z + lerp(60, 0, addendumIn),
         rotateZ: tiltAt(p, R.addendum.in, -1.5),
         opacity: addendumIn,
       }),
@@ -460,10 +506,11 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     invoice: {
       ...element({
         x: mobile ? lerp(-85, -62, invoiceAside) : lerp(0, 70, invoiceAside),
-        y: invoiceDip,
+        // Layar 375px: struk diperkecil dan diangkat agar muat di antara chip label dan headline.
+        y: invoiceDip - (mobile ? 33 : 0),
         z: lerp(90, 60, invoiceAside),
         rotateY: invoiceRotateY,
-        scale: lerp(1, mobile ? 0.82 : 0.88, invoiceAside),
+        scale: mobile ? 0.81 : lerp(1, 0.88, invoiceAside),
         opacity: invoiceFlip > 0 ? 1 : 0,
       }),
       frontShade: faceShade(invoiceRotateY, 1),
@@ -476,8 +523,10 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       blur: 1.5 * invoiceHit,
     }),
     evidence: element({
-      y: lerp(60, 0, evidenceMove),
+      // Layar 375px: map diperkecil dan diangkat agar muat di antara nama file Preview dan headline.
+      y: lerp(60, 0, evidenceMove) - (mobile ? 18 : 0),
       z: lerp(-40, 70, evidenceMove),
+      scale: mobile ? 0.84 : 1,
       opacity: evidenceIn,
     }),
   };

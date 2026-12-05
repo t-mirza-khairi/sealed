@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BRIEF_BOARD_BOX,
   CARD_BOXES,
   KEY_LIGHT,
   KEY_LIGHT_THREE,
@@ -20,6 +21,7 @@ import {
   type PoseVariant,
   type ScenePose,
 } from "./pose.ts";
+import { ENVELOPE, slipTopY } from "./three/envelope.ts";
 import { RANGES, STEPS, stepAt } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
@@ -312,8 +314,11 @@ test("contract, addendum, invoice, and evidence overshoot slightly before settli
 
   const addendumSamples = sampleRange(RANGES.addendum.in);
   const addendumX = addendumSamples.map((p) => poseAt(p).addendum.x);
-  assert.ok(Math.min(...addendumX) < 0, "addendum.in x should overshoot past 0");
-  assert.equal(poseAt(RANGES.addendum.in[1]).addendum.x, 0);
+  // Posisi diam Addendum diturunkan dari lembar Kontrak tempat ia di-staples, ≈ tengah kotaknya.
+  const addendumRestX = poseAt(RANGES.addendum.in[1]).addendum.x;
+  const addendumRestY = poseAt(RANGES.addendum.in[1]).addendum.y;
+  assert.ok(Math.hypot(addendumRestX, addendumRestY) < 1, `addendum rests at its box, got ${addendumRestX},${addendumRestY}`);
+  assert.ok(Math.min(...addendumX) < addendumRestX, "addendum.in x should overshoot past rest");
 
   const invoiceSamples = sampleRange(RANGES.invoice.flip);
   const invoiceRotY = invoiceSamples.map((p) => poseAt(p).invoice.rotateY);
@@ -491,7 +496,16 @@ test("depth-of-field blur applies 1-3px only when z < -80", () => {
 });
 
 const MOBILE_VIEWPORT_WIDTH = 375;
+const MOBILE_VIEWPORT_HEIGHT = 667;
 const MOBILE_SCALE = 0.75;
+
+/** Dua sudut atas slip, relatif terhadap sudut kiri atas badan amplop (cy negatif = menjulur di atasnya). */
+function slipTopCorners(pick: number): ReadonlyArray<readonly [number, number]> {
+  const box = CARD_BOXES.offers[0];
+  const inset = (box.width - ENVELOPE.slip.width / WORLD_UNIT) / 2;
+  const cy = box.height / 2 - slipTopY(pick) / WORLD_UNIT;
+  return [[inset, cy], [box.width - inset, cy]];
+}
 
 function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
   const rad = Math.PI / 180;
@@ -534,6 +548,7 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
     const pose = poseAt(p, variant);
     const cards: ReadonlyArray<readonly [string, CardBox, ElementPose]> = [
       ["brief", CARD_BOXES.brief, pose.brief],
+      ["briefBoard", BRIEF_BOARD_BOX, pose.brief],
       ["offers[0]", CARD_BOXES.offers[0], pose.offers[0]],
       ["offers[1]", CARD_BOXES.offers[1], pose.offers[1]],
       ["offers[2]", CARD_BOXES.offers[2], pose.offers[2]],
@@ -543,6 +558,14 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
       ["invoice", CARD_BOXES.invoice, pose.invoice],
       ["evidence", CARD_BOXES.evidence, pose.evidence],
     ];
+
+    for (const [i, offer] of pose.offers.entries()) {
+      if (offer.opacity <= 0) continue;
+      for (const [cx, cy] of slipTopCorners(1)) {
+        const x = projectCornerX(cx, cy, CARD_BOXES.offers[i], offer, pose.camera);
+        assert.ok(x >= 0 && x <= MOBILE_VIEWPORT_WIDTH, `offers[${i}] slip overflows 375px at p=${p}: ${x.toFixed(1)}`);
+      }
+    }
 
     for (const [name, box, el] of cards) {
       if (el.opacity <= 0) continue;
@@ -567,7 +590,42 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         minX >= 0 && maxX <= MOBILE_VIEWPORT_WIDTH,
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
+
+      // Lembar A4 (Kontrak, Addendum), papan Brief, dan struk Pembayaran tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (["contract", "addendum", "briefBoard", "invoice"].includes(name)) {
+        const ys = [
+          [0, 0],
+          [box.width, 0],
+          [0, box.height],
+          [box.width, box.height],
+        ].map(([cx, cy]) => MOBILE_VIEWPORT_HEIGHT / 2 + projectCornerCssY(cx, cy, box, el, pose.camera));
+        const minY = Math.min(...ys);
+        const maxY = Math.max(...ys);
+        assert.ok(
+          minY >= 0 && maxY <= MOBILE_VIEWPORT_HEIGHT,
+          `3D ${name} overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
+        );
+      }
     }
+  }
+});
+
+test("desktop Preview never covers the Addendum text from approval onward", () => {
+  const corners = (p: number, box: CardBox, el: ElementPose) =>
+    [
+      [0, 0],
+      [box.width, 0],
+      [0, box.height],
+      [box.width, box.height],
+    ].map(([cx, cy]) => projectCornerX(cx, cy, box, el, poseAt(p).camera));
+  for (const p of [0.63, 0.64, 0.72, 0.77, 0.9, 1]) {
+    const s = poseAt(p);
+    const addendumRight = Math.max(...corners(p, CARD_BOXES.addendum, s.addendum));
+    const previewLeft = Math.min(...corners(p, CARD_BOXES.preview, s.preview));
+    assert.ok(addendumRight <= previewLeft, `Preview covers Addendum at p=${p}: ${addendumRight.toFixed(1)} > ${previewLeft.toFixed(1)}`);
+    // Tetap muat di layar desktop 1440×900 (setengah lebar adegan dalam px viewport 375×0.75).
+    const addendumLeft = Math.min(...corners(p, CARD_BOXES.addendum, s.addendum));
+    assert.ok(375 / 2 - addendumLeft <= 0.75 * 440, `Addendum leaves the desktop stage at p=${p}`);
   }
 });
 
@@ -586,9 +644,8 @@ test("mobile tightens side cards while desktop stays unchanged", () => {
 
   const d64 = poseAt(0.64, "desktop");
   const m64 = poseAt(0.64, "mobile");
-  assert.equal(d64.addendum.x, 0);
-  assert.equal(d64.addendum.z, -50);
-  assert.ok(m64.addendum.x > 0);
+  assert.ok(d64.addendum.z < 0);
+  assert.ok(m64.addendum.x > d64.addendum.x);
   assert.ok(m64.addendum.z > 0);
 
   const d77 = poseAt(0.77, "desktop");
@@ -700,14 +757,14 @@ test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the
 
 test("elementToThree and boxSizeToThree convert CSS px/deg/y-down to three.js world units, radians, and y-up", () => {
   const [w, h] = boxSizeToThree(CARD_BOXES.brief);
-  assert.ok(Math.abs(w - 2.6) < 1e-9);
-  assert.ok(Math.abs(h - 1.2) < 1e-9);
+  assert.ok(Math.abs(w - 2.1) < 1e-9);
+  assert.ok(Math.abs(h - 1.68) < 1e-9);
 
-  // Brief box: left=20, top=30, width=260, height=120 -> CSS center relative to 300x300 is (0, -60).
-  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.6, 0).
+  // Brief box: left=45, top=-26, width=210, height=168 -> CSS center relative to 300x300 is (0, -92).
+  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.92, 0).
   const brief0 = elementToThree(poseAt(0).brief, CARD_BOXES.brief);
   assert.equal(brief0.position[0], 0);
-  assert.ok(Math.abs(brief0.position[1] - 0.6) < 1e-9);
+  assert.ok(Math.abs(brief0.position[1] - 0.92) < 1e-9);
   assert.equal(brief0.position[2], 0);
   assert.equal(brief0.opacity, 1);
 
@@ -915,4 +972,26 @@ test("elementToThree maps contractStamp landing and contract impact dip/rebound"
     elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
   );
   assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
+});
+
+test("picked slip never rises over the Brief on screen while both are readable", () => {
+  for (const variant of VARIANTS) {
+    for (let p = 0.13; p <= 0.24; p += 0.002) {
+      const s = poseAt(p, variant);
+      const offer = s.offers[1];
+      if (offer.opacity * s.brief.opacity <= 0.05) continue;
+      const brief = CARD_BOXES.brief;
+      const [left, right] = [0, brief.width].map((cx) => ({
+        x: projectCornerX(cx, brief.height, brief, s.brief, s.camera),
+        y: projectCornerCssY(cx, brief.height, brief, s.brief, s.camera),
+      }));
+      for (const [cx, cy] of slipTopCorners(offer.ringOpacity)) {
+        const box = CARD_BOXES.offers[1];
+        const x = projectCornerX(cx, cy, box, offer, s.camera);
+        const briefY = left.y + ((right.y - left.y) * (x - left.x)) / (right.x - left.x);
+        const slipY = projectCornerCssY(cx, cy, box, offer, s.camera);
+        assert.ok(slipY >= briefY, `${variant} slip covers Brief by ${(briefY - slipY).toFixed(1)}px at p=${p.toFixed(3)}`);
+      }
+    }
+  }
 });

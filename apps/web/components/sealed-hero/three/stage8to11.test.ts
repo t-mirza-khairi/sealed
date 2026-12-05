@@ -15,6 +15,7 @@ import {
   type ElementPose,
 } from "../pose.ts";
 import { ADDENDUM_CONTENT, DEMO_QR_PAYLOAD, EVIDENCE_CONTENT, INVOICE_CONTENT } from "./stageCopy.ts";
+import { PREVIEW_PRINT } from "./previewLayout.ts";
 import { generateStampFrameTextureData } from "./stampMaterial.ts";
 import { HERO_THEME, litPaperLuminance } from "./theme.ts";
 
@@ -174,4 +175,28 @@ test("mobile three.js projection keeps stage 8-9 and 11 cards within 375x667 vie
     }
   }
   assert.equal(poseAt(1, "mobile").camera.y, -40);
+});
+
+/** Tepi atas headline di layar 375×667, diukur dari halaman asli. */
+const HEADLINE_TOP_375 = 480;
+
+test("on 375px layouts the landed Paket Bukti folder sits between the Preview file name and the headline", () => {
+  // Nama file berlabuh di dasarnya (anchorY bottom) pada captionY, dan selebar kira-kira x 18–115 di cetakan.
+  const captionBottom = SCENE_SIZE / 2 - PREVIEW_PRINT.captionY / WORLD_UNIT;
+  const box = CARD_BOXES.evidence;
+  // Mobile diperiksa saat kamera penutup hampir selesai naik; reduced menampilkan pose akhir sejak caption .9.
+  for (const [variant, from] of [["mobile", 0.99], ["reduced", 0.9]] as const) {
+    for (let i = 0; i <= 20; i++) {
+      const p = from + ((1 - from) * i) / 20;
+      const s = poseAt(p, variant);
+      assert.equal(s.evidence.opacity, 1);
+      const nameY = Math.max(...[18, 115].map((x) => projectCornerThree(x, captionBottom, CARD_BOXES.preview, s.preview, s.camera)[1]));
+      for (const x of [0, box.width]) {
+        const top = projectCornerThree(x, 0, box, s.evidence, s.camera)[1];
+        const bottom = projectCornerThree(x, box.height, box, s.evidence, s.camera)[1];
+        assert.ok(top >= nameY, `${variant} folder covers the file name at p=${p}: ${top.toFixed(1)} < ${nameY.toFixed(1)}`);
+        assert.ok(bottom <= HEADLINE_TOP_375, `${variant} folder hits the headline at p=${p}: ${bottom.toFixed(1)}`);
+      }
+    }
+  }
 });

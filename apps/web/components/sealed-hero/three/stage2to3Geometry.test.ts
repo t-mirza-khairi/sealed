@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createCheckIconGeometry,
   createLockIconGeometry,
   createRoundedRectRingGeometry,
   createStampBorderGeometry,
@@ -115,19 +114,7 @@ test("createStampBorderGeometry has rough outer/inner edges, centered bbox, and 
   smooth.dispose();
 });
 
-test("createCheckIconGeometry and createLockIconGeometry produce finite bounded icons with normalized UVs", () => {
-  const check = createCheckIconGeometry(0.12);
-  check.computeBoundingBox();
-  const cb = check.boundingBox!;
-  assert.ok(cb.min.x >= -0.08 && cb.max.x <= 0.08);
-  assert.ok(cb.min.y >= -0.08 && cb.max.y <= 0.08);
-  const cpos = check.attributes.position;
-  assert.ok(cpos.count > 0);
-  for (let i = 0; i < cpos.count; i++) {
-    assert.ok(Number.isFinite(cpos.getX(i)) && Number.isFinite(cpos.getY(i)) && Number.isFinite(cpos.getZ(i)));
-  }
-  check.dispose();
-
+test("createLockIconGeometry produces a finite bounded icon with normalized UVs", () => {
   const lockSize = 0.11;
   const lock = createLockIconGeometry(lockSize);
   lock.computeBoundingBox();

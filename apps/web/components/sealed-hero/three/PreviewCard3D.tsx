@@ -12,8 +12,16 @@ import OpenPill3D from "./OpenPill3D";
 import PaperCard3D from "./PaperCard3D";
 import RevisionPin3D from "./RevisionPin3D";
 import WaxSeal3D from "./WaxSeal3D";
-import { PAPER_FRONT_Z, createRoundedRectShape, getPaperTextures } from "./paperMaterial";
-import { HERO_FONTS, PREVIEW_ART, prepareSdfText, setTroikaFillOpacity, watermarkToThree } from "./previewLayout";
+import { PAPER_FINISH, PAPER_FRONT_Z } from "./paperMaterial";
+import {
+  HERO_FONTS,
+  PREVIEW_ART,
+  PREVIEW_PRINT,
+  prepareSdfText,
+  previewFrontZ,
+  setTroikaFillOpacity,
+  watermarkToThree,
+} from "./previewLayout";
 
 type WatermarkMesh = THREE.Mesh & {
   fillOpacity: number;
@@ -51,7 +59,7 @@ function createCoffeeTexture(): THREE.CanvasTexture {
 
 const selectPreview = (s: ScenePose) => s.preview;
 
-/** Kartu Preview 3D (tahap 4–7): karya Kopi Senja, watermark PREVIEW, pin Permintaan, dan chip label AI. */
+/** Preview 3D (tahap 4–7): cetakan foto logo Kopi Senja, watermark PREVIEW, pin Permintaan, dan chip label AI. */
 export default function PreviewCard3D({
   progress,
   variant,
@@ -65,18 +73,13 @@ export default function PreviewCard3D({
   const variantRef = useRef(variant);
   variantRef.current = variant;
 
-  const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
   const assets = useMemo(() => {
-    const artGeo = new THREE.ShapeGeometry(
-      createRoundedRectShape(PREVIEW_ART.width, PREVIEW_ART.height, PREVIEW_ART.radius),
-      8,
-    );
-    const artMat = new THREE.MeshStandardMaterial({
+    const artGeo = new THREE.PlaneGeometry(PREVIEW_ART.width, PREVIEW_ART.height);
+    const artMat = new THREE.MeshPhysicalMaterial({
       color: PREVIEW_ART.bg,
-      roughness: 1,
-      roughnessMap,
-      bumpMap,
-      bumpScale: theme.paperBumpScale * 0.6,
+      roughness: PAPER_FINISH.photo.roughness,
+      clearcoat: PAPER_FINISH.photo.clearcoat,
+      clearcoatRoughness: PAPER_FINISH.photo.clearcoatRoughness,
       metalness: 0,
       depthWrite: false,
     });
@@ -89,9 +92,7 @@ export default function PreviewCard3D({
       toneMapped: false,
     });
     return { artGeo, artMat, coffeeTex, coffeeGeo, coffeeMat };
-    // bumpScale disinkronkan lewat useLayoutEffect saat tema berubah.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bumpMap, roughnessMap]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -102,11 +103,6 @@ export default function PreviewCard3D({
       assets.coffeeMat.dispose();
     };
   }, [assets]);
-
-  useLayoutEffect(() => {
-    assets.artMat.bumpScale = theme.paperBumpScale * 0.6;
-    invalidate();
-  }, [assets, theme.paperBumpScale, invalidate]);
 
   const applyWatermarkPose = useCallback(() => {
     const mesh = watermarkRef.current;
@@ -143,7 +139,14 @@ export default function PreviewCard3D({
   );
 
   return (
-    <PaperCard3D box={CARD_BOXES.preview} pose={selectPreview} progress={progress} variant={variant}>
+    <PaperCard3D
+      box={CARD_BOXES.preview}
+      pose={selectPreview}
+      progress={progress}
+      variant={variant}
+      curl={PREVIEW_PRINT.curl}
+      finish="photo"
+    >
       <mesh
         geometry={assets.artGeo}
         material={assets.artMat}
@@ -169,13 +172,14 @@ export default function PreviewCard3D({
       >
         Kopi Senja
       </Text>
+      {/* z kiri diambil di x = 0, melewati ujung kanan teksnya, agar tidak ada huruf yang tenggelam. */}
       <Text
         font={HERO_FONTS.regular}
         fontSize={0.12}
         color={theme.cardMuted}
         anchorX="left"
         anchorY="bottom"
-        position={[-1.32, -1.36, PAPER_FRONT_Z]}
+        position={[-PREVIEW_PRINT.captionX, PREVIEW_PRINT.captionY, previewFrontZ(0, PREVIEW_PRINT.captionY)]}
         renderOrder={1}
         onSync={onTextSync}
       >
@@ -187,7 +191,7 @@ export default function PreviewCard3D({
         color={theme.cardMuted}
         anchorX="right"
         anchorY="bottom"
-        position={[1.32, -1.36, PAPER_FRONT_Z]}
+        position={[PREVIEW_PRINT.captionX, PREVIEW_PRINT.captionY, previewFrontZ(PREVIEW_PRINT.captionX, PREVIEW_PRINT.captionY)]}
         renderOrder={1}
         onSync={onTextSync}
       >

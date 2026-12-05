@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { WORLD_UNIT, type CardBox, type ScenePose, type ShadowPose } from "../pose.ts";
+import { CARD_BOXES, WORLD_UNIT, boxSizeToThree, type CardBox, type ScenePose, type ShadowPose } from "../pose.ts";
+import { PAPER_FRONT_Z, paperCurlZ } from "./paperMaterial.ts";
 
 export const HERO_FONTS = {
   regular: "/fonts/inter-latin-400-normal.woff",
@@ -49,11 +50,19 @@ export const PREVIEW_ART = {
   width: 2.64,
   height: 2.3,
   centerY: 0.17,
-  radius: 0.08,
   bg: "#FAECE7",
   accent: "#993C1D",
   ink: "#712B13",
 } as const;
+
+/** Cetakan foto: tinggi lengkung tepi bawah dan posisi keterangan di margin bawah (tepi kanan teks kanan). */
+export const PREVIEW_PRINT = { curl: 0.04, captionX: 1.32, captionY: -1.36 } as const;
+
+const [PRINT_W, PRINT_H] = boxSizeToThree(CARD_BOXES.preview);
+
+/** z permukaan depan cetakan foto di (x, y), ikut lengkung tepi bawahnya. */
+export const previewFrontZ = (x: number, y: number) =>
+  PAPER_FRONT_Z + paperCurlZ(x, y, PRINT_W, PRINT_H, PREVIEW_PRINT.curl);
 
 export const PIN_SPOT = {
   leftPct: 0.62,
