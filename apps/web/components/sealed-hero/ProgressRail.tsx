@@ -20,7 +20,7 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
   }
 
   return (
-    <div className="absolute left-4 right-4 top-12 z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-20 md:flex-row md:items-center md:gap-3">
+    <div className="absolute left-4 right-4 top-[5.25rem] z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-20 md:flex-row md:items-center md:gap-3">
       <nav aria-label="Tahap cerita">
         <ol className="flex justify-between md:flex-col md:justify-start md:gap-1">
           {STEPS.map((s, i) => (
@@ -30,8 +30,15 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
                 onClick={() => goTo(s.captionAt)}
                 aria-label={`Tahap ${i + 1}: ${s.caption}`}
                 aria-current={i === step ? "step" : undefined}
-                className="group flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--hero-ink)]"
+                className="group relative flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--hero-ink)]"
               >
+                {/* Label visual; nama aksesibelnya sudah di aria-label. Desktop saja: di mobile rail horizontal di atas caption. */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-md bg-[var(--hero-ink)] px-2 py-1 text-xs text-[var(--hero-desk-base)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:block"
+                >
+                  {s.caption}
+                </span>
                 <span
                   className={`block size-2 rounded-full transition-colors ${
                     i === step ? "bg-[var(--hero-rail-active)]" : "bg-[var(--hero-rail-dot)] group-hover:bg-[var(--hero-ink)]"
