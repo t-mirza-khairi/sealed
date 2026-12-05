@@ -346,7 +346,6 @@ function reducedPoseAt(p: number): ScenePose {
 
 function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const progress = clamp01(p);
-  const briefIn = at(p, R.brief.in);
   const briefOut = at(p, R.brief.out);
 
   const contractIn = at(p, R.contract.in);
@@ -396,9 +395,9 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     },
     hint: { opacity: 1 - at(p, R.hint.out) },
     brief: element({
-      y: lerp(30, 0, briefIn),
-      z: lerp(-120, 0, briefIn) + lerp(0, -160, briefOut),
-      opacity: briefIn * (1 - briefOut),
+      // Brief sudah di meja sejak p=0: layar pertama langsung menunjukkan isi cerita.
+      z: lerp(0, -160, briefOut),
+      opacity: 1 - briefOut,
     }),
     offers: [offerPose(p, false, mobile ? 62 : 0), offerPose(p, true), offerPose(p, false, mobile ? -62 : 0)],
     contract: element({

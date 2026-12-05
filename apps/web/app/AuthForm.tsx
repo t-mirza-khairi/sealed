@@ -66,11 +66,11 @@ export default function AuthForm({ mode }: { mode: "register" | "login" }) {
           </fieldset>
         )}
         {message && (
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-red-700 dark:text-red-400">
             {message}
           </p>
         )}
-        <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="rounded bg-[var(--page-ink)] p-2 text-[var(--page-bg)] disabled:opacity-50">
           {isRegister ? "Daftar" : "Masuk"}
         </button>
       </form>

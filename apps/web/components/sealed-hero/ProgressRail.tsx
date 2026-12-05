@@ -20,7 +20,7 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
   }
 
   return (
-    <div className="absolute left-4 right-4 top-12 z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-6 md:flex-row md:items-center md:gap-3">
+    <div className="absolute left-4 right-4 top-12 z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-20 md:flex-row md:items-center md:gap-3">
       <nav aria-label="Tahap cerita">
         <ol className="flex justify-between md:flex-col md:justify-start md:gap-1">
           {STEPS.map((s, i) => (

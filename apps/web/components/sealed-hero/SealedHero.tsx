@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useSyncExternalStore } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, type MotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import Scene from "./Scene";
 import StepCaption, { useActiveStep } from "./StepCaption";
@@ -47,8 +48,48 @@ export default function SealedHero({ qrSvg }: { qrSvg: string }) {
             <Stage qrSvg={qrSvg} sectionRef={sectionRef} />
           </div>
         </section>
+        {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
+        <section aria-labelledby="outro-title" className={`relative ${styles.hero} ${styles.desk}`}>
+          <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
+          <div className="relative mx-auto flex min-h-[60svh] max-w-2xl flex-col items-start justify-center gap-3 px-4 py-16 md:px-8">
+            <h2 id="outro-title" className="text-2xl font-semibold text-[var(--hero-ink)] md:text-3xl">
+              Mulai proyek pertamamu
+            </h2>
+            <p className="text-[var(--hero-ink-muted)]">
+              Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas.
+            </p>
+            <AuthLinks className="mt-3 flex" />
+          </div>
+        </section>
       </PoseContext>
     </ProgressContext>
+  );
+}
+
+const linkBase =
+  "inline-flex h-11 items-center rounded-lg px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hero-ink)]";
+
+function AuthLinks({ className = "" }: { className?: string }) {
+  return (
+    <p className={`gap-3 ${className}`}>
+      <Link href="/register" className={`${linkBase} bg-[var(--hero-ink)] text-[var(--hero-desk-base)] hover:bg-[var(--hero-ink-muted)]`}>
+        Daftar
+      </Link>
+      <Link
+        href="/login"
+        className={`${linkBase} border border-[var(--hero-ink-muted)] text-[var(--hero-ink)] hover:bg-[var(--hero-rail-track)]`}
+      >
+        Masuk
+      </Link>
+    </p>
+  );
+}
+
+function ScrollHint({ hint, className = "flex" }: { hint: MotionValue<number>; className?: string }) {
+  return (
+    <motion.p className={`items-center gap-1 text-xs text-[var(--hero-ink-muted)] ${className}`} style={{ opacity: hint }}>
+      Scroll untuk mulai <ArrowDown aria-hidden size={14} />
+    </motion.p>
   );
 }
 
@@ -72,18 +113,37 @@ function Stage({ qrSvg, sectionRef }: { qrSvg: string; sectionRef: React.RefObje
         <EvidenceCard />
       </Scene>
       <StepCaption step={step} />
-      <div className="absolute bottom-6 left-4 right-4 z-10 max-w-sm md:bottom-10 md:left-8 md:right-auto">
-        <h1 id="hero-title" className="text-2xl font-semibold text-[var(--hero-ink)] md:text-3xl">
+      <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
+        <h1
+          id="hero-title"
+          className="text-balance text-[2rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--hero-ink)] md:text-5xl"
+        >
           File asli tetap tersegel sampai pembayaran lunas
         </h1>
-        <p className="mt-1 text-[var(--hero-ink-muted)]">Semuanya tercatat sebagai bukti.</p>
+        {/* Kalimat manfaat hanya di layar pertama; setelah cerita jalan ia menutup agar headline tidak menimpa kartu akhir. */}
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out motion-reduce:transition-none ${
+            step === 0 ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+          }`}
+        >
+          <p className="max-w-[46ch] overflow-hidden text-pretty text-[var(--hero-ink-muted)] md:text-lg">
+            <span className="block pt-3">
+              Freelancer tak perlu lagi menyerahkan file sebelum dibayar, dan setiap kesepakatan dengan Klien tercatat
+              sebagai bukti.
+            </span>
+          </p>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3 md:hidden">
+          <AuthLinks className="flex" />
+          <ScrollHint hint={hint} />
+        </div>
       </div>
-      <motion.p
-        className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 items-center gap-1 text-xs text-[var(--hero-ink-muted)] md:flex"
-        style={{ opacity: hint }}
-      >
-        Scroll untuk mulai <ArrowDown aria-hidden size={14} />
-      </motion.p>
+      <ScrollHint
+        hint={hint}
+        className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 md:flex"
+      />
+      {/* Desktop: CTA di kanan atas agar blok headline tidak naik ke area kartu akhir. */}
+      <AuthLinks className="absolute right-6 top-6 z-10 hidden md:flex" />
       <ProgressRail step={step} sectionRef={sectionRef} />
     </>
   );

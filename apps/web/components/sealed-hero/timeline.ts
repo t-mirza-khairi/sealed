@@ -15,7 +15,7 @@ export const sg = (p: number, a: number, b: number) => {
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const RANGES = {
-  brief: { in: [0, 0.05], out: [0.17, 0.24] },
+  brief: { out: [0.17, 0.24] },
   offers: { in: [0.07, 0.13], pick: [0.13, 0.17], othersOut: [0.15, 0.2], pickedOut: [0.18, 0.24] },
   contract: { in: [0.19, 0.26], stamp: [0.25, 0.29], aside: [0.29, 0.36] },
   preview: { in: [0.3, 0.37], forward: [0.78, 0.9] },
