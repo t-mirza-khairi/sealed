@@ -16,6 +16,7 @@ export type HeroTheme = {
   envelope: string;
   envelopeFlap: string;
   envelopeInner: string;
+  stapleMetal: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -54,6 +55,7 @@ export const HERO_THEME = {
     envelope: "#dcc49c",
     envelopeFlap: "#d3b98d",
     envelopeInner: "#bd9f70",
+    stapleMetal: "#7d848c",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -90,6 +92,7 @@ export const HERO_THEME = {
     envelope: "#55452f",
     envelopeFlap: "#4b3d2a",
     envelopeInner: "#665339",
+    stapleMetal: "#b4bac2",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",
