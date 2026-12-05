@@ -10,12 +10,11 @@ import {
   toShadowTransform,
   toSheenTransform,
   toTransform,
+  type CardBox,
   type ElementPose,
   type ScenePose,
 } from "./pose";
 import { usePose } from "./useStageProgress";
-
-type Box = { left: number; top: number; width: number; height: number };
 
 const CONTACT_SHADOW_TRANSFORM = `translate3d(${((-KEY_LIGHT.x / KEY_LIGHT.z) * 1.5).toFixed(1)}px, ${((-KEY_LIGHT.y / KEY_LIGHT.z) * 1.5).toFixed(1)}px, -3.5px)`;
 
@@ -28,7 +27,7 @@ export default function PaperSurface({
   backfaceHidden = false,
   children,
 }: {
-  box: Box;
+  box: CardBox;
   pose: (s: ScenePose) => ElementPose;
   className?: string;
   backfaceHidden?: boolean;

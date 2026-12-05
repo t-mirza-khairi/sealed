@@ -1,7 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEY_LIGHT, cameraTransform, poseAt, toDofFilter, toSheenTransform, toTransform, type PoseVariant, type ScenePose } from "./pose.ts";
-import { RANGES, STEPS } from "./timeline.ts";
+import {
+  CARD_BOXES,
+  KEY_LIGHT,
+  cameraPerspectiveOrigin,
+  cameraTransform,
+  poseAt,
+  toDofFilter,
+  toSheenTransform,
+  toTransform,
+  type CameraPose,
+  type CardBox,
+  type ElementPose,
+  type PoseVariant,
+  type ScenePose,
+} from "./pose.ts";
+import { RANGES, STEPS, stepAt } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
 
@@ -30,10 +44,15 @@ test("openPill stays hidden before Lunas stamp finishes (p <= 0.76)", () => {
   const points = [...new Set([...samples, 0.7599, 0.76])].filter((p) => p <= 0.76);
 
   for (const variant of VARIANTS) {
-    for (const p of points) {
-      assert.equal(poseAt(p, variant).openPill.opacity, 0, `openPill must be hidden at p=${p}`);
+    if (variant !== "reduced") {
+      for (const p of points) assert.equal(poseAt(p, variant).openPill.opacity, 0, `openPill must be hidden at p=${p}`);
     }
-    assert.ok(poseAt(0.9, variant).openPill.opacity > 0);
+    for (const p of SAMPLES) {
+      const s = poseAt(p, variant);
+      if (s.openPill.opacity > 0) assert.equal(s.invoiceStamp.opacity, 1, `${variant} openPill before Lunas at p=${p}`);
+    }
+    const after = Array.from({ length: 50 }, (_, idx) => 0.77 + idx * 0.004);
+    assert.ok(after.some((p) => poseAt(p, variant).openPill.opacity > 0), `openPill never shows in ${variant}`);
   }
 });
 
@@ -101,6 +120,7 @@ test("toTransform and cameraTransform never produce NaN or undefined", () => {
     const s = poseAt(p);
     const strings = [
       cameraTransform(s.camera),
+      cameraPerspectiveOrigin(s.camera),
       toTransform(s.brief),
       toTransform(s.offers[0]),
       toTransform(s.offers[1]),
@@ -242,46 +262,99 @@ test("PREVIEW watermark fades with a light blur, not opacity alone", () => {
   assert.equal(poseAt(0.9).watermark.opacity, 0);
 });
 
-test("wax fragments tumble in 3D with downward gravity", () => {
-  const f1 = poseAt(0.82).seal.fragments;
-  const f2 = poseAt(0.845).seal.fragments;
-  const f3 = poseAt(0.87).seal.fragments;
+test("camera dolly shifts perspective-origin and translateZ across p", () => {
+  const s0 = poseAt(0).camera;
+  const s50 = poseAt(0.5).camera;
+  const s100 = poseAt(1).camera;
 
-  assert.ok(f2.some((f) => f.x < 0) && f2.some((f) => f.x > 0), "fragments must disperse left and right");
+  assert.ok(s0.z < s50.z && s50.z < s100.z, `camera z must advance across p: ${s0.z}, ${s50.z}, ${s100.z}`);
+  assert.notEqual(s0.perspectiveOriginX, s100.perspectiveOriginX);
+  assert.notEqual(s0.perspectiveOriginY, s100.perspectiveOriginY);
 
-  for (let i = 0; i < f1.length; i++) {
-    const dy1 = f2[i].y - f1[i].y;
-    const dy2 = f3[i].y - f2[i].y;
-    assert.ok(dy2 > dy1, `fragment ${i} must accelerate downward under gravity: dy1=${dy1}, dy2=${dy2}`);
-    assert.ok(f3[i].y > 0, `fragment ${i} must have net downward displacement near end of flight`);
-    assert.ok(
-      Math.abs(f2[i].rotateX) > 0 && Math.abs(f2[i].rotateY) > 0 && Math.abs(f2[i].rotateZ) > 0,
-      `fragment ${i} must rotate on all 3 axes`,
-    );
+  assert.equal(s0.rotateX, 18);
+  assert.equal(s100.rotateX, 6);
+  assert.equal(s0.rotateY, -26);
+  assert.equal(s100.rotateY, -6);
+  assert.equal(s0.y, 0);
+  assert.equal(poseAt(0.9).camera.y, 0);
+  assert.equal(s100.y, -40);
+
+  for (const p of [0, 0.5, 1]) {
+    const origin = cameraPerspectiveOrigin(poseAt(p).camera);
+    assert.match(origin, /^-?\d+(\.\d+)?% -?\d+(\.\d+)?%$/);
   }
 });
 
-test("wax seal and fragment shadows fall opposite top-left KEY_LIGHT", () => {
-  const intact = poseAt(0.5).seal;
-  assert.ok(intact.shadow.offsetX > 0 && intact.shadow.offsetY > 0 && intact.shadow.opacity > 0);
+function sampleRange([a, b]: readonly [number, number], count = 40): number[] {
+  return Array.from({ length: count + 1 }, (_, i) => a + ((b - a) * i) / count);
+}
 
-  const mid = poseAt(0.845).seal;
-  for (const f of mid.fragments) {
-    assert.ok(f.shadow.offsetX > 0 && f.shadow.offsetY > 0 && f.shadow.opacity > 0);
-  }
+test("contract, addendum, invoice, and evidence overshoot slightly before settling", () => {
+  const contractInSamples = sampleRange(RANGES.contract.in);
+  const contractInZ = contractInSamples.map((p) => poseAt(p).contract.z);
+  assert.ok(Math.max(...contractInZ) > 0, "contract.in z should overshoot past 0");
+  assert.equal(poseAt(RANGES.contract.in[1]).contract.z, 0);
 
-  const broken = poseAt(0.9).seal;
-  assert.equal(broken.shadow.opacity, 0);
-  for (const f of broken.fragments) {
-    assert.equal(f.shadow.opacity, 0);
+  const contractAsideSamples = sampleRange(RANGES.contract.aside);
+  const contractAsideX = contractAsideSamples.map((p) => poseAt(p).contract.x);
+  assert.ok(Math.min(...contractAsideX) < -190, "contract.aside x should overshoot past -190");
+  assert.equal(poseAt(RANGES.contract.aside[1]).contract.x, -190);
+
+  const addendumSamples = sampleRange(RANGES.addendum.in);
+  const addendumX = addendumSamples.map((p) => poseAt(p).addendum.x);
+  assert.ok(Math.min(...addendumX) < 0, "addendum.in x should overshoot past 0");
+  assert.equal(poseAt(RANGES.addendum.in[1]).addendum.x, 0);
+
+  const invoiceSamples = sampleRange(RANGES.invoice.flip);
+  const invoiceRotY = invoiceSamples.map((p) => poseAt(p).invoice.rotateY);
+  const minInvoiceRotY = Math.min(...invoiceRotY);
+  assert.ok(minInvoiceRotY < 0 && minInvoiceRotY > -15, `invoice.flip rotateY overshoot expected in (-15, 0), got ${minInvoiceRotY}`);
+  assert.equal(poseAt(RANGES.invoice.flip[1]).invoice.rotateY, 0);
+
+  const evidenceSamples = sampleRange(RANGES.evidence.in);
+  const evidenceY = evidenceSamples.map((p) => poseAt(p).evidence.y);
+  const evidenceZ = evidenceSamples.map((p) => poseAt(p).evidence.z);
+  assert.ok(Math.min(...evidenceY) < 0, "evidence.in y should overshoot past 0");
+  assert.ok(Math.max(...evidenceZ) > 70, "evidence.in z should overshoot past 70");
+  assert.equal(poseAt(RANGES.evidence.in[1]).evidence.y, 0);
+  assert.equal(poseAt(RANGES.evidence.in[1]).evidence.z, 70);
+
+  for (const p of [
+    ...contractInSamples,
+    ...contractAsideSamples,
+    ...addendumSamples,
+    ...invoiceSamples,
+    ...evidenceSamples,
+  ]) {
+    const s = poseAt(p);
+    for (const card of [s.contract, s.addendum, s.invoice, s.evidence]) {
+      assert.ok(card.opacity >= 0 && card.opacity <= 1, `opacity out of [0,1] at p=${p}: ${card.opacity}`);
+    }
   }
 });
 
-test("reverse scroll reassembles wax seal identically across .76-.90", () => {
-  const points = [0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.84, 0.86, 0.88, 0.9];
-  const recorded = points.map((p) => poseAt(p).seal);
-  for (let i = points.length - 1; i >= 0; i--) {
-    assert.deepEqual(poseAt(points[i]).seal, recorded[i]);
+test("sideways motion tilts contract and addendum within 1–2 deg and returns to 0 outside range", () => {
+  const cases = [
+    { key: "contract", range: RANGES.contract.aside },
+    { key: "addendum", range: RANGES.addendum.in },
+  ] as const;
+
+  const grid = Array.from({ length: 201 }, (_, i) => i * 0.005);
+
+  for (const { key, range } of cases) {
+    const [a, b] = range;
+    for (const p of [0, a, b, 1, ...grid.filter((v) => v <= a || v >= b)]) {
+      assert.equal(poseAt(p)[key].rotateZ, 0, `${key}.rotateZ must be 0 outside range at p=${p}`);
+    }
+
+    const inside = sampleRange(range, 40);
+    const tilts = inside.map((p) => Math.abs(poseAt(p)[key].rotateZ));
+    const peak = Math.max(...tilts);
+    assert.ok(peak >= 1 && peak <= 2, `${key} peak tilt must be in [1, 2], got ${peak}`);
+
+    for (const p of grid) {
+      assert.ok(Math.abs(poseAt(p)[key].rotateZ) <= 2, `${key}.rotateZ exceeds 2 deg at p=${p}`);
+    }
   }
 });
 
@@ -327,6 +400,49 @@ test("contact shadow is full on the desk and fades out when lifted or recessed",
   assert.equal(lifted.shadow.contactOpacity, 0);
   assert.equal(recessed.z, -110);
   assert.equal(recessed.shadow.contactOpacity, 0);
+});
+
+test("wax fragments tumble in 3D with downward gravity", () => {
+  const f1 = poseAt(0.82).seal.fragments;
+  const f2 = poseAt(0.845).seal.fragments;
+  const f3 = poseAt(0.87).seal.fragments;
+
+  assert.ok(f2.some((f) => f.x < 0) && f2.some((f) => f.x > 0), "fragments must disperse left and right");
+
+  for (let i = 0; i < f1.length; i++) {
+    const dy1 = f2[i].y - f1[i].y;
+    const dy2 = f3[i].y - f2[i].y;
+    assert.ok(dy2 > dy1, `fragment ${i} must accelerate downward under gravity: dy1=${dy1}, dy2=${dy2}`);
+    assert.ok(f3[i].y > 0, `fragment ${i} must have net downward displacement near end of flight`);
+    assert.ok(
+      Math.abs(f2[i].rotateX) > 0 && Math.abs(f2[i].rotateY) > 0 && Math.abs(f2[i].rotateZ) > 0,
+      `fragment ${i} must rotate on all 3 axes`,
+    );
+  }
+});
+
+test("wax seal and fragment shadows fall opposite top-left KEY_LIGHT", () => {
+  const intact = poseAt(0.5).seal;
+  assert.ok(intact.shadow.offsetX > 0 && intact.shadow.offsetY > 0 && intact.shadow.opacity > 0);
+
+  const mid = poseAt(0.845).seal;
+  for (const f of mid.fragments) {
+    assert.ok(f.shadow.offsetX > 0 && f.shadow.offsetY > 0 && f.shadow.opacity > 0);
+  }
+
+  const broken = poseAt(0.9).seal;
+  assert.equal(broken.shadow.opacity, 0);
+  for (const f of broken.fragments) {
+    assert.equal(f.shadow.opacity, 0);
+  }
+});
+
+test("reverse scroll reassembles wax seal identically across .76-.90", () => {
+  const points = [0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.84, 0.86, 0.88, 0.9];
+  const recorded = points.map((p) => poseAt(p).seal);
+  for (let i = points.length - 1; i >= 0; i--) {
+    assert.deepEqual(poseAt(points[i]).seal, recorded[i]);
+  }
 });
 
 const cardPoses = (s: ScenePose) => [
@@ -383,4 +499,193 @@ test("toSheenTransform never produces NaN/undefined and shifts with rotateY", ()
     toSheenTransform(midFlip.invoice, midFlip.camera),
     toSheenTransform(doneFlip.invoice, doneFlip.camera),
   );
+});
+
+const MOBILE_VIEWPORT_WIDTH = 375;
+const SCENE_SIZE = 300;
+const MOBILE_SCALE = 0.75;
+const SCENE_PERSPECTIVE = 1100;
+
+function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
+  const rad = Math.PI / 180;
+  let x = (cx - box.width / 2) * el.scale;
+  let y = (cy - box.height / 2) * el.scale;
+  let z = 0;
+
+  const cz = Math.cos(el.rotateZ * rad);
+  const sz = Math.sin(el.rotateZ * rad);
+  [x, y] = [x * cz - y * sz, x * sz + y * cz];
+
+  const cyr = Math.cos(el.rotateY * rad);
+  const syr = Math.sin(el.rotateY * rad);
+  [x, z] = [x * cyr + z * syr, -x * syr + z * cyr];
+
+  const cxr = Math.cos(el.rotateX * rad);
+  const sxr = Math.sin(el.rotateX * rad);
+  [y, z] = [y * cxr - z * sxr, y * sxr + z * cxr];
+
+  x += el.x + box.left + box.width / 2 - SCENE_SIZE / 2 + cam.x;
+  y += el.y + box.top + box.height / 2 - SCENE_SIZE / 2 + cam.y;
+  z += el.z + cam.z;
+
+  const camCy = Math.cos(cam.rotateY * rad);
+  const camSy = Math.sin(cam.rotateY * rad);
+  [x, z] = [x * camCy + z * camSy, -x * camSy + z * camCy];
+
+  const camCx = Math.cos(cam.rotateX * rad);
+  const camSx = Math.sin(cam.rotateX * rad);
+  [y, z] = [y * camCx - z * camSx, y * camSx + z * camCx];
+
+  const ox = (cam.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE;
+  const factor = SCENE_PERSPECTIVE / (SCENE_PERSPECTIVE - z);
+  return MOBILE_VIEWPORT_WIDTH / 2 + MOBILE_SCALE * (ox + (x - ox) * factor);
+}
+
+test("mobile and reduced variants keep every visible card within 375px after 0.75 scale at every captionAt", () => {
+  const checkpoints = [...STEPS.map((s) => s.captionAt), 1];
+  for (const p of checkpoints) for (const variant of ["mobile", "reduced"] as const) {
+    const pose = poseAt(p, variant);
+    const cards: ReadonlyArray<readonly [string, CardBox, ElementPose]> = [
+      ["brief", CARD_BOXES.brief, pose.brief],
+      ["offers[0]", CARD_BOXES.offers[0], pose.offers[0]],
+      ["offers[1]", CARD_BOXES.offers[1], pose.offers[1]],
+      ["offers[2]", CARD_BOXES.offers[2], pose.offers[2]],
+      ["contract", CARD_BOXES.contract, pose.contract],
+      ["addendum", CARD_BOXES.addendum, pose.addendum],
+      ["preview", CARD_BOXES.preview, pose.preview],
+      ["invoice", CARD_BOXES.invoice, pose.invoice],
+      ["evidence", CARD_BOXES.evidence, pose.evidence],
+    ];
+
+    for (const [name, box, el] of cards) {
+      if (el.opacity <= 0) continue;
+      const centerX = box.left + box.width / 2 + el.x - SCENE_SIZE / 2;
+      const halfW = (box.width * el.scale) / 2;
+      const flatLeft = MOBILE_VIEWPORT_WIDTH / 2 + MOBILE_SCALE * (centerX - halfW);
+      const flatRight = MOBILE_VIEWPORT_WIDTH / 2 + MOBILE_SCALE * (centerX + halfW);
+      assert.ok(
+        flatLeft >= 0 && flatRight <= MOBILE_VIEWPORT_WIDTH,
+        `2D ${name} overflows 375px at p=${p}: [${flatLeft.toFixed(1)}, ${flatRight.toFixed(1)}]`,
+      );
+
+      const projected = [
+        [0, 0],
+        [box.width, 0],
+        [0, box.height],
+        [box.width, box.height],
+      ].map(([cx, cy]) => projectCornerX(cx, cy, box, el, pose.camera));
+      const minX = Math.min(...projected);
+      const maxX = Math.max(...projected);
+      assert.ok(
+        minX >= 0 && maxX <= MOBILE_VIEWPORT_WIDTH,
+        `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
+      );
+    }
+  }
+});
+
+test("mobile tightens side cards while desktop stays unchanged", () => {
+  const d08 = poseAt(0.08, "desktop");
+  const m08 = poseAt(0.08, "mobile");
+  assert.equal(d08.offers[0].x, 0);
+  assert.equal(d08.offers[2].x, 0);
+  assert.ok(m08.offers[0].x > 0);
+  assert.ok(m08.offers[2].x < 0);
+
+  const d43 = poseAt(0.43, "desktop");
+  const m43 = poseAt(0.43, "mobile");
+  assert.equal(d43.contract.x, -190);
+  assert.ok(m43.contract.x > -190);
+
+  const d64 = poseAt(0.64, "desktop");
+  const m64 = poseAt(0.64, "mobile");
+  assert.equal(d64.addendum.x, 0);
+  assert.equal(d64.addendum.z, -50);
+  assert.ok(m64.addendum.x > 0);
+  assert.ok(m64.addendum.z > 0);
+
+  const d77 = poseAt(0.77, "desktop");
+  const m77 = poseAt(0.77, "mobile");
+  assert.equal(d77.invoice.x, 0);
+  assert.ok(m77.invoice.x < 0);
+});
+
+const SAMPLES = Array.from({ length: 401 }, (_, idx) => idx / 400);
+
+function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]> {
+  return [
+    ["brief", s.brief],
+    ...s.offers.map((o, i) => [`offers[${i}]`, o] as const),
+    ["contract", s.contract],
+    ["contractStamp", s.contractStamp],
+    ["addendum", s.addendum],
+    ["preview", s.preview],
+    ["openPill", s.openPill],
+    ["pin", s.pin],
+    ["aiChip", s.aiChip],
+    ["confirmedChip", s.confirmedChip],
+    ["invoice", s.invoice],
+    ["invoiceStamp", s.invoiceStamp],
+    ["evidence", s.evidence],
+  ];
+}
+
+test("reduced variant has no seal fragments and no blur anywhere", () => {
+  for (const p of SAMPLES) {
+    const s = poseAt(p, "reduced");
+    for (const f of s.seal.fragments) assert.equal(f.opacity, 0, `fragment visible at p=${p}`);
+    for (const [name, e] of elementsOf(s)) assert.equal(e.blur, 0, `${name} blurred at p=${p}`);
+    assert.equal(s.watermark.blur, 0, `watermark blurred at p=${p}`);
+  }
+});
+
+const transformOf = (e: ElementPose) => [e.x, e.y, e.z, e.rotateX, e.rotateY, e.rotateZ, e.scale];
+
+test("reduced variant only shows each step's final position, with no in-between translation or rotation", () => {
+  const settled = STEPS.map((s) => poseAt(s.captionAt, "reduced"));
+  for (const p of SAMPLES) {
+    const i = stepAt(p);
+    const allowed = [settled[i], settled[i + 1] ?? settled[i]];
+    const s = poseAt(p, "reduced");
+    assert.ok(
+      allowed.some((a) => JSON.stringify(a.camera) === JSON.stringify(s.camera)),
+      `camera moves at p=${p}`,
+    );
+    elementsOf(s).forEach(([name, e], k) => {
+      const ok = allowed.some((a) => JSON.stringify(transformOf(elementsOf(a)[k][1])) === JSON.stringify(transformOf(e)));
+      assert.ok(ok, `${name} is between positions at p=${p}`);
+    });
+  }
+
+  // Tiap tahap langsung tampil di posisi akhirnya: Kontrak sudah berstempel Terkunci, Tagihan sudah Lunas.
+  const contractStep = settled[STEPS.findIndex((s) => s.caption.startsWith("Kontrak"))];
+  assert.equal(contractStep.contractStamp.opacity, 1);
+  assert.equal(contractStep.contractStamp.scale, 1);
+  const paidStep = settled[STEPS.findIndex((s) => s.caption.startsWith("Tagihan lunas"))];
+  assert.equal(paidStep.invoice.rotateY, 0);
+  assert.equal(paidStep.invoiceStamp.opacity, 1);
+});
+
+test("reduced variant crossfades opacity between steps and holds still inside a step", () => {
+  for (let i = 1; i < STEPS.length; i++) {
+    const b = STEPS[i].captionAt;
+    const mid = (b + (STEPS[i + 1]?.captionAt ?? 1)) / 2;
+    assert.deepEqual(poseAt(mid, "reduced"), poseAt(b, "reduced"), `step ${i + 1} moves while held`);
+
+    let prev = poseAt(b - 0.04, "reduced");
+    for (let p = b - 0.04 + 0.0005; p <= b + 1e-9; p += 0.0005) {
+      const s = poseAt(p, "reduced");
+      elementsOf(s).forEach(([name, e], k) => {
+        const jump = Math.abs(e.opacity - elementsOf(prev)[k][1].opacity);
+        assert.ok(jump <= 0.2, `${name} cuts by ${jump.toFixed(2)} at p=${p.toFixed(4)} instead of crossfading`);
+      });
+      prev = s;
+    }
+  }
+});
+
+test("reduced first step shows only the Brief, with no Penawaran ghosting in", () => {
+  const s = poseAt(0.04, "reduced");
+  assert.equal(s.brief.opacity, 1);
+  for (const o of s.offers) assert.equal(o.opacity, 0);
 });

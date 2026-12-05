@@ -6,7 +6,7 @@ import AiChip from "../AiChip";
 import PaperSurface from "../PaperSurface";
 import RevisionPin from "../RevisionPin";
 import WaxSeal from "../WaxSeal";
-import { toTransform } from "../pose";
+import { CARD_BOXES, toTransform } from "../pose";
 import { usePose } from "../useStageProgress";
 
 // Noise tipis untuk tinta cetak: alpha berbintik sekitar 0.4–1, diulang sebagai mask.
@@ -20,7 +20,7 @@ export default function PreviewCard() {
   const pillTransform = usePose((s) => `translateX(-50%) ${toTransform(s.openPill)}`);
   const pillOpacity = usePose((s) => s.openPill.opacity);
   return (
-    <PaperSurface box={{ left: 0, top: 0, width: 300, height: 300 }} pose={(s) => s.preview}>
+    <PaperSurface box={CARD_BOXES.preview} pose={(s) => s.preview}>
       <div className="absolute inset-[18px_18px_52px] flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#FAECE7]">
         <Coffee aria-hidden size={56} className="text-[#993C1D]" />
         <p className="text-lg font-medium text-[#712B13]">Kopi Senja</p>

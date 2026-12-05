@@ -1,4 +1,4 @@
-import { RANGES as R, at, clamp01, lerp, sg, type Range } from "./timeline.ts";
+import { RANGES as R, STEPS, at, clamp01, lerp, sg, stepAt, type Range } from "./timeline.ts";
 
 const K = 1 / Math.sqrt(3);
 /** Arah key light tunggal dari kiri atas (vektor satuan menuju sumber cahaya). */
@@ -8,6 +8,35 @@ const CAMERA_BASE_TILT_X = 12;
 const MAX_SHEEN_SHIFT_PCT = 28;
 
 export type PoseVariant = "desktop" | "mobile" | "reduced";
+
+export type CardBox = {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+export const CARD_BOXES = {
+  brief: { left: 20, top: 30, width: 260, height: 120 },
+  offers: [
+    { left: -140, top: 178, width: 150, height: 56 },
+    { left: 75, top: 178, width: 150, height: 56 },
+    { left: 290, top: 178, width: 150, height: 56 },
+  ],
+  contract: { left: 20, top: 10, width: 260, height: 270 },
+  addendum: { left: -150, top: 190, width: 170, height: 96 },
+  preview: { left: 0, top: 0, width: 300, height: 300 },
+  invoice: { left: 260, top: 70, width: 170, height: 260 },
+  evidence: { left: 50, top: 330, width: 200, height: 64 },
+} as const satisfies {
+  brief: CardBox;
+  offers: readonly [CardBox, CardBox, CardBox];
+  contract: CardBox;
+  addendum: CardBox;
+  preview: CardBox;
+  invoice: CardBox;
+  evidence: CardBox;
+};
 
 export type ShadowPose = {
   offsetX: number;
@@ -39,6 +68,8 @@ export type CameraPose = {
   z: number;
   rotateX: number;
   rotateY: number;
+  perspectiveOriginX: number;
+  perspectiveOriginY: number;
 };
 
 export type SealState = "intact" | "cracking" | "shattering" | "broken";
@@ -123,12 +154,13 @@ function shadowFromZ(z: number, visible: number): ShadowPose {
   };
 }
 
-function offerPose(p: number, picked: boolean): OfferPose {
+function offerPose(p: number, picked: boolean, x = 0): OfferPose {
   const i = at(p, R.offers.in);
   const pick = picked ? at(p, R.offers.pick) : 0;
   const out = at(p, picked ? R.offers.pickedOut : R.offers.othersOut);
   return {
     ...element({
+      x,
       y: lerp(70, 0, i),
       z: picked ? lerp(0, 30, pick) - lerp(0, 120, out) : 0,
       scale: picked ? lerp(1, 1.08, pick) : 1,
@@ -189,6 +221,19 @@ const IMPACT_WINDOW = 0.012;
 /** 1 tepat saat stempel menghantam (akhir rentangnya), turun halus ke 0 di tepi jendela. */
 const impactAt = (p: number, [, hitAt]: Range) => 1 - sg(Math.abs(p - hitAt), 0, IMPACT_WINDOW);
 
+const OVERSHOOT = 7.5; // puncak ~1.05 di u = 0.8, turunan 0 di u = 0 dan u = 1
+
+function overshootAt(p: number, [a, b]: Range): number {
+  const u = clamp01((p - a) / (b - a));
+  return u * u * (3 - 2 * u) + OVERSHOOT * u * u * u * (1 - u) * (1 - u);
+}
+
+function tiltAt(p: number, [a, b]: Range, maxDeg: number): number {
+  const u = clamp01((p - a) / (b - a));
+  if (u <= 0 || u >= 1) return 0; // hindari -0 di ujung rentang
+  return 16 * u * u * (1 - u) * (1 - u) * maxDeg;
+}
+
 /** Turunnya kartu (px) akibat hantaman: 2px tepat saat stempel mendarat, memantul sedikit ke atas, lalu diam. */
 function dipAt(p: number, [, hitAt]: Range): number {
   const u = (p - hitAt) / IMPACT_WINDOW;
@@ -218,19 +263,91 @@ function pinPose(p: number): ElementPose {
 
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
-  // shortcut: varian mobile dan reduced mengikuti desktop sampai #36 dan #42
-  void variant;
+  return variant === "reduced" ? reducedPoseAt(p) : motionPoseAt(p, variant === "mobile");
+}
 
+const hidden = <T extends ElementPose>(e: T): T => ({ ...e, opacity: 0, shadow: { ...e.shadow, opacity: 0 } });
+
+/** Nol-kan setiap `blur` (DoF, hantaman, watermark), kecuali kelembutan bayangan. */
+function withoutBlur<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(withoutBlur) as T;
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [k, k === "blur" ? 0 : k === "shadow" ? x : withoutBlur(x)]),
+  ) as T;
+}
+
+/** Pose akhir tahap i: pose gerak tepat saat tahap berikutnya dimulai, tanpa blur dan fragmen. */
+function settledPose(step: number): ScenePose {
+  // shortcut: reduced selalu memakai tata letak mobile agar muat di 375px; pisahkan bila desktop terasa sempit
+  const s = withoutBlur(motionPoseAt(STEPS[step].settleAt ?? STEPS[step + 1]?.captionAt ?? 1, true));
+  return { ...s, seal: { ...s.seal, fragments: s.seal.fragments.map(hidden) } };
+}
+
+/** Lebar crossfade (dalam p) tepat sebelum caption tahap berikutnya, agar klik titik mendarat di tahap yang sudah utuh. */
+const CROSSFADE = 0.02;
+
+/** Interpolasi setiap angka di dua pose; nilai non-angka berganti di tengah. */
+function mix<T>(a: T, b: T, t: number): T {
+  if (typeof a === "number") return lerp(a, b as number, t) as T;
+  if (Array.isArray(a)) return a.map((x, i) => mix(x, (b as unknown[])[i], t)) as T;
+  if (a === null || typeof a !== "object") return t < 0.5 ? a : b;
+  return Object.fromEntries(Object.entries(a).map(([k, x]) => [k, mix(x, (b as Record<string, unknown>)[k], t)])) as T;
+}
+
+const TRANSFORM_KEYS = ["x", "y", "z", "rotateX", "rotateY", "rotateZ", "scale"] as const;
+
+/** Crossfade satu elemen tanpa menggeser: diam → fade; pindah posisi → pudar di posisi lama, muncul di posisi baru. */
+function fade<T extends ElementPose>(a: T, b: T, t: number): T {
+  if (a.opacity === 0) a = hidden(b);
+  if (b.opacity === 0) b = hidden(a);
+  if (TRANSFORM_KEYS.every((k) => a[k] === b[k])) return mix(a, b, t);
+  return t < 0.5 ? mix(a, hidden(a), 2 * t) : mix(hidden(b), b, 2 * t - 1);
+}
+
+function reducedPoseAt(p: number): ScenePose {
+  const i = stepAt(p);
+  const a = settledPose(i);
+  const next = STEPS[i + 1];
+  const t = next ? sg(p, next.captionAt - CROSSFADE, next.captionAt) : 0;
+  if (t <= 0) return a;
+  const b = settledPose(i + 1);
+  return {
+    camera: t < 0.5 ? a.camera : b.camera,
+    hint: mix(a.hint, b.hint, t),
+    brief: fade(a.brief, b.brief, t),
+    offers: [fade(a.offers[0], b.offers[0], t), fade(a.offers[1], b.offers[1], t), fade(a.offers[2], b.offers[2], t)],
+    contract: fade(a.contract, b.contract, t),
+    contractStamp: fade(a.contractStamp, b.contractStamp, t),
+    addendum: fade(a.addendum, b.addendum, t),
+    preview: fade(a.preview, b.preview, t),
+    watermark: mix(a.watermark, b.watermark, t),
+    openPill: fade(a.openPill, b.openPill, t),
+    pin: fade(a.pin, b.pin, t),
+    aiChip: fade(a.aiChip, b.aiChip, t),
+    confirmedChip: fade(a.confirmedChip, b.confirmedChip, t),
+    seal: mix(a.seal, b.seal, t),
+    invoice: fade(a.invoice, b.invoice, t),
+    invoiceStamp: fade(a.invoiceStamp, b.invoiceStamp, t),
+    evidence: fade(a.evidence, b.evidence, t),
+  };
+}
+
+function motionPoseAt(p: number, mobile: boolean): ScenePose {
+  const progress = clamp01(p);
   const briefIn = at(p, R.brief.in);
   const briefOut = at(p, R.brief.out);
 
   const contractIn = at(p, R.contract.in);
+  const contractInMove = overshootAt(p, R.contract.in);
   const contractBack = at(p, R.contract.aside);
+  const contractAsideMove = overshootAt(p, R.contract.aside);
   const contractStamp = at(p, R.contract.stamp);
   const contractHit = impactAt(p, R.contract.stamp);
   const contractDip = dipAt(p, R.contract.stamp);
 
   const addendumIn = at(p, R.addendum.in);
+  const addendumMove = overshootAt(p, R.addendum.in);
   const previewIn = at(p, R.preview.in);
   const openPillIn = at(p, R.openPill.in);
   const aiIn = at(p, R.aiChip.in);
@@ -247,18 +364,22 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   const residueOpacity = shattered ? Math.min(1, shatter * 3) : 0;
 
   const invoiceFlip = at(p, R.invoice.flip);
+  const invoiceMove = overshootAt(p, R.invoice.flip);
   const invoiceStamp = at(p, R.invoice.stamp);
   const invoiceHit = impactAt(p, R.invoice.stamp);
   const invoiceDip = dipAt(p, R.invoice.stamp);
   const evidenceIn = at(p, R.evidence.in);
+  const evidenceMove = overshootAt(p, R.evidence.in);
 
   return {
     camera: {
       x: 0,
       y: lerp(0, -40, at(p, R.camera.lift)),
-      z: 0,
-      rotateX: lerp(18, 6, p),
-      rotateY: lerp(-26, -6, p),
+      z: lerp(-24, 24, progress),
+      rotateX: lerp(18, 6, progress),
+      rotateY: lerp(-26, -6, progress),
+      perspectiveOriginX: lerp(42, 54, progress),
+      perspectiveOriginY: lerp(40, 54, progress),
     },
     hint: { opacity: 1 - at(p, R.hint.out) },
     brief: element({
@@ -266,13 +387,14 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       z: lerp(-120, 0, briefIn) + lerp(0, -160, briefOut),
       opacity: briefIn * (1 - briefOut),
     }),
-    offers: [offerPose(p, false), offerPose(p, true), offerPose(p, false)],
+    offers: [offerPose(p, false, mobile ? 62 : 0), offerPose(p, true), offerPose(p, false, mobile ? -62 : 0)],
     contract: element({
-      x: lerp(0, -190, contractBack),
+      x: lerp(0, mobile ? -140 : -190, contractAsideMove),
       y: contractDip,
-      z: lerp(-80, 0, contractIn) + lerp(0, -110, contractBack),
-      rotateY: lerp(0, 14, contractBack),
-      scale: lerp(0.9, 1, contractIn) * lerp(1, 0.72, contractBack),
+      z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove),
+      rotateY: lerp(0, 14, contractAsideMove),
+      rotateZ: tiltAt(p, R.contract.aside, -1.8),
+      scale: lerp(0.9, 1, contractInMove) * lerp(1, 0.72, contractAsideMove),
       opacity: contractIn * lerp(1, 0.9, contractBack),
     }),
     contractStamp: element({
@@ -283,8 +405,9 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
     }),
     addendum: {
       ...element({
-        x: lerp(100, 0, addendumIn),
-        z: -50,
+        x: mobile ? lerp(130, 75, addendumMove) : lerp(100, 0, addendumMove),
+        z: mobile ? 30 : -50,
+        rotateZ: tiltAt(p, R.addendum.in, -1.5),
         opacity: addendumIn,
       }),
       approvedOpacity: at(p, R.addendum.approved),
@@ -324,9 +447,10 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       fragments: sealFragments(shattered, shatter),
     },
     invoice: element({
+      x: mobile ? -75 : 0,
       y: invoiceDip,
       z: 90,
-      rotateY: lerp(180, 0, invoiceFlip),
+      rotateY: lerp(180, 0, invoiceMove),
       opacity: invoiceFlip > 0 ? 1 : 0,
     }),
     invoiceStamp: element({
@@ -336,8 +460,8 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       blur: 1.5 * invoiceHit,
     }),
     evidence: element({
-      y: lerp(60, 0, evidenceIn),
-      z: lerp(-40, 70, evidenceIn),
+      y: lerp(60, 0, evidenceMove),
+      z: lerp(-40, 70, evidenceMove),
       opacity: evidenceIn,
     }),
   };
@@ -373,4 +497,8 @@ export function toSheenTransform(e: ElementPose, c: CameraPose): string {
 
 export function cameraTransform(c: CameraPose): string {
   return `rotateX(${c.rotateX}deg) rotateY(${c.rotateY}deg) translate3d(${c.x}px, ${c.y}px, ${c.z}px)`;
+}
+
+export function cameraPerspectiveOrigin(c: CameraPose): string {
+  return `${c.perspectiveOriginX}% ${c.perspectiveOriginY}%`;
 }

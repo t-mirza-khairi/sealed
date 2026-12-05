@@ -16,13 +16,13 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
     // +2px agar p pasti melewati ambang caption setelah pembulatan scroll.
     const top = section.offsetTop + captionAt * (section.offsetHeight - window.innerHeight) + 2;
     if (lenis) lenis.scrollTo(top);
-    else window.scrollTo({ top, behavior: "smooth" });
+    else window.scrollTo({ top }); // tanpa Lenis berarti reduced-motion: lompat langsung, tanpa smooth scroll
   }
 
   return (
-    <div className="absolute inset-y-6 right-3 z-10 flex items-center gap-3 md:right-6">
+    <div className="absolute left-4 right-4 top-12 z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-6 md:flex-row md:items-center md:gap-3">
       <nav aria-label="Tahap cerita">
-        <ol className="flex flex-col gap-1">
+        <ol className="flex justify-between md:flex-col md:justify-start md:gap-1">
           {STEPS.map((s, i) => (
             <li key={s.captionAt}>
               <button
@@ -42,7 +42,10 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
           ))}
         </ol>
       </nav>
-      <div aria-hidden className="relative h-full w-[3px] overflow-hidden rounded-full bg-[var(--hero-rail-track)]">
+      <div aria-hidden className="relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--hero-rail-track)] md:hidden">
+        <motion.div className="absolute inset-0 origin-left rounded-full bg-[var(--hero-rail-active)]" style={{ scaleX: p }} />
+      </div>
+      <div aria-hidden className="relative hidden h-full w-[3px] overflow-hidden rounded-full bg-[var(--hero-rail-track)] md:block">
         <motion.div className="absolute inset-0 origin-top rounded-full bg-[var(--hero-rail-active)]" style={{ scaleY: p }} />
       </div>
     </div>

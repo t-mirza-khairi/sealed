@@ -2,11 +2,12 @@
 
 import { FileBadge } from "lucide-react";
 import PaperSurface from "../PaperSurface";
+import { CARD_BOXES } from "../pose";
 
 export default function EvidenceCard() {
   return (
     <PaperSurface
-      box={{ left: 50, top: 330, width: 200, height: 64 }}
+      box={CARD_BOXES.evidence}
       pose={(s) => s.evidence}
       className="flex items-center gap-2.5 px-3 py-2.5"
     >

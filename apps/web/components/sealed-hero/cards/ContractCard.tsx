@@ -3,7 +3,7 @@
 import { Check, Lock } from "lucide-react";
 import InkStamp from "../InkStamp";
 import PaperSurface from "../PaperSurface";
-import { toTransform } from "../pose";
+import { CARD_BOXES, toTransform } from "../pose";
 import { usePose } from "../useStageProgress";
 
 const ITEMS = ["3 konsep awal logo", "File PNG dan SVG", "Palet warna brand", "Kuota 3 Putaran", "2 Milestone"];
@@ -13,7 +13,7 @@ export default function ContractCard() {
   const stampOpacity = usePose((s) => s.contractStamp.opacity);
   const stampBlur = usePose((s) => s.contractStamp.blur);
   return (
-    <PaperSurface box={{ left: 20, top: 10, width: 260, height: 270 }} pose={(s) => s.contract} className="p-3.5">
+    <PaperSurface box={CARD_BOXES.contract} pose={(s) => s.contract} className="p-3.5">
       <p className="text-xs text-[var(--hero-card-muted)]">Kontrak</p>
       <p className="mt-0.5 text-sm font-medium">Logo Kopi Senja</p>
       <ul className="mt-1">

@@ -32,11 +32,12 @@ export const RANGES = {
   hint: { out: [0, 0.03] },
 } as const satisfies Record<string, Record<string, Range>>;
 
-export type Step = { captionAt: number; caption: string };
+/** `settleAt`: titik pose akhir tahap untuk reduced-motion bila tahap berikutnya mulai masuk sebelum `captionAt`-nya. */
+export type Step = { captionAt: number; caption: string; settleAt?: number };
 
 /** 11 tahap cerita; caption berganti tepat di `captionAt`, titik indikator men-scroll ke sana. */
 export const STEPS: readonly Step[] = [
-  { captionAt: 0, caption: "Klien memposting Brief" },
+  { captionAt: 0, caption: "Klien memposting Brief", settleAt: RANGES.offers.in[0] },
   { captionAt: 0.08, caption: "Freelancer menawar, Klien memilih" },
   { captionAt: 0.17, caption: "Kontrak disetujui dan terkunci" },
   { captionAt: 0.3, caption: "Preview dikirim, file asli tersegel" },
