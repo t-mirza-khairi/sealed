@@ -73,13 +73,13 @@ export default function SealedHero({
     <ProgressContext value={p}>
       <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
         <div className="sticky top-0 h-svh overflow-hidden">
+          <p className="sr-only">{srSummary}</p>
           <Stage
             p={p}
             variant={variant}
             reduceMotion={reduce}
             inView={inView}
             qrDataUrl={qrDataUrl}
-            srSummary={srSummary}
             sectionRef={sectionRef}
           />
         </div>
@@ -135,7 +135,6 @@ function Stage({
   reduceMotion,
   inView,
   qrDataUrl,
-  srSummary,
   sectionRef,
 }: {
   p: MotionValue<number>;
@@ -143,7 +142,6 @@ function Stage({
   reduceMotion: boolean | null;
   inView: boolean;
   qrDataUrl: string;
-  srSummary: string;
   sectionRef: React.RefObject<HTMLElement | null>;
 }) {
   const step = useActiveStep();
@@ -163,7 +161,6 @@ function Stage({
 
   return (
     <>
-      <p className="sr-only">{srSummary}</p>
       <div aria-hidden className={`absolute inset-0 ${styles.desk}`}>
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
