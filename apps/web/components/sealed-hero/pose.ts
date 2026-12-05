@@ -278,6 +278,8 @@ function faceShade(rotateYDeg: number, side: 1 | -1): number {
   return Math.round((KEY_LIGHT.z - lit) * 1000) / 1000 + 0; // + 0 membuang -0
 }
 
+const firstThird = ([a, b]: Range): Range => [a, a + (b - a) / 3];
+
 /** Pose Addendum yang menempel di depan lembar Kontrak: ikut posisi, putar Y, dan skala Kontrak. */
 function stapledOn(contract: ElementPose) {
   const { contract: c, addendum: a } = CARD_BOXES;
@@ -381,11 +383,12 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const addendumMove = overshootAt(p, R.addendum.in);
   // Bundel Kontrak + Addendum keluar dari balik foto Preview agar Addendum terbaca. Desktop cukup bergeser ke kiri;
   // layar sempit tak punya ruang, jadi bundelnya maju ke depan Preview lalu mundur lagi saat Pembayaran datang.
-  const bundleOut = mobile ? addendumIn * (1 - at(p, R.invoice.flip)) : addendumIn;
+  // Maju dan mundurnya dipadatkan di sepertiga awal rentang, agar lembar tak lama mengiris bidang foto.
+  const bundleOut = mobile ? sg(p, ...firstThird(R.addendum.in)) * (1 - sg(p, ...firstThird(R.invoice.flip))) : addendumIn;
   const contract = element({
     x: lerp(0, mobile ? -140 : -190, contractAsideMove) + (mobile ? 20 : -90) * bundleOut,
     y: contractDip,
-    z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 130 : 60) * bundleOut,
+    z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 140 : 60) * bundleOut,
     rotateY: lerp(0, 14, contractAsideMove),
     rotateZ: tiltAt(p, R.contract.aside, -1.8),
     scale: lerp(0.9, 1, contractInMove) * lerp(1, 0.72, contractAsideMove),

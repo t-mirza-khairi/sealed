@@ -66,12 +66,12 @@ test("once landed the Addendum stays stapled to the Kontrak sheet in every varia
       assert.equal(s.addendum.scale, s.contract.scale, `${variant} scale at p=${p}`);
       assert.equal(s.addendum.rotateZ, 0);
 
-      const at = addendumPointOnContract(p, variant, staple);
-      assert.ok(Math.abs(at.x) < contractW / 2 - 0.08, `${variant} staple off Kontrak x=${at.x} at p=${p}`);
-      assert.ok(Math.abs(at.y) < contractH / 2 - 0.08, `${variant} staple off Kontrak y=${at.y} at p=${p}`);
+      const pin = addendumPointOnContract(p, variant, staple);
+      assert.ok(Math.abs(pin.x) < contractW / 2 - 0.08, `${variant} staple off Kontrak x=${pin.x} at p=${p}`);
+      assert.ok(Math.abs(pin.y) < contractH / 2 - 0.08, `${variant} staple off Kontrak y=${pin.y} at p=${p}`);
 
       // Muka belakang Addendum di depan muka Kontrak (termasuk lengkungnya), tapi tidak melayang.
-      const back = at.z - PAPER_THICKNESS / 2;
+      const back = pin.z - PAPER_THICKNESS / 2;
       const contractFront = PAPER_THICKNESS / 2 + paperCurlZ(contractW / 2, -contractH / 2, contractW, contractH, SHEET_CURL);
       assert.ok(back >= contractFront, `${variant} Addendum sinks into Kontrak: ${back} < ${contractFront}`);
       assert.ok(back - PAPER_THICKNESS / 2 < 0.08, `${variant} Addendum floats: gap ${back}`);
@@ -80,8 +80,8 @@ test("once landed the Addendum stays stapled to the Kontrak sheet in every varia
 });
 
 test("Addendum drops onto the Kontrak from above, and on narrow screens the bundle clears the Preview", () => {
-  const flying = poseAt(0.55);
-  assert.ok(flying.addendum.z > poseAt(0.6).addendum.z);
+  const gap = (p: number) => poseAt(p).addendum.z - poseAt(p).contract.z;
+  assert.ok(gap(0.55) > gap(0.6) + 20, `no drop: ${gap(0.55)} vs ${gap(0.6)}`);
 
   // Tahap Addendum: reduced menampilkan pose akhirnya sejak caption .54.
   for (const [variant, p] of [["mobile", 0.64], ["reduced", 0.54]] as const) {
@@ -89,6 +89,22 @@ test("Addendum drops onto the Kontrak from above, and on narrow screens the bund
     assert.ok(s.contract.z > s.preview.z, `${variant} Kontrak behind Preview`);
     // Setelah itu bundel kembali ke belakang agar Preview dan segel bebas.
     assert.ok(poseAt(0.8, variant).addendum.z < 0, `${variant} bundle still in front`);
+  }
+});
+
+test("on narrow screens the bundle passes through the Preview plane only in a brief window", () => {
+  const [w] = boxSizeToThree(CARD_BOXES.contract);
+  // Di luar jendela maju (.54–.56) dan mundur (.64–.667), seluruh Kontrak ada di satu sisi foto.
+  const holds = [[0.56, 0.64], [0.667, 0.9]] as const;
+  for (const [from, to] of holds) {
+    for (let i = 0; i <= 40; i++) {
+      const p = from + ((to - from) * i) / 40;
+      const s = poseAt(p, "mobile");
+      const c = elementToThree(s.contract, CARD_BOXES.contract);
+      const reach = Math.abs(Math.sin(c.rotation[1])) * (w / 2) * c.scale + PAPER_THICKNESS;
+      const distance = Math.abs(c.position[2] - elementToThree(s.preview, CARD_BOXES.preview).position[2]);
+      assert.ok(distance >= reach, `Kontrak slices the Preview at p=${p.toFixed(3)}: ${distance} < ${reach}`);
+    }
   }
 });
 

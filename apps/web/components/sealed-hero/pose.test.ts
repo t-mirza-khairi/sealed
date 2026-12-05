@@ -314,7 +314,8 @@ test("contract, addendum, invoice, and evidence overshoot slightly before settli
   const addendumX = addendumSamples.map((p) => poseAt(p).addendum.x);
   // Posisi diam Addendum diturunkan dari lembar Kontrak tempat ia di-staples, ≈ tengah kotaknya.
   const addendumRestX = poseAt(RANGES.addendum.in[1]).addendum.x;
-  assert.ok(Math.abs(addendumRestX) < 1, `addendum rests at its box, got ${addendumRestX}`);
+  const addendumRestY = poseAt(RANGES.addendum.in[1]).addendum.y;
+  assert.ok(Math.hypot(addendumRestX, addendumRestY) < 1, `addendum rests at its box, got ${addendumRestX},${addendumRestY}`);
   assert.ok(Math.min(...addendumX) < addendumRestX, "addendum.in x should overshoot past rest");
 
   const invoiceSamples = sampleRange(RANGES.invoice.flip);
