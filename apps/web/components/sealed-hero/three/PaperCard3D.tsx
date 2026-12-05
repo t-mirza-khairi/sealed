@@ -15,6 +15,7 @@ import {
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
 import {
+  PAPER_FINISH,
   SHADOW_CAST_MIN_OPACITY,
   applyOpacityTree,
   createCurledPaperGeometry,
@@ -42,11 +43,14 @@ export default function PaperCard3D({
   progress,
   variant,
   curl,
+  finish = "matte",
   children,
 }: {
   box: CardBox;
   /** Bila diisi, kartu jadi lembar bersudut tajam yang tepi bawahnya melengkung setinggi `curl`. */
   curl?: number;
+  /** Rupa muka lembar; dibaca saat material dibuat. */
+  finish?: keyof typeof PAPER_FINISH;
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
@@ -69,20 +73,22 @@ export default function PaperCard3D({
   );
   const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
 
+  const surface = PAPER_FINISH[finish];
+
   const materials = useMemo(() => {
     const face = new THREE.MeshPhysicalMaterial({
       color: theme.paper,
-      roughness: 1,
-      roughnessMap,
+      roughness: surface.roughness,
+      roughnessMap: surface.fiber ? roughnessMap : null,
       bumpMap,
-      bumpScale: theme.paperBumpScale,
+      bumpScale: theme.paperBumpScale * surface.bumpFactor,
       metalness: 0,
       sheen: theme.paperSheenIntensity,
       sheenRoughness: 0.48,
       sheenColor: theme.paperSheen,
       specularIntensity: 0.55,
-      clearcoat: 0.06,
-      clearcoatRoughness: 0.5,
+      clearcoat: surface.clearcoat,
+      clearcoatRoughness: surface.clearcoatRoughness,
     });
     const edge = new THREE.MeshStandardMaterial({
       color: theme.paperBorder,
@@ -112,13 +118,13 @@ export default function PaperCard3D({
   useLayoutEffect(() => {
     const [face, edge] = materials;
     face.color.set(theme.paper);
-    face.bumpScale = theme.paperBumpScale;
+    face.bumpScale = theme.paperBumpScale * surface.bumpFactor;
     face.sheen = theme.paperSheenIntensity;
     face.sheenColor.set(theme.paperSheen);
     edge.color.set(theme.paperBorder);
     edge.bumpScale = theme.paperBumpScale * 1.4;
     invalidate();
-  }, [materials, theme, invalidate]);
+  }, [materials, surface, theme, invalidate]);
 
   const applyPose = useCallback(() => {
     const group = groupRef.current;

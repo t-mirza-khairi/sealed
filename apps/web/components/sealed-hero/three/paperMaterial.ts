@@ -8,6 +8,12 @@ export const PAPER_BACK_Z = -PAPER_THICKNESS / 2 - 0.002;
 /** Di bawah opacity ini benda berhenti menjatuhkan bayangan. */
 export const SHADOW_CAST_MIN_OPACITY = 0.35;
 
+/** Rupa permukaan lembar: `matte` kertas berserat biasa, `photo` kertas foto yang lebih licin. */
+export const PAPER_FINISH = {
+  matte: { roughness: 1, fiber: true, bumpFactor: 1, clearcoat: 0.06, clearcoatRoughness: 0.5 },
+  photo: { roughness: 0.38, fiber: false, bumpFactor: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.16 },
+} as const;
+
 export function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
   const hw = Math.max(0.01, width / 2);
   const hh = Math.max(0.01, height / 2);

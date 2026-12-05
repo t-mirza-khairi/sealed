@@ -6,6 +6,7 @@ import {
   SCENE_PERSPECTIVE,
   SCENE_SIZE,
   WORLD_UNIT,
+  boxSizeToThree,
   cameraToThree,
   elementToThree,
   poseAt,
@@ -14,14 +15,19 @@ import {
   type ElementPose,
 } from "../pose.ts";
 import { RANGES } from "../timeline.ts";
+import { PAPER_FINISH, paperCurlZ } from "./paperMaterial.ts";
 import {
   AI_CHIP_BOX,
   CONFIRMED_CHIP_BOX,
   PIN_SPOT,
+  PREVIEW_ART,
+  PREVIEW_PRINT,
   generateSoftDiscTextureData,
   pinShadowToThree,
+  previewFrontZ,
   watermarkToThree,
 } from "./previewLayout.ts";
+import { SEAL_SIZE, SEAL_SPOT } from "./waxSealGeometry.ts";
 
 const MOBILE_VIEWPORT_WIDTH = 375;
 const MOBILE_SCALE = 0.75;
@@ -187,4 +193,33 @@ test("generateSoftDiscTextureData is deterministic with soft radial alpha fallof
   assert.ok(center >= 245, `center alpha too low: ${center}`);
   assert.equal(corner, 0);
   assert.ok(mid > corner && mid < center, `mid alpha should fall between corner and center: ${mid}`);
+});
+
+test("Preview is a photo print: even white border, wider bottom margin, picture flat above the curl", () => {
+  const [w, h] = boxSizeToThree(CARD_BOXES.preview);
+  const artTop = PREVIEW_ART.centerY + PREVIEW_ART.height / 2;
+  const artBottom = PREVIEW_ART.centerY - PREVIEW_ART.height / 2;
+  const side = (w - PREVIEW_ART.width) / 2;
+  const top = h / 2 - artTop;
+  const bottom = artBottom + h / 2;
+  assert.ok(side > 0.1 && Math.abs(side - top) < 1e-9, `border side ${side} top ${top}`);
+  assert.ok(bottom > top * 2, `bottom margin ${bottom} vs top ${top}`);
+
+  // Watermark, pin, dan segel menempel di gambar, jadi bagian itu harus rata.
+  for (const x of [-w / 2, 0, w / 2]) assert.equal(paperCurlZ(x, artBottom, w, h, PREVIEW_PRINT.curl), 0);
+  assert.ok(PIN_SPOT.y < artTop && PIN_SPOT.y > artBottom);
+  assert.ok(SEAL_SPOT.y + SEAL_SIZE / 2 < artTop && SEAL_SPOT.y - SEAL_SIZE / 2 > artBottom);
+  assert.ok(paperCurlZ(w / 2, -h / 2, w, h, PREVIEW_PRINT.curl) > 0, "bottom edge of the print lifts");
+  // Keterangan di margin bawah ikut diangkat ke permukaan yang melengkung.
+  assert.ok(previewFrontZ(PREVIEW_PRINT.captionX, PREVIEW_PRINT.captionY) > previewFrontZ(0, 0));
+});
+
+test("photo paper finish is slicker than matte paper", () => {
+  const { matte, photo } = PAPER_FINISH;
+  assert.ok(photo.roughness < matte.roughness);
+  assert.ok(photo.bumpFactor < matte.bumpFactor);
+  assert.ok(photo.clearcoat > matte.clearcoat);
+  assert.ok(photo.clearcoatRoughness < matte.clearcoatRoughness);
+  assert.equal(photo.fiber, false);
+  assert.equal(matte.fiber, true);
 });
