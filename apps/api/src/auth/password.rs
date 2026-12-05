@@ -59,27 +59,39 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn hash_waits_in_queue_while_all_permits_are_taken() {
+    async fn hash_and_verify_wait_in_queue_while_all_cpu_slots_are_taken() {
+        let stored = hash("rahasia123".into()).await.ok().unwrap();
+        let cpus = std::thread::available_parallelism().unwrap().get();
+        assert_eq!(PERMITS.available_permits(), cpus);
+
         let all = PERMITS
             .clone()
-            .acquire_many_owned(PERMITS.available_permits() as u32)
+            .acquire_many_owned(cpus as u32)
             .await
             .unwrap();
-        let pending = tokio::spawn(hash("rahasia123".into()));
+        let hashing = tokio::spawn(hash("rahasia123".into()));
+        let verifying = tokio::spawn(verify("rahasia123".into(), stored));
 
         tokio::time::sleep(Duration::from_millis(500)).await;
         assert!(
-            !pending.is_finished(),
+            !hashing.is_finished(),
             "hash jalan padahal semua slot terpakai"
+        );
+        assert!(
+            !verifying.is_finished(),
+            "verify jalan padahal semua slot terpakai"
         );
 
         drop(all);
-        let hashed = tokio::time::timeout(Duration::from_secs(10), pending)
+        let wait = Duration::from_secs(10);
+        assert!(tokio::time::timeout(wait, hashing)
             .await
             .unwrap()
             .unwrap()
-            .ok()
-            .unwrap();
-        assert!(verify("rahasia123".into(), hashed).await);
+            .is_ok());
+        assert!(tokio::time::timeout(wait, verifying)
+            .await
+            .unwrap()
+            .unwrap());
     }
 }
