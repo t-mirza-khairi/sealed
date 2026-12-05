@@ -1,15 +1,18 @@
-# Mode produksi (VPS): docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-# Hanya memuat .env; tanpa .env atau tanpa kunci Postgres, compose berhenti sebelum start.
-x-env: &env
+# Mode produksi (VPS): docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Hanya memuat .env; tanpa .env, kunci Postgres, atau S3_PUBLIC_ENDPOINT, compose berhenti sebelum start.
+# Service baru di docker-compose.yml yang memakai *env wajib ditambahkan di sini juga.
+x-env: &env-prod
   env_file: !override
     - path: .env
       required: true
 
 services:
-  postgres: *env
-  garage: *env
-  garage-init: *env
+  postgres: *env-prod
+  garage: *env-prod
+  garage-init: *env-prod
   api:
-    <<: *env
+    <<: *env-prod
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?isi POSTGRES_USER di .env}:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@postgres:5432/${POSTGRES_DB:?isi POSTGRES_DB di .env}
+      DATABASE_URL: postgres://${POSTGRES_USER:?salin .env.example ke .env lalu isi POSTGRES_USER}:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@postgres:5432/${POSTGRES_DB:?isi POSTGRES_DB di .env}
+      # Tanpa ini API diam-diam memakai http://garage:3900 yang tidak terjangkau browser.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?isi S3_PUBLIC_ENDPOINT di .env dengan host publik Garage}
