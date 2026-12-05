@@ -153,6 +153,22 @@ async fn create_project_rejects_invalid_input() {
     }
 }
 
+#[tokio::test]
+async fn unparseable_body_is_400_with_message() {
+    let app = common::app().await;
+    let cookie = account(&app, "freelancer").await;
+    for body in [
+        json!({ "name": "X", "category": "illustration", "client_name": "A", "price": "abc" }),
+        json!({ "name": "X", "category": "illustration" }),
+    ] {
+        let res = app
+            .send("POST", "/api/projects", Some(body.clone()), Some(&cookie))
+            .await;
+        assert_eq!(res.status, 400, "{body}");
+        assert_eq!(res.body["message"], "Data yang dikirim tidak valid.", "{body}");
+    }
+}
+
 fn edited_contract() -> Value {
     json!({
         "price": 2_000_000,
