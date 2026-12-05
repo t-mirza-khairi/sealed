@@ -1,0 +1,219 @@
+# Kontrak API
+
+Kontrak HTTP antara `apps/web` dan `apps/api`. Sumber kebenarannya kode di `apps/api/src`; dokumen ini salinannya untuk frontend, jadi PR yang mengubah rute, body, respons, atau status wajib ikut memperbarui dokumen ini dan `docs/openapi.yml` (spec OpenAPI 3.1 yang sama, untuk generator tipe, mock, dan Swagger UI).
+
+Daftar endpoint di bawah lengkap. Layar yang butuh data di luar daftar ini menunggu endpoint baru: buka issue untuk backend.
+
+## Cara memanggil
+
+- **Dari browser:** panggil path relatif `/api/...`. Next meneruskannya ke Axum (`next.config.ts`), jadi request tetap same-origin dan cookie sesi terkirim otomatis.
+- **Dari server component atau route handler:** panggil `${process.env.API_URL}/api/...` dan teruskan header `cookie` dari request masuk. Contohnya ada di `apps/web/app/page.tsx`.
+- **Body JSON:** kirim `Content-Type: application/json`. Kunci yang tidak dikenal ditolak 400 di `PUT /contract`.
+- **Sesi:** cookie `session` (HttpOnly, Secure, SameSite=Lax) dipasang oleh daftar dan masuk. JavaScript tidak bisa membacanya; status login diketahui lewat `GET /api/auth/me`.
+
+## Error
+
+Setiap respons gagal berbentuk:
+
+```json
+{ "message": "Kalimat berbahasa Indonesia yang siap ditampilkan." }
+```
+
+Tampilkan `message` apa adanya. Bila body tidak bisa dibaca sebagai JSON (jaringan putus, proxy), pakai teks cadangan "Gagal, coba lagi."
+
+| Status | Arti | Yang dilakukan UI |
+|---|---|---|
+| 400 | Input ditolak, termasuk JSON yang salah tipe atau field yang hilang | Tampilkan `message` di form |
+| 401 | Belum masuk, sesi kedaluwarsa, atau email/password salah | Arahkan ke `/login` (kecuali di form masuk: tampilkan `message`) |
+| 403 | Peran salah, misalnya Klien membuat proyek | Tampilkan `message` |
+| 404 | Proyek, Milestone, atau link tidak ada, atau bukan milik pengguna ini | Halaman tidak ditemukan |
+| 409 | Aksi tidak cocok dengan status sekarang | Tampilkan `message`, lalu muat ulang data |
+| 413 | File lebih dari 20 MB | Tampilkan `message` |
+| 415 | Ekstensi file tidak didukung | Tampilkan `message` |
+| 500 | Galat server | Teks cadangan |
+
+## Tipe
+
+```ts
+type Role = "freelancer" | "client";
+
+type CurrentUser = { id: number; email: string; role: Role };
+
+type Category = "graphic_design" | "illustration" | "product_photo_editing";
+// Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".
+
+type Scope = {
+  deliverable: string;
+  initial_concepts: string;
+  format: string;
+  revision_quota: string;
+  milestones_payment: string;
+  deadline: string;
+  exclusions: string;
+  usage_rights: string;
+};
+
+// Rencana Milestone di Kontrak: urutan array = urutan pengerjaan, yang terakhir = Milestone final.
+type MilestonePlan = { title: string; percent: number };
+
+type Contract = {
+  status: "draft" | "sent" | "approved";
+  price: number; // rupiah, bilangan bulat
+  scope: Scope;
+  milestones: MilestonePlan[];
+  revision_quota: number;
+  extra_revision_price: number; // rupiah per Putaran tambahan
+  approved_name: string | null;
+  approved_at: string | null; // ISO 8601 UTC, "2026-12-05T08:00:00Z"
+};
+
+type Project = {
+  id: number;
+  name: string;
+  category: Category;
+  client_name: string;
+  client_whatsapp: string | null;
+  contract: Contract;
+};
+
+type FileView = {
+  id: number;
+  name: string;
+  kind: "image" | "attachment";
+  preview_url?: string; // hanya untuk image; presigned URL berlaku 10 menit
+  locked: boolean; // file asli terkunci; saat ini selalu true
+};
+
+// Milestone yang sedang berjalan, dengan id dan file-nya.
+type MilestoneView = {
+  id: number;
+  title: string;
+  percent: number;
+  status: "in_progress" | "submitted" | "approved";
+  files: FileView[];
+};
+```
+
+**Dua jenis Milestone.** `contract.milestones` (`MilestonePlan[]`) adalah rencana di Kontrak dan tidak punya id. Kunci `milestones` di tingkat atas respons (`MilestoneView[]`) adalah Milestone yang berjalan, punya `id`, `status`, dan `files`. Rute upload dan "Kirim milestone" memakai `id` dari `MilestoneView`.
+
+## Akun
+
+| Endpoint | Body | Sukses |
+|---|---|---|
+| `POST /api/auth/register` | `{ email, password, role: Role }` | 201 `CurrentUser`, memasang cookie |
+| `POST /api/auth/login` | `{ email, password }` | 200 `CurrentUser`, memasang cookie |
+| `POST /api/auth/logout` | tanpa body | 204, menghapus cookie |
+| `GET /api/auth/me` | - | 200 `CurrentUser`; 401 bila belum masuk |
+
+Aturan daftar: email memuat `@`, password minimal 8 karakter. Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
+
+## Freelancer: proyek dan Kontrak
+
+Semua rute ini butuh sesi. Proyek milik Freelancer lain dibalas 404.
+
+### `POST /api/projects`
+
+Hanya Freelancer (Klien dapat 403). Membuat proyek beserta draft Kontrak bawaan kategori: dua Milestone "Konsep" 50% dan "Final" 50%.
+
+```json
+{
+  "name": "Logo Kopi Senja",
+  "category": "graphic_design",
+  "client_name": "Kopi Senja",
+  "client_whatsapp": "081234567890",
+  "price": 1000000
+}
+```
+
+`client_whatsapp` boleh `null` atau dihilangkan. `price` minimal 1.
+
+Sukses 201: `Project & { client_link: string }`.
+
+`client_link` adalah path halaman web Klien, `/p/{token}`. Tampilkan sebagai URL lengkap (`window.location.origin + client_link`) agar bisa disalin dan dikirim Freelancer. Token itu satu-satunya kunci akses Klien: tampilkan hanya ke Freelancer pemilik proyek.
+
+### `GET /api/projects/{id}`
+
+Sukses 200: `Project & { client_link: string; milestones: MilestoneView[] }`.
+
+### `PUT /api/projects/{id}/contract`
+
+Mengganti seluruh isi Kontrak. Hanya saat `contract.status` = `draft`; selain itu 409.
+
+```json
+{
+  "price": 1500000,
+  "scope": { "deliverable": "...", "initial_concepts": "...", "format": "...", "revision_quota": "...",
+             "milestones_payment": "...", "deadline": "...", "exclusions": "...", "usage_rights": "..." },
+  "milestones": [{ "title": "Konsep", "percent": 40 }, { "title": "Final", "percent": 60 }],
+  "revision_quota": 2,
+  "extra_revision_price": 50000
+}
+```
+
+Aturan: `price` ≥ 1; setiap butir `scope` paling panjang 2000 karakter; 1 sampai 10 Milestone; setiap `percent` 1 sampai 100 dan totalnya tepat 100; `revision_quota` 0 sampai 100; `extra_revision_price` ≥ 0.
+
+Sukses 200: `Project`. Id `MilestoneView` berganti setiap kali Kontrak disimpan; ambil ulang `GET /api/projects/{id}` sebelum memakai id Milestone.
+
+### `POST /api/projects/{id}/contract/send`
+
+"Kirim kontrak": `draft → sent`. Mulai saat ini Kontrak hanya bisa dibaca, dan Klien bisa membukanya. Sukses 200 `Project`; 409 bila bukan `draft`.
+
+### `POST /api/projects/{id}/contract/withdraw`
+
+"Tarik kembali": `sent → draft`, hanya sebelum Klien menyetujui. Sukses 200 `Project`; 409 bila bukan `sent`.
+
+## Freelancer: hasil per Milestone
+
+### `POST /api/projects/{id}/milestones/{milestone_id}/files?name={nama file}`
+
+Mengunggah satu file. Body adalah **byte file mentah**, bukan multipart:
+
+```ts
+await fetch(`/api/projects/${id}/milestones/${mid}/files?name=${encodeURIComponent(file.name)}`, {
+  method: "POST",
+  body: file,
+});
+```
+
+- Syarat: Kontrak `approved` dan Milestone `in_progress`; selain itu 409.
+- PNG, JPG, JPEG: boleh di Milestone mana pun dan mendapat `preview_url` ber-watermark.
+- SVG, PDF, ZIP: hanya di Milestone final (yang terakhir), tanpa preview.
+- Paling besar 20 MB. Isi file harus cocok dengan ekstensinya.
+- Selalu sertakan `?name=`: tanpa parameter itu axum membalas 400 berupa teks biasa, bukan `{message}`.
+
+Sukses 201: `FileView`.
+
+### `POST /api/projects/{id}/milestones/{milestone_id}/submit`
+
+"Kirim milestone": `in_progress → submitted`. Butuh minimal satu file; 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
+
+## Klien lewat link proyek
+
+Klien tidak login. Halaman web `/p/{token}` memanggil API dengan token yang sama dari URL-nya. Token yang salah dibalas 404.
+
+### `GET /api/p/{token}`
+
+Sukses 200: `Project & { milestones: MilestoneView[] }` (tanpa `client_link`). 409 bila Kontrak masih `draft`: tampilkan `message` ("Kontrak sedang disiapkan Freelancer.").
+
+### `POST /api/p/{token}/contract/approve`
+
+Klien menyetujui Kontrak dengan mengetik namanya.
+
+```json
+{ "name": "Rina Kopi Senja" }
+```
+
+Sukses 200: `Project` dengan `contract.status` = `approved`, `approved_name`, dan `approved_at`. 409 bila Kontrak belum dikirim atau sudah disetujui.
+
+## Preview gambar
+
+`preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. File asli belum punya endpoint unduh: tampilkan semua file sebagai terkunci.
+
+## Status
+
+- `contract.status`: `draft` → `sent` (Kirim kontrak) → `approved` (Klien setuju). `sent` → `draft` lewat Tarik kembali.
+- `MilestoneView.status`: `in_progress` → `submitted` (Kirim milestone) → `approved` (belum ada endpoint persetujuan Milestone).
+
+## Lain-lain
+
+`GET /api/health` → 200 `{ "postgres": "ok", "garage": "ok" }`, atau 503 dengan `"gagal"` pada bagian yang mati.

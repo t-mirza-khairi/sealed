@@ -1,0 +1,580 @@
+openapi: 3.1.0
+info:
+  title: Sealed API
+  version: 0.1.0
+  description: |
+    Kontrak HTTP antara `apps/web` dan `apps/api`. Sumber kebenarannya kode di `apps/api/src`;
+    PR yang mengubah rute, body, respons, atau status wajib ikut memperbarui file ini dan `docs/api.md`.
+
+    Setiap respons gagal berbentuk `{ "message": "..." }` berbahasa Indonesia yang siap ditampilkan.
+    Pengecualian: upload tanpa `?name=` dibalas 400 berupa teks biasa oleh axum.
+servers:
+  - url: /
+    description: Dari browser, lewat rewrite Next (`/api/*` diteruskan ke Axum)
+  - url: http://localhost:8080
+    description: API langsung (docker-compose)
+
+tags:
+  - name: Akun
+  - name: Proyek Freelancer
+  - name: Milestone
+  - name: Klien
+  - name: Sistem
+
+paths:
+  /api/health:
+    get:
+      tags: [Sistem]
+      summary: Kesehatan Postgres dan Garage
+      responses:
+        "200":
+          description: Semua sehat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: Salah satu bagian mati (bernilai `gagal`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/auth/register:
+    post:
+      tags: [Akun]
+      summary: Daftar akun dan langsung masuk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterBody" }
+      responses:
+        "201":
+          description: Akun dibuat; cookie sesi dipasang
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SetSession" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Email sudah terdaftar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/auth/login:
+    post:
+      tags: [Akun]
+      summary: Masuk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginBody" }
+      responses:
+        "200":
+          description: Berhasil masuk; cookie sesi dipasang
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SetSession" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Email atau password salah
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/auth/logout:
+    post:
+      tags: [Akun]
+      summary: Keluar
+      description: Tidak butuh sesi; selalu menghapus cookie.
+      responses:
+        "204":
+          description: Sesi dihapus
+          headers:
+            Set-Cookie:
+              description: "`session=; ...; Max-Age=0`"
+              schema: { type: string }
+
+  /api/auth/me:
+    get:
+      tags: [Akun]
+      summary: Pengguna yang sedang masuk
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Sesi valid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/projects:
+    post:
+      tags: [Proyek Freelancer]
+      summary: Buat proyek jalur pintas dengan draft Kontrak bawaan kategori
+      description: Draft Kontrak berisi dua Milestone, "Konsep" 50% dan "Final" 50%.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectBody" }
+      responses:
+        "201":
+          description: Proyek dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectWithLink" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Hanya Freelancer yang bisa membuat proyek
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Proyek Freelancer]
+      summary: Detail proyek milik Freelancer, dengan link Klien dan Milestone yang berjalan
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Proyek
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailFreelancer" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/projects/{id}/contract:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    put:
+      tags: [Proyek Freelancer]
+      summary: Ganti seluruh isi draft Kontrak
+      description: |
+        Hanya saat `contract.status` = `draft`. Kunci yang tidak dikenal ditolak 400.
+        Id `MilestoneView` berganti setiap kali Kontrak disimpan; ambil ulang `GET /api/projects/{id}`.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContractBody" }
+      responses:
+        "200":
+          description: Kontrak disimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/projects/{id}/contract/send:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [Proyek Freelancer]
+      summary: Kirim kontrak (draft → sent)
+      description: Dihitung sebagai persetujuan Freelancer; sejak itu Kontrak hanya bisa dibaca dan Klien bisa membukanya.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Kontrak terkirim
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/projects/{id}/contract/withdraw:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags: [Proyek Freelancer]
+      summary: Tarik kembali (sent → draft), hanya sebelum Klien menyetujui
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Kontrak kembali menjadi draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/projects/{id}/milestones/{milestone_id}/files:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Milestone]
+      summary: Unggah satu file hasil ke Milestone
+      description: |
+        Body adalah byte file mentah, bukan multipart.
+        Syarat: Kontrak `approved` dan Milestone `in_progress`.
+        PNG/JPG/JPEG boleh di Milestone mana pun dan mendapat preview ber-watermark.
+        SVG/PDF/ZIP hanya di Milestone final (yang terakhir), tanpa preview.
+        Isi file harus cocok dengan ekstensinya.
+      security: [{ session: [] }]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Nama file dengan ekstensi, paling panjang 200 karakter
+          schema: { type: string, maxLength: 200, example: konsep-1.png }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 20971520 }
+      responses:
+        "201":
+          description: File tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413":
+          description: File lebih dari 20 MB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Ekstensi bukan PNG, JPG, JPEG, SVG, PDF, atau ZIP
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/projects/{id}/milestones/{milestone_id}/submit:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Milestone]
+      summary: Kirim milestone (in_progress → submitted)
+      description: Butuh minimal satu file.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Seluruh Milestone proyek sesudah perubahan
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MilestoneView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/p/{token}:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    get:
+      tags: [Klien]
+      summary: Proyek dari sisi Klien lewat link, tanpa login
+      responses:
+        "200":
+          description: Proyek
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Kontrak masih draft ("Kontrak sedang disiapkan Freelancer.")
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/p/{token}/contract/approve:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+    post:
+      tags: [Klien]
+      summary: Klien menyetujui Kontrak dengan mengetik namanya
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApproveBody" }
+      responses:
+        "200":
+          description: Kontrak disetujui
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Dipasang oleh daftar dan masuk (HttpOnly, Secure, SameSite=Lax). Proyek milik Freelancer lain dibalas 404.
+
+  headers:
+    SetSession:
+      description: "`session=<token>; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=...`"
+      schema: { type: string }
+
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    MilestoneId:
+      name: milestone_id
+      in: path
+      required: true
+      description: "`MilestoneView.id`, bukan indeks `contract.milestones`"
+      schema: { type: integer, format: int64 }
+    Token:
+      name: token
+      in: path
+      required: true
+      description: Token dari `client_link` (`/p/{token}`); satu-satunya kunci akses Klien
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Input ditolak, termasuk JSON yang salah tipe atau field yang hilang
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Belum masuk atau sesi kedaluwarsa ("Silakan masuk dulu.")
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Tidak ada, atau bukan milik pengguna ini
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Aksi tidak cocok dengan status sekarang; muat ulang data
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, example: Total persentase Milestone harus 100%. }
+
+    Health:
+      type: object
+      required: [postgres, garage]
+      properties:
+        postgres: { type: string, enum: [ok, gagal] }
+        garage: { type: string, enum: [ok, gagal] }
+
+    Role:
+      type: string
+      enum: [freelancer, client]
+
+    Category:
+      type: string
+      enum: [graphic_design, illustration, product_photo_editing]
+      description: 'Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".'
+
+    CurrentUser:
+      type: object
+      required: [id, email, role]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/Role" }
+
+    RegisterBody:
+      type: object
+      required: [email, password, role]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          description: Harus memuat `@`; dipangkas dan dijadikan huruf kecil
+        password: { type: string, minLength: 8 }
+        role: { $ref: "#/components/schemas/Role" }
+
+    LoginBody:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+
+    CreateProjectBody:
+      type: object
+      required: [name, category, client_name, price]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200, example: Logo Kopi Senja }
+        category: { $ref: "#/components/schemas/Category" }
+        client_name: { type: string, minLength: 1, maxLength: 200, example: Kopi Senja }
+        client_whatsapp:
+          type: [string, "null"]
+          maxLength: 30
+          example: "081234567890"
+        price: { $ref: "#/components/schemas/Price" }
+
+    Price:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1000000000000
+      description: Rupiah, bilangan bulat
+
+    Scope:
+      type: object
+      additionalProperties: false
+      required: [deliverable, initial_concepts, format, revision_quota, milestones_payment, deadline, exclusions, usage_rights]
+      properties:
+        deliverable: { $ref: "#/components/schemas/ScopeItem" }
+        initial_concepts: { $ref: "#/components/schemas/ScopeItem" }
+        format: { $ref: "#/components/schemas/ScopeItem" }
+        revision_quota: { $ref: "#/components/schemas/ScopeItem" }
+        milestones_payment: { $ref: "#/components/schemas/ScopeItem" }
+        deadline: { $ref: "#/components/schemas/ScopeItem" }
+        exclusions: { $ref: "#/components/schemas/ScopeItem" }
+        usage_rights: { $ref: "#/components/schemas/ScopeItem" }
+
+    ScopeItem:
+      type: string
+      maxLength: 2000
+
+    MilestonePlan:
+      type: object
+      additionalProperties: false
+      description: Rencana Milestone di Kontrak, tanpa id. Urutan array = urutan pengerjaan; yang terakhir = Milestone final.
+      required: [title, percent]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        percent: { type: integer, minimum: 1, maximum: 100 }
+
+    ContractBody:
+      type: object
+      additionalProperties: false
+      required: [price, scope, milestones, revision_quota, extra_revision_price]
+      properties:
+        price: { $ref: "#/components/schemas/Price" }
+        scope: { $ref: "#/components/schemas/Scope" }
+        milestones:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: Total `percent` harus tepat 100
+          items: { $ref: "#/components/schemas/MilestonePlan" }
+        revision_quota: { type: integer, minimum: 0, maximum: 100 }
+        extra_revision_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+
+    Contract:
+      type: object
+      required: [status, price, scope, milestones, revision_quota, extra_revision_price, approved_name, approved_at]
+      properties:
+        status: { type: string, enum: [draft, sent, approved] }
+        price: { $ref: "#/components/schemas/Price" }
+        scope: { $ref: "#/components/schemas/Scope" }
+        milestones:
+          type: array
+          items: { $ref: "#/components/schemas/MilestonePlan" }
+        revision_quota: { type: integer }
+        extra_revision_price: { type: integer, format: int64, description: Rupiah per Putaran tambahan }
+        approved_name: { type: [string, "null"] }
+        approved_at:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-05T08:00:00Z"
+
+    Project:
+      type: object
+      required: [id, name, category, client_name, client_whatsapp, contract]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        category: { $ref: "#/components/schemas/Category" }
+        client_name: { type: string }
+        client_whatsapp: { type: [string, "null"] }
+        contract: { $ref: "#/components/schemas/Contract" }
+
+    ProjectWithLink:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - type: object
+          required: [client_link]
+          properties:
+            client_link:
+              type: string
+              example: /p/abc123
+              description: Path halaman web Klien, bukan path API. Tampilkan hanya ke Freelancer pemilik proyek.
+
+    ProjectDetailFreelancer:
+      allOf:
+        - $ref: "#/components/schemas/ProjectWithLink"
+        - $ref: "#/components/schemas/WithMilestones"
+
+    ProjectDetailClient:
+      allOf:
+        - $ref: "#/components/schemas/Project"
+        - $ref: "#/components/schemas/WithMilestones"
+
+    WithMilestones:
+      type: object
+      required: [milestones]
+      properties:
+        milestones:
+          type: array
+          description: Milestone yang berjalan, dengan id, status, dan file
+          items: { $ref: "#/components/schemas/MilestoneView" }
+
+    MilestoneView:
+      type: object
+      required: [id, title, percent, status, files]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        percent: { type: integer }
+        status: { type: string, enum: [in_progress, submitted, approved] }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileView" }
+
+    FileView:
+      type: object
+      required: [id, name, kind, locked]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        kind: { type: string, enum: [image, attachment] }
+        preview_url:
+          type: string
+          format: uri
+          description: Hanya untuk `image`. Presigned URL ber-watermark, berlaku 10 menit; pakai langsung sebagai `src` gambar.
+        locked:
+          type: boolean
+          description: File asli terkunci; saat ini selalu true
+
+    ApproveBody:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100, example: Rina Kopi Senja }
