@@ -18,7 +18,9 @@ import {
   PAPER_FINISH,
   SHADOW_CAST_MIN_OPACITY,
   applyOpacityTree,
+  applyPaperFaceTheme,
   createCurledPaperGeometry,
+  createPaperFaceMaterial,
   createPaperGeometry,
   getPaperTextures,
 } from "./paperMaterial";
@@ -44,6 +46,8 @@ export default function PaperCard3D({
   variant,
   curl,
   finish = "matte",
+  radius,
+  color,
   children,
 }: {
   box: CardBox;
@@ -51,12 +55,17 @@ export default function PaperCard3D({
   curl?: number;
   /** Rupa muka lembar; dibaca saat material dibuat. */
   finish?: keyof typeof PAPER_FINISH;
+  radius?: number;
+  /** Warna muka dan tepi bila bendanya bukan kertas putih (mis. amplop). */
+  color?: string;
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
   children?: ReactNode;
 }) {
   const theme = useHeroTheme();
+  const face = color ?? theme.paper;
+  const edge = color ?? theme.paperBorder;
   const invalidate = useThree((s) => s.invalidate);
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
@@ -68,39 +77,18 @@ export default function PaperCard3D({
 
   const [cardW, cardH] = boxSizeToThree(box);
   const geometry = useMemo(
-    () => (curl ? createCurledPaperGeometry(cardW, cardH, curl) : createPaperGeometry(cardW, cardH)),
-    [cardW, cardH, curl],
+    () => (curl ? createCurledPaperGeometry(cardW, cardH, curl) : createPaperGeometry(cardW, cardH, radius)),
+    [cardW, cardH, curl, radius],
   );
-  const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
-
-  const surface = PAPER_FINISH[finish];
+  const { bumpMap } = useMemo(() => getPaperTextures(), []);
 
   const materials = useMemo(() => {
-    const face = new THREE.MeshPhysicalMaterial({
-      color: theme.paper,
-      roughness: surface.roughness,
-      roughnessMap: surface.fiber ? roughnessMap : null,
-      bumpMap,
-      bumpScale: theme.paperBumpScale * surface.bumpFactor,
-      metalness: 0,
-      sheen: theme.paperSheenIntensity,
-      sheenRoughness: 0.48,
-      sheenColor: theme.paperSheen,
-      specularIntensity: 0.55,
-      clearcoat: surface.clearcoat,
-      clearcoatRoughness: surface.clearcoatRoughness,
-    });
-    const edge = new THREE.MeshStandardMaterial({
-      color: theme.paperBorder,
-      roughness: 0.94,
-      metalness: 0,
-      bumpMap,
-      bumpScale: theme.paperBumpScale * 1.4,
-    });
-    return [face, edge] as const;
-    // Material dibuat sekali lalu diperbarui lewat useLayoutEffect saat tema berubah.
+    const faceMat = createPaperFaceMaterial(finish);
+    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap });
+    return [faceMat, edgeMat] as const;
+    // Material dibuat sekali; warna tema diisi useLayoutEffect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bumpMap, roughnessMap]);
+  }, [bumpMap]);
 
   useEffect(() => {
     return () => {
@@ -116,15 +104,12 @@ export default function PaperCard3D({
   }, [materials]);
 
   useLayoutEffect(() => {
-    const [face, edge] = materials;
-    face.color.set(theme.paper);
-    face.bumpScale = theme.paperBumpScale * surface.bumpFactor;
-    face.sheen = theme.paperSheenIntensity;
-    face.sheenColor.set(theme.paperSheen);
-    edge.color.set(theme.paperBorder);
-    edge.bumpScale = theme.paperBumpScale * 1.4;
+    const [faceMat, edgeMat] = materials;
+    applyPaperFaceTheme(faceMat, theme, face, finish);
+    edgeMat.color.set(edge);
+    edgeMat.bumpScale = theme.paperBumpScale * 1.4;
     invalidate();
-  }, [materials, surface, theme, invalidate]);
+  }, [materials, finish, theme, face, edge, invalidate]);
 
   const applyPose = useCallback(() => {
     const group = groupRef.current;

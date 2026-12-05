@@ -40,7 +40,7 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 | Konten | File |
 |---|---|
 | Judul Brief, kebutuhan pekerjaan, anggaran, tenggat, Klien (`BRIEF_CONTENT`) | `three/stageCopy.ts` (dirender `BriefCard3D.tsx`) |
-| Tiga Penawaran (harga · Putaran) dan yang dipilih (`picked`) | `three/OfferCards3D.tsx` |
+| Tiga Penawaran (harga · Putaran) dan yang dipilih (`OFFERS_CONTENT`, `picked`) | `three/stageCopy.ts` (dirender `OfferCards3D.tsx`) |
 | Gambar dan nama di preview | `three/PreviewCard3D.tsx` dan `three/previewLayout.ts` |
 | Kop, judul, pasal, kuota Putaran, Milestone, dan pihak penanda tangan Kontrak (`CONTRACT_CONTENT`) | `three/stageCopy.ts` (dirender `ContractCard3D.tsx`) |
 | Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
@@ -63,6 +63,7 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 
 - **Lembar kertas:** `createCurledPaperGeometry` di `three/paperMaterial.ts` membuat lembar bersudut tajam dan bersegmen yang tepi bawahnya melengkung (`paperCurlZ`), dengan tebal yang sama dengan kartu lain; serat dan roughness diatur `PAPER_FINISH` (bawaan `matte`). Aktifkan lewat prop `curl` di `PaperCard3D`. Taruh teks atau tinta di dekat tepi bawah dengan z dari `paperCurlZ` agar tidak tenggelam di lengkungan.
 - **Cetakan foto:** Preview memakai lembar melengkung yang sama dengan `finish="photo"` (`PAPER_FINISH` di `three/paperMaterial.ts`) dan sudut tajam. Gambar beserta watermark, pin Permintaan, dan segel lilin ada di bagian yang rata; keterangan di margin bawah memakai z dari `previewFrontZ`.
+- **Amplop Penawaran:** `three/envelope.ts` memuat ukuran amplop (`ENVELOPE`), geometri kantong bertakik dan lidah amplop, serta `slipCenterY`. `CARD_BOXES.offers` adalah badan amplop; slip yang dipilih naik keluar mengikuti `ringOpacity` pose, jadi `RANGES` tidak berubah. Warnanya token `envelope`, `envelopeFlap`, dan `envelopeInner`.
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
 - **Ukuran:** Kontrak memakai rasio A4 di `CARD_BOXES.contract`.

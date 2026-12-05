@@ -13,6 +13,9 @@ export type HeroTheme = {
   cork: string;
   boardWood: string;
   pinHead: string;
+  envelope: string;
+  envelopeFlap: string;
+  envelopeInner: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -48,6 +51,9 @@ export const HERO_THEME = {
     cork: "#c4935c",
     boardWood: "#8a6440",
     pinHead: "#b3261e",
+    envelope: "#dcc49c",
+    envelopeFlap: "#d3b98d",
+    envelopeInner: "#bd9f70",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -81,6 +87,9 @@ export const HERO_THEME = {
     cork: "#6e4f33",
     boardWood: "#4a3626",
     pinHead: "#f0776c",
+    envelope: "#55452f",
+    envelopeFlap: "#4b3d2a",
+    envelopeInner: "#665339",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",
@@ -112,6 +121,9 @@ export const HERO_CSS_COLOR_VARS = [
   ["paperSheen", "--hero-paper-sheen"],
   ["cardInk", "--hero-card-ink"],
   ["cardMuted", "--hero-card-muted"],
+  ["envelope", "--hero-envelope"],
+  ["envelopeFlap", "--hero-envelope-flap"],
+  ["envelopeInner", "--hero-envelope-inner"],
   ["shadow", "--hero-shadow-color"],
   ["success", "--hero-success"],
   ["successDeep", "--hero-success-deep"],
@@ -200,8 +212,8 @@ function neutralToneMap(r: number, g: number, b: number): readonly [number, numb
 }
 
 /** Estimasi luminansi kertas yang diterangi ambient + directional light melalui NeutralToneMapping. */
-export function litPaperLuminance(theme: HeroTheme, normal: Vec3, lightDir: Vec3): number {
-  const [ar, ag, ab] = parseHexLinear(theme.paper);
+export function litPaperLuminance(theme: HeroTheme, normal: Vec3, lightDir: Vec3, surface = theme.paper): number {
+  const [ar, ag, ab] = parseHexLinear(surface);
   const [lr, lg, lb] = parseHexLinear(theme.keyLightColor);
   const dotNL = Math.max(0, normal[0] * lightDir[0] + normal[1] * lightDir[1] + normal[2] * lightDir[2]);
   const r = (ar * (theme.ambientIntensity + theme.keyLightIntensity * lr * dotNL)) / Math.PI;

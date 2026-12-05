@@ -10,6 +10,15 @@ export const BRIEF_CONTENT = {
   client: "Klien: UMKM, Semarang",
 } as const;
 
+export const OFFERS_CONTENT = {
+  label: "Penawaran",
+  offers: [
+    { amount: 1_400_000, priceLabel: "Rp1.400.000", rounds: "2 Putaran", picked: false },
+    { amount: 1_200_000, priceLabel: "Rp1.200.000", rounds: "3 Putaran", picked: true },
+    { amount: 950_000, priceLabel: "Rp950.000", rounds: "1 Putaran", picked: false },
+  ],
+} as const;
+
 export const CONTRACT_CONTENT = {
   letterhead: "Sealed",
   reference: "No. KS-0001",

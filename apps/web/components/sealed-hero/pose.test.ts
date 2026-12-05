@@ -21,6 +21,7 @@ import {
   type PoseVariant,
   type ScenePose,
 } from "./pose.ts";
+import { ENVELOPE, slipTopY } from "./three/envelope.ts";
 import { RANGES, STEPS, stepAt } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
@@ -495,6 +496,14 @@ const MOBILE_VIEWPORT_WIDTH = 375;
 const MOBILE_VIEWPORT_HEIGHT = 667;
 const MOBILE_SCALE = 0.75;
 
+/** Dua sudut atas slip, relatif terhadap sudut kiri atas badan amplop (cy negatif = menjulur di atasnya). */
+function slipTopCorners(pick: number): ReadonlyArray<readonly [number, number]> {
+  const box = CARD_BOXES.offers[0];
+  const inset = (box.width - ENVELOPE.slip.width / WORLD_UNIT) / 2;
+  const cy = box.height / 2 - slipTopY(pick) / WORLD_UNIT;
+  return [[inset, cy], [box.width - inset, cy]];
+}
+
 function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
   const rad = Math.PI / 180;
   let x = (cx - box.width / 2) * el.scale;
@@ -546,6 +555,14 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
       ["invoice", CARD_BOXES.invoice, pose.invoice],
       ["evidence", CARD_BOXES.evidence, pose.evidence],
     ];
+
+    for (const [i, offer] of pose.offers.entries()) {
+      if (offer.opacity <= 0) continue;
+      for (const [cx, cy] of slipTopCorners(1)) {
+        const x = projectCornerX(cx, cy, CARD_BOXES.offers[i], offer, pose.camera);
+        assert.ok(x >= 0 && x <= MOBILE_VIEWPORT_WIDTH, `offers[${i}] slip overflows 375px at p=${p}: ${x.toFixed(1)}`);
+      }
+    }
 
     for (const [name, box, el] of cards) {
       if (el.opacity <= 0) continue;
@@ -934,4 +951,26 @@ test("elementToThree maps contractStamp landing and contract impact dip/rebound"
     elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
   );
   assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
+});
+
+test("picked slip never rises over the Brief on screen while both are readable", () => {
+  for (const variant of VARIANTS) {
+    for (let p = 0.13; p <= 0.24; p += 0.002) {
+      const s = poseAt(p, variant);
+      const offer = s.offers[1];
+      if (offer.opacity * s.brief.opacity <= 0.05) continue;
+      const brief = CARD_BOXES.brief;
+      const [left, right] = [0, brief.width].map((cx) => ({
+        x: projectCornerX(cx, brief.height, brief, s.brief, s.camera),
+        y: projectCornerCssY(cx, brief.height, brief, s.brief, s.camera),
+      }));
+      for (const [cx, cy] of slipTopCorners(offer.ringOpacity)) {
+        const box = CARD_BOXES.offers[1];
+        const x = projectCornerX(cx, cy, box, offer, s.camera);
+        const briefY = left.y + ((right.y - left.y) * (x - left.x)) / (right.x - left.x);
+        const slipY = projectCornerCssY(cx, cy, box, offer, s.camera);
+        assert.ok(slipY >= briefY, `${variant} slip covers Brief by ${(briefY - slipY).toFixed(1)}px at p=${p.toFixed(3)}`);
+      }
+    }
+  }
 });
