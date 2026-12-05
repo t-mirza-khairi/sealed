@@ -6,15 +6,15 @@ import AiChip from "../AiChip";
 import PaperSurface from "../PaperSurface";
 import RevisionPin from "../RevisionPin";
 import WaxSeal from "../WaxSeal";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 export default function PreviewCard() {
-  const transform = useStage((p) => `translateZ(${lerp(-220, 0, at(p, R.preview.in)) + lerp(0, 20, at(p, R.preview.forward))}px)`);
-  const opacity = useStage((p) => at(p, R.preview.in));
-  const watermark = useStage((p) => lerp(0.28, 0, at(p, R.watermark.fade)));
-  const pillTransform = useStage((p) => `translateX(-50%) translateZ(60px) translateY(${lerp(10, 0, at(p, R.openPill.in))}px)`);
-  const pillOpacity = useStage((p) => at(p, R.openPill.in) * (1 - at(p, R.openPill.out)));
+  const transform = usePose((s) => toTransform(s.preview));
+  const opacity = usePose((s) => s.preview.opacity);
+  const watermark = usePose((s) => s.watermark.opacity);
+  const pillTransform = usePose((s) => `translateX(-50%) ${toTransform(s.openPill)}`);
+  const pillOpacity = usePose((s) => s.openPill.opacity);
   return (
     <PaperSurface box={{ left: 0, top: 0, width: 300, height: 300 }} style={{ transform, opacity }}>
       <div className="absolute inset-[18px_18px_52px] flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#FAECE7]">

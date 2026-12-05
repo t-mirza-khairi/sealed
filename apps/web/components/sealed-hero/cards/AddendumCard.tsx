@@ -3,13 +3,13 @@
 import { motion } from "motion/react";
 import { Check } from "lucide-react";
 import PaperSurface from "../PaperSurface";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 export default function AddendumCard() {
-  const transform = useStage((p) => `translateZ(-50px) translateX(${lerp(100, 0, at(p, R.addendum.in))}px)`);
-  const opacity = useStage((p) => at(p, R.addendum.in));
-  const approved = useStage((p) => at(p, R.addendum.approved));
+  const transform = usePose((s) => toTransform(s.addendum));
+  const opacity = usePose((s) => s.addendum.opacity);
+  const approved = usePose((s) => s.addendum.approvedOpacity);
   return (
     <PaperSurface box={{ left: -150, top: 190, width: 170, height: 96 }} style={{ transform, opacity }} className="p-3">
       <p className="text-xs text-stone-600">Addendum #1</p>

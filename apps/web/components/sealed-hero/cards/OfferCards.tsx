@@ -2,8 +2,8 @@
 
 import { motion } from "motion/react";
 import PaperSurface from "../PaperSurface";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 const OFFERS = [
   { left: -140, text: "Rp1.400.000 · 2 Putaran" },
@@ -11,18 +11,11 @@ const OFFERS = [
   { left: 290, text: "Rp950.000 · 1 Putaran" },
 ] as const;
 
-function Offer({ left, text, picked = false }: { left: number; text: string; picked?: boolean }) {
-  const transform = useStage((p) => {
-    const i = at(p, R.offers.in);
-    const pick = picked ? at(p, R.offers.pick) : 0;
-    const out = picked ? at(p, R.offers.pickedOut) : 0;
-    return `translateY(${lerp(70, 0, i)}px) translateZ(${lerp(0, 30, pick) - lerp(0, 120, out)}px) scale(${lerp(1, 1.08, pick)})`;
-  });
-  const opacity = useStage(
-    (p) => at(p, R.offers.in) * (1 - at(p, picked ? R.offers.pickedOut : R.offers.othersOut)),
-  );
+function Offer({ index, left, text, picked = false }: { index: 0 | 1 | 2; left: number; text: string; picked?: boolean }) {
+  const transform = usePose((s) => toTransform(s.offers[index]));
+  const opacity = usePose((s) => s.offers[index].opacity);
   // Border hijau lewat lapisan terpisah supaya yang dianimasikan hanya opacity.
-  const ring = useStage((p) => (picked ? at(p, R.offers.pick) : 0));
+  const ring = usePose((s) => s.offers[index].ringOpacity);
   return (
     <PaperSurface box={{ left, top: 178, width: 150, height: 56 }} style={{ transform, opacity }} className="px-2.5 py-2 text-xs">
       <p className="text-stone-600">Penawaran</p>
@@ -35,5 +28,5 @@ function Offer({ left, text, picked = false }: { left: number; text: string; pic
 }
 
 export default function OfferCards() {
-  return OFFERS.map((o) => <Offer key={o.text} {...o} />);
+  return OFFERS.map((o, i) => <Offer key={o.text} index={i as 0 | 1 | 2} {...o} />);
 }

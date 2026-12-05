@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useScroll, useSpring } from "motion/react";
+import { motion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import Scene from "./Scene";
 import StepCaption, { useActiveStep } from "./StepCaption";
@@ -13,27 +13,31 @@ import PreviewCard from "./cards/PreviewCard";
 import AddendumCard from "./cards/AddendumCard";
 import InvoiceCard from "./cards/InvoiceCard";
 import EvidenceCard from "./cards/EvidenceCard";
-import { RANGES as R, STEPS, at } from "./timeline";
-import { ProgressContext, useStage } from "./useStageProgress";
+import { poseAt } from "./pose";
+import { STEPS } from "./timeline";
+import { PoseContext, ProgressContext, usePose } from "./useStageProgress";
 
 export default function SealedHero({ qrSvg }: { qrSvg: string }) {
   const sectionRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
   const p = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
+  const pose = useTransform(p, (v) => poseAt(v, "desktop"));
   return (
     <ProgressContext value={p}>
-      <section ref={sectionRef} aria-labelledby="hero-title" className="relative h-[550vh] md:h-[700vh]">
-        <div className="sticky top-0 h-svh overflow-hidden">
-          <Stage qrSvg={qrSvg} sectionRef={sectionRef} />
-        </div>
-      </section>
+      <PoseContext value={pose}>
+        <section ref={sectionRef} aria-labelledby="hero-title" className="relative h-[550vh] md:h-[700vh]">
+          <div className="sticky top-0 h-svh overflow-hidden">
+            <Stage qrSvg={qrSvg} sectionRef={sectionRef} />
+          </div>
+        </section>
+      </PoseContext>
     </ProgressContext>
   );
 }
 
 function Stage({ qrSvg, sectionRef }: { qrSvg: string; sectionRef: React.RefObject<HTMLElement | null> }) {
   const step = useActiveStep();
-  const hint = useStage((p) => 1 - at(p, R.hint.out));
+  const hint = usePose((s) => s.hint.opacity);
   return (
     <>
       <p className="sr-only">

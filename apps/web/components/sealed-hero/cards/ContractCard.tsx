@@ -3,20 +3,16 @@
 import { Check, Lock } from "lucide-react";
 import InkStamp from "../InkStamp";
 import PaperSurface from "../PaperSurface";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 const ITEMS = ["3 konsep awal logo", "File PNG dan SVG", "Palet warna brand", "Kuota 3 Putaran", "2 Milestone"];
 
 export default function ContractCard() {
-  const transform = useStage((p) => {
-    const k = at(p, R.contract.in);
-    const back = at(p, R.contract.aside);
-    return `translateX(${lerp(0, -190, back)}px) translateZ(${lerp(-80, 0, k) + lerp(0, -110, back)}px) rotateY(${lerp(0, 14, back)}deg) scale(${lerp(0.9, 1, k) * lerp(1, 0.72, back)})`;
-  });
-  const opacity = useStage((p) => at(p, R.contract.in) * lerp(1, 0.9, at(p, R.contract.aside)));
-  const stampTransform = useStage((p) => `scale(${lerp(1.8, 1, at(p, R.contract.stamp))}) rotate(-6deg)`);
-  const stampOpacity = useStage((p) => at(p, R.contract.stamp));
+  const transform = usePose((s) => toTransform(s.contract));
+  const opacity = usePose((s) => s.contract.opacity);
+  const stampTransform = usePose((s) => toTransform(s.contractStamp));
+  const stampOpacity = usePose((s) => s.contractStamp.opacity);
   return (
     <PaperSurface box={{ left: 20, top: 10, width: 260, height: 270 }} style={{ transform, opacity }} className="p-3.5">
       <p className="text-xs text-stone-600">Kontrak</p>

@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "motion/react";
-import { RANGES as R, at, clamp01, lerp } from "./timeline";
-import { useStage } from "./useStageProgress";
+import { toTransform } from "./pose";
+import { usePose } from "./useStageProgress";
 
 // Pin satu Permintaan Klien di preview. Tahap 1: tetes ungu datar seperti prototipe.
 export default function RevisionPin() {
-  const transform = useStage((p) => `translateZ(${lerp(260, 6, at(p, R.pin.drop))}px) rotate(-45deg)`);
-  const opacity = useStage((p) => Math.min(clamp01(at(p, R.pin.drop) * 4), 1 - at(p, R.pin.out)));
+  const transform = usePose((s) => toTransform(s.pin));
+  const opacity = usePose((s) => s.pin.opacity);
   return (
     <motion.div
       aria-hidden

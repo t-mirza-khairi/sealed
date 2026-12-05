@@ -2,15 +2,12 @@
 
 import { FileBadge } from "lucide-react";
 import PaperSurface from "../PaperSurface";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 export default function EvidenceCard() {
-  const transform = useStage((p) => {
-    const b = at(p, R.evidence.in);
-    return `translateZ(${lerp(-40, 70, b)}px) translateY(${lerp(60, 0, b)}px)`;
-  });
-  const opacity = useStage((p) => at(p, R.evidence.in));
+  const transform = usePose((s) => toTransform(s.evidence));
+  const opacity = usePose((s) => s.evidence.opacity);
   return (
     <PaperSurface
       box={{ left: 50, top: 330, width: 200, height: 64 }}

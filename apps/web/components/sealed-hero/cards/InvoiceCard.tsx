@@ -2,17 +2,15 @@
 
 import InkStamp from "../InkStamp";
 import PaperSurface from "../PaperSurface";
-import { RANGES as R, at, lerp } from "../timeline";
-import { useStage } from "../useStageProgress";
+import { toTransform } from "../pose";
+import { usePose } from "../useStageProgress";
 
 // Satu Pembayaran QRIS melunasi dua Tagihan: sisa Milestone 2 dan Addendum #1 (GLOSSARY).
 export default function InvoiceCard({ qrSvg }: { qrSvg: string }) {
-  const transform = useStage((p) => `translateZ(90px) rotateY(${lerp(180, 0, at(p, R.invoice.flip))}deg)`);
-  const opacity = useStage((p) => (at(p, R.invoice.flip) > 0 ? 1 : 0));
-  const stampTransform = useStage(
-    (p) => `translate(-50%, -50%) rotate(-12deg) scale(${lerp(2, 1, at(p, R.invoice.stamp))})`,
-  );
-  const stampOpacity = useStage((p) => at(p, R.invoice.stamp));
+  const transform = usePose((s) => toTransform(s.invoice));
+  const opacity = usePose((s) => s.invoice.opacity);
+  const stampTransform = usePose((s) => `translate(-50%, -50%) ${toTransform(s.invoiceStamp)}`);
+  const stampOpacity = usePose((s) => s.invoiceStamp.opacity);
   return (
     <PaperSurface
       box={{ left: 260, top: 70, width: 170, height: 260 }}

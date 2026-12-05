@@ -1,0 +1,243 @@
+import { RANGES as R, at, clamp01, lerp } from "./timeline.ts";
+
+const K = 1 / Math.sqrt(3);
+/** Arah key light tunggal dari kiri atas (vektor satuan menuju sumber cahaya). */
+export const KEY_LIGHT = { x: -K, y: -K, z: K } as const;
+
+export type PoseVariant = "desktop" | "mobile" | "reduced";
+
+export type ShadowPose = {
+  offsetX: number;
+  offsetY: number;
+  blur: number;
+  spread: number;
+  opacity: number;
+};
+
+export type ElementPose = {
+  x: number;
+  y: number;
+  z: number;
+  rotateX: number;
+  rotateY: number;
+  rotateZ: number;
+  scale: number;
+  opacity: number;
+  blur: number;
+  shadow: ShadowPose;
+};
+
+export type OfferPose = ElementPose & { ringOpacity: number };
+
+export type CameraPose = {
+  x: number;
+  y: number;
+  z: number;
+  rotateX: number;
+  rotateY: number;
+};
+
+export type SealState = "intact" | "cracking" | "shattering" | "broken";
+
+export type SealPose = {
+  state: SealState;
+  crack: number;
+  open: number;
+  opacity: number;
+  lockOpacity: number;
+  residueOpacity: number;
+  leftHalf: ElementPose;
+  rightHalf: ElementPose;
+  fragments: readonly ElementPose[];
+};
+
+export type ScenePose = {
+  camera: CameraPose;
+  hint: { opacity: number };
+  brief: ElementPose;
+  offers: readonly [OfferPose, OfferPose, OfferPose];
+  contract: ElementPose;
+  contractStamp: ElementPose;
+  addendum: ElementPose & { approvedOpacity: number };
+  preview: ElementPose;
+  watermark: { opacity: number; blur: number };
+  openPill: ElementPose;
+  pin: ElementPose;
+  aiChip: ElementPose;
+  confirmedChip: ElementPose;
+  seal: SealPose;
+  invoice: ElementPose;
+  invoiceStamp: ElementPose;
+  evidence: ElementPose;
+};
+
+const ZERO_SHADOW: ShadowPose = { offsetX: 0, offsetY: 0, blur: 0, spread: 0, opacity: 0 };
+
+function element(overrides: Partial<ElementPose>): ElementPose {
+  return {
+    x: 0,
+    y: 0,
+    z: 0,
+    rotateX: 0,
+    rotateY: 0,
+    rotateZ: 0,
+    scale: 1,
+    opacity: 1,
+    blur: 0,
+    shadow: ZERO_SHADOW,
+    ...overrides,
+  };
+}
+
+function offerPose(p: number, picked: boolean): OfferPose {
+  const i = at(p, R.offers.in);
+  const pick = picked ? at(p, R.offers.pick) : 0;
+  const out = at(p, picked ? R.offers.pickedOut : R.offers.othersOut);
+  return {
+    ...element({
+      y: lerp(70, 0, i),
+      z: picked ? lerp(0, 30, pick) - lerp(0, 120, out) : 0,
+      scale: picked ? lerp(1, 1.08, pick) : 1,
+      opacity: i * (1 - out),
+    }),
+    ringOpacity: pick,
+  };
+}
+
+function sealHalf(dir: -1 | 1, open: number): ElementPose {
+  return element({
+    x: lerp(0, 70 * dir, open),
+    rotateY: lerp(0, 70 * dir, open),
+    rotateZ: lerp(0, 20 * dir, open),
+    opacity: 1 - open,
+  });
+}
+
+/** Hitung pose seluruh elemen adegan pada progress p (0–1). */
+export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
+  // shortcut: varian mobile dan reduced mengikuti desktop sampai #36 dan #42
+  void variant;
+
+  const briefIn = at(p, R.brief.in);
+  const briefOut = at(p, R.brief.out);
+
+  const contractIn = at(p, R.contract.in);
+  const contractBack = at(p, R.contract.aside);
+  const contractStamp = at(p, R.contract.stamp);
+
+  const addendumIn = at(p, R.addendum.in);
+  const previewIn = at(p, R.preview.in);
+  const openPillIn = at(p, R.openPill.in);
+  const pinDrop = at(p, R.pin.drop);
+  const aiIn = at(p, R.aiChip.in);
+  const confirmedIn = at(p, R.confirmedChip.in);
+
+  const crack = at(p, R.seal.crack);
+  const open = at(p, R.seal.open);
+  const lockOut = at(p, R.seal.lockOut);
+  const sealState: SealState =
+    open >= 1 ? "broken" : crack >= 1 ? "shattering" : p >= R.seal.crack[0] ? "cracking" : "intact";
+
+  const invoiceFlip = at(p, R.invoice.flip);
+  const invoiceStamp = at(p, R.invoice.stamp);
+  const evidenceIn = at(p, R.evidence.in);
+
+  return {
+    camera: {
+      x: 0,
+      y: lerp(0, -40, at(p, R.camera.lift)),
+      z: 0,
+      rotateX: lerp(18, 6, p),
+      rotateY: lerp(-26, -6, p),
+    },
+    hint: { opacity: 1 - at(p, R.hint.out) },
+    brief: element({
+      y: lerp(30, 0, briefIn),
+      z: lerp(-120, 0, briefIn) + lerp(0, -160, briefOut),
+      opacity: briefIn * (1 - briefOut),
+    }),
+    offers: [offerPose(p, false), offerPose(p, true), offerPose(p, false)],
+    contract: element({
+      x: lerp(0, -190, contractBack),
+      z: lerp(-80, 0, contractIn) + lerp(0, -110, contractBack),
+      rotateY: lerp(0, 14, contractBack),
+      scale: lerp(0.9, 1, contractIn) * lerp(1, 0.72, contractBack),
+      opacity: contractIn * lerp(1, 0.9, contractBack),
+    }),
+    contractStamp: element({
+      rotateZ: -6,
+      scale: lerp(1.8, 1, contractStamp),
+      opacity: contractStamp,
+    }),
+    addendum: {
+      ...element({
+        x: lerp(100, 0, addendumIn),
+        z: -50,
+        opacity: addendumIn,
+      }),
+      approvedOpacity: at(p, R.addendum.approved),
+    },
+    preview: element({
+      z: lerp(-220, 0, previewIn) + lerp(0, 20, at(p, R.preview.forward)),
+      opacity: previewIn,
+    }),
+    watermark: {
+      opacity: lerp(0.28, 0, at(p, R.watermark.fade)),
+      blur: 0,
+    },
+    openPill: element({
+      y: lerp(10, 0, openPillIn),
+      z: 60,
+      opacity: openPillIn * (1 - at(p, R.openPill.out)),
+    }),
+    pin: element({
+      z: lerp(260, 6, pinDrop),
+      rotateZ: -45,
+      opacity: Math.min(clamp01(pinDrop * 4), 1 - at(p, R.pin.out)),
+    }),
+    aiChip: element({
+      z: lerp(70, 30, aiIn),
+      scale: lerp(0.6, 1, aiIn),
+      opacity: aiIn * (1 - confirmedIn),
+    }),
+    confirmedChip: element({
+      z: 30,
+      scale: lerp(1.15, 1, confirmedIn),
+      opacity: confirmedIn * (1 - at(p, R.confirmedChip.out)),
+    }),
+    seal: {
+      state: sealState,
+      crack,
+      open,
+      opacity: 1 - open,
+      lockOpacity: 1 - lockOut,
+      residueOpacity: 0,
+      leftHalf: sealHalf(-1, open),
+      rightHalf: sealHalf(1, open),
+      fragments: [],
+    },
+    invoice: element({
+      z: 90,
+      rotateY: lerp(180, 0, invoiceFlip),
+      opacity: invoiceFlip > 0 ? 1 : 0,
+    }),
+    invoiceStamp: element({
+      rotateZ: -12,
+      scale: lerp(2, 1, invoiceStamp),
+      opacity: invoiceStamp,
+    }),
+    evidence: element({
+      y: lerp(60, 0, evidenceIn),
+      z: lerp(-40, 70, evidenceIn),
+      opacity: evidenceIn,
+    }),
+  };
+}
+
+export function toTransform(e: ElementPose): string {
+  return `translate3d(${e.x}px, ${e.y}px, ${e.z}px) rotateX(${e.rotateX}deg) rotateY(${e.rotateY}deg) rotateZ(${e.rotateZ}deg) scale(${e.scale})`;
+}
+
+export function cameraTransform(c: CameraPose): string {
+  return `rotateX(${c.rotateX}deg) rotateY(${c.rotateY}deg) translate3d(${c.x}px, ${c.y}px, ${c.z}px)`;
+}
