@@ -100,7 +100,8 @@ export type ScenePose = {
   aiChip: ElementPose;
   confirmedChip: ElementPose;
   seal: SealPose;
-  invoice: ElementPose;
+  /** Shading per sisi: >0 lebih gelap, <0 lebih terang dari kartu yang menghadap lurus ke depan. */
+  invoice: ElementPose & { frontShade: number; backShade: number };
   invoiceStamp: ElementPose;
   evidence: ElementPose;
 };
@@ -261,6 +262,16 @@ function pinPose(p: number): ElementPose {
   return element({ z, rotateZ: -45, opacity, shadow: shadowFromZ(z, opacity) });
 }
 
+/**
+ * Selisih pencahayaan Lambert satu sisi kartu setelah rotateY dibanding saat menghadap lurus, terhadap KEY_LIGHT.
+ * Normal sisi depan setelah rotateY(θ) di CSS: (sin θ, 0, cos θ); sisi belakang kebalikannya.
+ */
+function faceShade(rotateYDeg: number, side: 1 | -1): number {
+  const t = (rotateYDeg * Math.PI) / 180;
+  const lit = side * (KEY_LIGHT.x * Math.sin(t) + KEY_LIGHT.z * Math.cos(t));
+  return Math.round((KEY_LIGHT.z - lit) * 1000) / 1000 + 0; // + 0 membuang -0
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   return variant === "reduced" ? reducedPoseAt(p) : motionPoseAt(p, variant === "mobile");
@@ -364,7 +375,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const residueOpacity = shattered ? Math.min(1, shatter * 3) : 0;
 
   const invoiceFlip = at(p, R.invoice.flip);
-  const invoiceMove = overshootAt(p, R.invoice.flip);
+  const invoiceRotateY = lerp(180, 0, overshootAt(p, R.invoice.flip));
   const invoiceStamp = at(p, R.invoice.stamp);
   const invoiceHit = impactAt(p, R.invoice.stamp);
   const invoiceDip = dipAt(p, R.invoice.stamp);
@@ -446,13 +457,17 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       shadow: waxShadow(0, sealOpacity),
       fragments: sealFragments(shattered, shatter),
     },
-    invoice: element({
-      x: mobile ? -75 : 0,
-      y: invoiceDip,
-      z: 90,
-      rotateY: lerp(180, 0, invoiceMove),
-      opacity: invoiceFlip > 0 ? 1 : 0,
-    }),
+    invoice: {
+      ...element({
+        x: mobile ? -75 : 0,
+        y: invoiceDip,
+        z: 90,
+        rotateY: invoiceRotateY,
+        opacity: invoiceFlip > 0 ? 1 : 0,
+      }),
+      frontShade: faceShade(invoiceRotateY, 1),
+      backShade: faceShade(invoiceRotateY, -1),
+    },
     invoiceStamp: element({
       rotateZ: -12,
       scale: lerp(2, 1, invoiceStamp),

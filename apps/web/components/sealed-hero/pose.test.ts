@@ -689,3 +689,24 @@ test("reduced first step shows only the Brief, with no Penawaran ghosting in", (
   assert.equal(s.brief.opacity, 1);
   for (const o of s.offers) assert.equal(o.opacity, 0);
 });
+
+test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the key light", () => {
+  assert.equal(poseAt(0.64).invoice.rotateY, 180);
+  assert.equal(poseAt(0.72).invoice.rotateY, 0);
+  // Ujung flip: sisi yang menghadap lurus ke depan tanpa bayangan tambahan, agar QR terbaca.
+  assert.equal(poseAt(0.64).invoice.backShade, 0);
+  assert.equal(poseAt(0.72).invoice.frontShade, 0);
+  assert.equal(poseAt(0.9).invoice.frontShade, 0);
+
+  // Tiap sisi diberi shading sendiri, karena kamera ikut memutar kartu dan menggeser kapan sisi berganti.
+  // Paruh pertama: sisi belakang menghadap kiri, ke arah cahaya → lebih terang (shade < 0).
+  // Paruh kedua: sisi depan menghadap kanan, menjauhi cahaya → lebih gelap (shade > 0).
+  const firstHalf = poseAt(0.66).invoice;
+  // .69, bukan .70: overshoot (#35) sudah melewati 0° di .70 sehingga sisi depan sesaat menghadap cahaya.
+  const secondHalf = poseAt(0.69).invoice;
+  assert.ok(secondHalf.rotateY > 0);
+  assert.ok(firstHalf.rotateY > 90, `back face must face viewer early in the flip, got ${firstHalf.rotateY}`);
+  assert.ok(firstHalf.backShade < 0, `back face toward light must brighten, got ${firstHalf.backShade}`);
+  assert.ok(secondHalf.rotateY < 90);
+  assert.ok(secondHalf.frontShade > 0, `front face away from light must darken, got ${secondHalf.frontShade}`);
+});
