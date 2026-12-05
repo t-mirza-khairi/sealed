@@ -3,10 +3,20 @@ import assert from "node:assert/strict";
 import {
   CARD_BOXES,
   KEY_LIGHT,
+  KEY_LIGHT_THREE,
+  SCENE_PERSPECTIVE,
+  SCENE_SIZE,
+  WORLD_UNIT,
+  boxSizeToThree,
   cameraPerspectiveOrigin,
+  cameraToThree,
   cameraTransform,
+  elementToThree,
   isMoving,
+  keyLightPosition,
   poseAt,
+  stageFovForViewport,
+  stageScaleForViewport,
   toDofFilter,
   toSheenTransform,
   toTransform,
@@ -503,9 +513,7 @@ test("toSheenTransform never produces NaN/undefined and shifts with rotateY", ()
 });
 
 const MOBILE_VIEWPORT_WIDTH = 375;
-const SCENE_SIZE = 300;
 const MOBILE_SCALE = 0.75;
-const SCENE_PERSPECTIVE = 1100;
 
 function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
   const rad = Math.PI / 180;
@@ -724,4 +732,164 @@ test("isMoving marks only visible cards inside their active range (will-change)"
   assert.equal(between(0.8, (s) => s.invoice), false);
   // Pose yang sama persis tidak pernah aktif.
   for (const p of [0, 0.3, 0.64, 1]) assert.equal(isMoving(poseAt(p).preview, poseAt(p).preview), false);
+});
+
+test("elementToThree and boxSizeToThree convert CSS px/deg/y-down to three.js world units, radians, and y-up", () => {
+  const [w, h] = boxSizeToThree(CARD_BOXES.brief);
+  assert.ok(Math.abs(w - 2.6) < 1e-9);
+  assert.ok(Math.abs(h - 1.2) < 1e-9);
+
+  // Brief box: left=20, top=30, width=260, height=120 -> CSS center relative to 300x300 is (0, -60).
+  // In three.js Y-up with WORLD_UNIT=0.01, position at p=0 is (0, +0.6, 0).
+  const brief0 = elementToThree(poseAt(0).brief, CARD_BOXES.brief);
+  assert.equal(brief0.position[0], 0);
+  assert.ok(Math.abs(brief0.position[1] - 0.6) < 1e-9);
+  assert.equal(brief0.position[2], 0);
+  assert.equal(brief0.opacity, 1);
+
+  // Positive CSS y moves down -> negative three.js y; degrees -> radians with X/Z negated for right-handed Y-up.
+  const custom = elementToThree({
+    x: 50,
+    y: 40,
+    z: -100,
+    rotateX: 18,
+    rotateY: 90,
+    rotateZ: -12,
+    scale: 0.9,
+    opacity: 0.75,
+    blur: 0,
+    shadow: poseAt(0).brief.shadow,
+  });
+  assert.ok(Math.abs(custom.position[0] - 50 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.position[1] - -40 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.position[2] - -100 * WORLD_UNIT) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[0] - (-18 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[1] - (90 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(custom.rotation[2] - (12 * Math.PI) / 180) < 1e-9);
+  assert.equal(custom.scale, 0.9);
+  assert.equal(custom.opacity, 0.75);
+
+  for (const step of STEPS) {
+    const t = elementToThree(poseAt(step.captionAt).brief, CARD_BOXES.brief);
+    for (const v of [...t.position, ...t.rotation, t.scale, t.opacity]) {
+      assert.ok(Number.isFinite(v), `non-finite value at p=${step.captionAt}`);
+    }
+  }
+});
+
+function projectCornerThree(
+  cx: number,
+  cy: number,
+  box: CardBox,
+  el: ElementPose,
+  cam: CameraPose,
+): readonly [number, number] {
+  const pose = elementToThree(el, box);
+  const c = cameraToThree(cam);
+  let x = (cx - box.width / 2) * WORLD_UNIT * pose.scale;
+  let y = -(cy - box.height / 2) * WORLD_UNIT * pose.scale;
+  let z = 0;
+
+  // Euler "XYZ": R_x * R_y * R_z (intrinsic XYZ = Z then Y then X)
+  const [rx, ry, rz] = pose.rotation;
+  [x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)];
+  [x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
+  [y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)];
+
+  x += pose.position[0] - c.position[0];
+  y += pose.position[1] - c.position[1];
+  z += pose.position[2] - c.position[2];
+
+  // Inverse of camera Euler "YXZ" (R_y(cy) * R_x(cx)) is R_x(-cx) * R_y(-cy)
+  const [crx, cry] = c.rotation;
+  [x, z] = [x * Math.cos(-cry) + z * Math.sin(-cry), -x * Math.sin(-cry) + z * Math.cos(-cry)];
+  [y, z] = [y * Math.cos(-crx) - z * Math.sin(-crx), y * Math.sin(-crx) + z * Math.cos(-crx)];
+
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oyDown = (c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const screenWorldX = ox + (x * d) / -z;
+  const screenWorldYDown = oyDown + (-y * d) / -z;
+  return [
+    MOBILE_VIEWPORT_WIDTH / 2 + MOBILE_SCALE * (screenWorldX / WORLD_UNIT),
+    MOBILE_SCALE * (screenWorldYDown / WORLD_UNIT),
+  ];
+}
+
+function projectCornerCssY(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
+  const rad = Math.PI / 180;
+  let x = (cx - box.width / 2) * el.scale;
+  let y = (cy - box.height / 2) * el.scale;
+  let z = 0;
+
+  [x, y] = [x * Math.cos(el.rotateZ * rad) - y * Math.sin(el.rotateZ * rad), x * Math.sin(el.rotateZ * rad) + y * Math.cos(el.rotateZ * rad)];
+  [x, z] = [x * Math.cos(el.rotateY * rad) + z * Math.sin(el.rotateY * rad), -x * Math.sin(el.rotateY * rad) + z * Math.cos(el.rotateY * rad)];
+  [y, z] = [y * Math.cos(el.rotateX * rad) - z * Math.sin(el.rotateX * rad), y * Math.sin(el.rotateX * rad) + z * Math.cos(el.rotateX * rad)];
+
+  x += el.x + box.left + box.width / 2 - SCENE_SIZE / 2 + cam.x;
+  y += el.y + box.top + box.height / 2 - SCENE_SIZE / 2 + cam.y;
+  z += el.z + cam.z;
+
+  [x, z] = [x * Math.cos(cam.rotateY * rad) + z * Math.sin(cam.rotateY * rad), -x * Math.sin(cam.rotateY * rad) + z * Math.cos(cam.rotateY * rad)];
+  [y, z] = [y * Math.cos(cam.rotateX * rad) - z * Math.sin(cam.rotateX * rad), y * Math.sin(cam.rotateX * rad) + z * Math.cos(cam.rotateX * rad)];
+
+  const oy = (cam.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE;
+  return MOBILE_SCALE * (oy + ((y - oy) * SCENE_PERSPECTIVE) / (SCENE_PERSPECTIVE - z));
+}
+
+test("cameraToThree and stageFovForViewport match CSS camera projection and viewport scale", () => {
+  const c0 = cameraToThree(poseAt(0).camera);
+  const c1 = cameraToThree(poseAt(1).camera);
+
+  assert.equal(c0.order, "YXZ");
+  assert.ok(Math.abs(c0.rotation[0] - (18 * Math.PI) / 180) < 1e-9);
+  assert.ok(Math.abs(c0.rotation[1] - (26 * Math.PI) / 180) < 1e-9);
+  assert.equal(c0.rotation[2], 0);
+
+  // Camera dolly z increases in CSS (closer to viewer -> smaller camera-to-origin distance in three.js).
+  assert.ok(Math.hypot(...c1.position) < Math.hypot(...c0.position));
+  // CSS camera.y = -40 shifts the world up on screen, so the three.js camera moves down by 0.4 world units.
+  const baseCam = poseAt(0.9).camera;
+  const liftedCam = { ...baseCam, y: -40 };
+  assert.ok(Math.abs(cameraToThree(liftedCam).position[1] - cameraToThree(baseCam).position[1] - -0.4) < 1e-9);
+
+  // Projection of Brief corners via cameraToThree matches CSS projection on both X and Y across steps.
+  for (const step of STEPS) {
+    const s = poseAt(step.captionAt, "mobile");
+    for (const [cx, cy] of [
+      [0, 0],
+      [CARD_BOXES.brief.width, 0],
+      [0, CARD_BOXES.brief.height],
+      [CARD_BOXES.brief.width, CARD_BOXES.brief.height],
+    ]) {
+      const cssX = projectCornerX(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      const cssY = projectCornerCssY(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      const [threeX, threeY] = projectCornerThree(cx, cy, CARD_BOXES.brief, s.brief, s.camera);
+      assert.ok(Math.abs(cssX - threeX) < 1e-6, `X projection mismatch at p=${step.captionAt}: ${cssX} vs ${threeX}`);
+      assert.ok(Math.abs(cssY - threeY) < 1e-6, `Y projection mismatch at p=${step.captionAt}: ${cssY} vs ${threeY}`);
+    }
+  }
+
+  assert.ok(Math.abs(stageScaleForViewport(375, 667) - 0.75) < 1e-9);
+  assert.ok(Math.abs(stageScaleForViewport(1440, 900) - 1.35) < 1e-9);
+  const fovDesktop = stageFovForViewport(1440, 900);
+  const fovMobile = stageFovForViewport(375, 667);
+  assert.ok(fovDesktop > 25 && fovDesktop < 45, `unexpected desktop fov=${fovDesktop}`);
+  assert.ok(fovMobile > 35 && fovMobile < 55, `unexpected mobile fov=${fovMobile}`);
+});
+
+test("KEY_LIGHT_THREE and keyLightPosition point from top-left-front with Y flipped from KEY_LIGHT", () => {
+  assert.equal(KEY_LIGHT_THREE[0], KEY_LIGHT.x);
+  assert.equal(KEY_LIGHT_THREE[1], -KEY_LIGHT.y);
+  assert.equal(KEY_LIGHT_THREE[2], KEY_LIGHT.z);
+  assert.ok(KEY_LIGHT_THREE[0] < 0);
+  assert.ok(KEY_LIGHT_THREE[1] > 0);
+  assert.ok(KEY_LIGHT_THREE[2] > 0);
+  assert.ok(Math.abs(Math.hypot(...KEY_LIGHT_THREE) - 1) < 1e-9);
+
+  const pos = keyLightPosition(12);
+  assert.ok(Math.abs(Math.hypot(...pos) - 12) < 1e-9);
+  assert.ok(Math.abs(pos[0] / 12 - KEY_LIGHT.x) < 1e-9);
+  assert.ok(Math.abs(pos[1] / 12 - -KEY_LIGHT.y) < 1e-9);
+  assert.ok(Math.abs(pos[2] / 12 - KEY_LIGHT.z) < 1e-9);
 });

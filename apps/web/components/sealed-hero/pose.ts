@@ -528,3 +528,87 @@ export function cameraTransform(c: CameraPose): string {
 export function cameraPerspectiveOrigin(c: CameraPose): string {
   return `${c.perspectiveOriginX}% ${c.perspectiveOriginY}%`;
 }
+
+export const SCENE_SIZE = 300;
+export const SCENE_PERSPECTIVE = 1100;
+/** 100 CSS px = 1 unit dunia three.js. */
+export const WORLD_UNIT = 0.01;
+const DEG_TO_RAD = Math.PI / 180;
+
+export type Vec3 = readonly [x: number, y: number, z: number];
+
+export type ThreePose = {
+  position: Vec3;
+  rotation: Vec3;
+  scale: number;
+  opacity: number;
+};
+
+export type ThreeCameraPose = {
+  position: Vec3;
+  rotation: Vec3;
+  order: "YXZ";
+  perspectiveOriginX: number;
+  perspectiveOriginY: number;
+};
+
+/** Konversi ukuran kotak CSS (px) ke [width, height] dalam unit dunia three.js. */
+export function boxSizeToThree(box: CardBox): readonly [width: number, height: number] {
+  return [box.width * WORLD_UNIT, box.height * WORLD_UNIT];
+}
+
+/** Pemetaan murni ElementPose (px, derajat, sumbu y ke bawah) ke ruang three.js (unit dunia, radian, sumbu y ke atas). */
+export function elementToThree(e: ElementPose, box?: CardBox): ThreePose {
+  const bx = box ? box.left + box.width / 2 - SCENE_SIZE / 2 : 0;
+  const by = box ? box.top + box.height / 2 - SCENE_SIZE / 2 : 0;
+  return {
+    position: [(bx + e.x) * WORLD_UNIT + 0, -(by + e.y) * WORLD_UNIT + 0, e.z * WORLD_UNIT + 0],
+    rotation: [-e.rotateX * DEG_TO_RAD + 0, e.rotateY * DEG_TO_RAD + 0, -e.rotateZ * DEG_TO_RAD + 0],
+    scale: e.scale,
+    opacity: e.opacity,
+  };
+}
+
+/** Pemetaan murni CameraPose CSS ke kamera three.js (Euler YXZ, invers rotasi & translasi adegan). */
+export function cameraToThree(c: CameraPose): ThreeCameraPose {
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oy = -(c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const rx = c.rotateX * DEG_TO_RAD;
+  const ry = -c.rotateY * DEG_TO_RAD;
+
+  const y1 = oy * Math.cos(rx) - d * Math.sin(rx);
+  const z1 = oy * Math.sin(rx) + d * Math.cos(rx);
+  const x2 = ox * Math.cos(ry) + z1 * Math.sin(ry);
+  const z2 = -ox * Math.sin(ry) + z1 * Math.cos(ry);
+
+  return {
+    position: [x2 - c.x * WORLD_UNIT + 0, y1 + c.y * WORLD_UNIT + 0, z2 - c.z * WORLD_UNIT + 0],
+    rotation: [rx + 0, ry + 0, 0],
+    order: "YXZ",
+    perspectiveOriginX: c.perspectiveOriginX,
+    perspectiveOriginY: c.perspectiveOriginY,
+  };
+}
+
+/** Skala adegan mengikuti aturan responsif CSS `.stage` agar kartu muat di desktop maupun 375px. */
+export function stageScaleForViewport(width: number, height: number): number {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  return w >= 768 ? Math.min(w / 880, h / 560, 1.35) : Math.min(w / 500, 1);
+}
+
+/** FOV vertikal kamera perspektif (derajat) yang menyamai CSS perspective + skala viewport. */
+export function stageFovForViewport(width: number, height: number): number {
+  const h = Math.max(1, height);
+  const scale = stageScaleForViewport(width, h);
+  return 2 * Math.atan(h / scale / (2 * SCENE_PERSPECTIVE)) * (180 / Math.PI);
+}
+
+/** Arah key light tunggal di ruang three.js (sumbu y ke atas). */
+export const KEY_LIGHT_THREE: Vec3 = [KEY_LIGHT.x, -KEY_LIGHT.y, KEY_LIGHT.z];
+
+/** Posisi directional light pada jarak tertentu searah KEY_LIGHT_THREE. */
+export function keyLightPosition(distance = 10): Vec3 {
+  return [KEY_LIGHT_THREE[0] * distance, KEY_LIGHT_THREE[1] * distance, KEY_LIGHT_THREE[2] * distance];
+}

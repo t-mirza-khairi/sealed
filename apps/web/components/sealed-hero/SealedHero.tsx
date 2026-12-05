@@ -1,23 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, type MotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
-import Scene from "./Scene";
 import StepCaption, { useActiveStep } from "./StepCaption";
 import ProgressRail from "./ProgressRail";
 import styles from "./hero.module.css";
-import BriefCard from "./cards/BriefCard";
-import OfferCards from "./cards/OfferCards";
-import ContractCard from "./cards/ContractCard";
-import PreviewCard from "./cards/PreviewCard";
-import AddendumCard from "./cards/AddendumCard";
-import InvoiceCard from "./cards/InvoiceCard";
-import EvidenceCard from "./cards/EvidenceCard";
 import { poseAt, type PoseVariant } from "./pose";
 import { STEPS } from "./timeline";
 import { PoseContext, ProgressContext, usePose } from "./useStageProgress";
+
+const HeroCanvas = dynamic(() => import("./three/HeroCanvas"), {
+  ssr: false,
+  loading: () => <div aria-hidden className={`absolute inset-0 ${styles.desk}`} />,
+});
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 
@@ -30,8 +28,16 @@ function subscribeDesktop(onChange: () => void) {
 const getPoseVariant = (): PoseVariant => (window.matchMedia(DESKTOP_QUERY).matches ? "desktop" : "mobile");
 const getServerPoseVariant = (): PoseVariant => "desktop";
 
-export default function SealedHero({ qrSvg }: { qrSvg: string }) {
+export default function SealedHero({ qrSvg: _qrSvg }: { qrSvg: string }) {
   const sectionRef = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
   const spring = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
   const reduce = useReducedMotion();
@@ -45,7 +51,7 @@ export default function SealedHero({ qrSvg }: { qrSvg: string }) {
       <PoseContext value={pose}>
         <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
           <div className="sticky top-0 h-svh overflow-hidden">
-            <Stage qrSvg={qrSvg} sectionRef={sectionRef} />
+            <Stage p={p} variant={variant} inView={inView} sectionRef={sectionRef} />
           </div>
         </section>
         {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
@@ -94,7 +100,17 @@ function ScrollHint({ hint, className = "flex" }: { hint: MotionValue<number>; c
   );
 }
 
-function Stage({ qrSvg, sectionRef }: { qrSvg: string; sectionRef: React.RefObject<HTMLElement | null> }) {
+function Stage({
+  p,
+  variant,
+  inView,
+  sectionRef,
+}: {
+  p: MotionValue<number>;
+  variant: PoseVariant;
+  inView: boolean;
+  sectionRef: React.RefObject<HTMLElement | null>;
+}) {
   const step = useActiveStep();
   const hint = usePose((s) => s.hint.opacity);
   return (
@@ -104,15 +120,7 @@ function Stage({ qrSvg, sectionRef }: { qrSvg: string; sectionRef: React.RefObje
         Contoh proyek logo kedai Kopi Senja: satu Pembayaran QRIS Rp750.000 melunasi Tagihan Milestone 2 Rp600.000
         dan Tagihan Addendum #1 Rp150.000.
       </p>
-      <Scene>
-        <BriefCard />
-        <OfferCards />
-        <ContractCard />
-        <AddendumCard />
-        <PreviewCard />
-        <InvoiceCard qrSvg={qrSvg} />
-        <EvidenceCard />
-      </Scene>
+      <HeroCanvas progress={p} variant={variant} inView={inView} />
       <StepCaption step={step} />
       <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
         <h1
