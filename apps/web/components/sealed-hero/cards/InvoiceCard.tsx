@@ -39,7 +39,7 @@ export default function InvoiceCard({ qrSvg }: { qrSvg: string }) {
           className="mx-auto mt-2 size-[110px] rounded-md bg-white p-1 [&>svg]:size-full"
           dangerouslySetInnerHTML={{ __html: qrSvg }}
         />
-        <InkStamp transform={stampTransform} opacity={stampOpacity} blur={stampBlur} className="left-1/2 top-[36%] px-3.5 py-1 text-xl">
+        <InkStamp transform={stampTransform} opacity={stampOpacity} blur={stampBlur} className="left-1/2 top-[90%] px-3 py-0.5 text-lg">
           Lunas
         </InkStamp>
         <ShadeLayer background={frontShade} />

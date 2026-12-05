@@ -379,6 +379,8 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const invoiceStamp = at(p, R.invoice.stamp);
   const invoiceHit = impactAt(p, R.invoice.stamp);
   const invoiceDip = dipAt(p, R.invoice.stamp);
+  // Tagihan menyingkir ke kanan sebelum segel retak, agar retakan tidak tertutup kartu.
+  const invoiceAside = at(p, R.invoice.aside);
   const evidenceIn = at(p, R.evidence.in);
   const evidenceMove = overshootAt(p, R.evidence.in);
 
@@ -459,10 +461,11 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     },
     invoice: {
       ...element({
-        x: mobile ? -75 : 0,
+        x: mobile ? lerp(-75, -52, invoiceAside) : lerp(0, 70, invoiceAside),
         y: invoiceDip,
-        z: 90,
+        z: lerp(90, 60, invoiceAside),
         rotateY: invoiceRotateY,
+        scale: lerp(1, mobile ? 0.82 : 0.88, invoiceAside),
         opacity: invoiceFlip > 0 ? 1 : 0,
       }),
       frontShade: faceShade(invoiceRotateY, 1),
