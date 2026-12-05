@@ -1,0 +1,15 @@
+# Mode produksi (VPS): docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Hanya memuat .env; tanpa .env atau tanpa kunci Postgres, compose berhenti sebelum start.
+x-env: &env
+  env_file: !override
+    - path: .env
+      required: true
+
+services:
+  postgres: *env
+  garage: *env
+  garage-init: *env
+  api:
+    <<: *env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?isi POSTGRES_USER di .env}:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@postgres:5432/${POSTGRES_DB:?isi POSTGRES_DB di .env}

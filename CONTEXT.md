@@ -41,3 +41,12 @@ Tiga orang, dibagi per jalur:
 | C | AI (prompt, Penjaga Scope, pemeriksaan Brief), data seed, ekspor PDF Paket Bukti, video |
 
 Jadwal per jalur ada di dokumen desain bagian 13.
+
+## Deploy ke VPS
+
+Lokal cukup `docker compose up`; nilai contoh dari `.env.example` dipakai dan `.env` opsional. Di VPS jangan pakai perintah itu, karena kunci yang lupa diisi di `.env` diam-diam memakai nilai contoh yang ada di git.
+
+1. Salin `.env.example` ke `.env`, lalu ganti semua rahasia: `POSTGRES_PASSWORD`, `GARAGE_RPC_SECRET` (`openssl rand -hex 32`), `GARAGE_ADMIN_TOKEN`, `S3_ACCESS_KEY_ID` (`GK` + `openssl rand -hex 12`), `S3_SECRET_ACCESS_KEY` (`openssl rand -hex 32`), dan `LINK_TOKEN_KEY` (`openssl rand -base64 32`). Isi `S3_PUBLIC_ENDPOINT` dengan host publik Garage.
+2. Jalankan `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`. Mode ini hanya memuat `.env` dan berhenti bila `.env` atau kunci Postgres tidak ada; kunci lain yang kosong membuat API gagal start dengan pesan `env ... belum diisi`.
+
+Postgres hanya terbuka di 127.0.0.1. Garage 3900 tetap publik karena browser mengunduh lewat presigned URL, jadi keamanannya bergantung pada kunci S3 yang sudah diganti.
