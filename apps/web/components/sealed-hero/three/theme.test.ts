@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { KEY_LIGHT_THREE } from "../pose.ts";
+import { PREVIEW_ART } from "./previewLayout.ts";
 import {
   HERO_CSS_COLOR_VARS,
   HERO_THEME,
@@ -117,4 +118,17 @@ test("success keeps WCAG AA >= 4.5:1 against paper and lit paper across stage 2-
       );
     }
   }
+});
+
+test("AI chip inks and Kopi Senja preview ink keep WCAG AA >= 4.5:1", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const theme = HERO_THEME[mode];
+    const aiRatio = contrastRatio(theme.aiInk, theme.aiBg);
+    const confirmedRatio = contrastRatio(theme.aiConfirmedInk, theme.aiConfirmedBg);
+    assert.ok(aiRatio >= 4.5, `${mode} aiInk contrast ${aiRatio.toFixed(2)} < 4.5`);
+    assert.ok(confirmedRatio >= 4.5, `${mode} aiConfirmedInk contrast ${confirmedRatio.toFixed(2)} < 4.5`);
+  }
+
+  const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);
+  assert.ok(previewTitleRatio >= 4.5, `Kopi Senja preview title contrast ${previewTitleRatio.toFixed(2)} < 4.5`);
 });

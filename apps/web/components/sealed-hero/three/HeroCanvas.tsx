@@ -19,6 +19,7 @@ import BriefCard3D from "./BriefCard3D";
 import ContractCard3D from "./ContractCard3D";
 import { HeroThemeContext } from "./HeroThemeContext";
 import OfferCards3D from "./OfferCards3D";
+import PreviewCard3D from "./PreviewCard3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
 
 const LIGHT_POS = keyLightPosition(10);
@@ -148,6 +149,7 @@ export default function HeroCanvas({
           <BriefCard3D progress={progress} variant={variant} />
           <OfferCards3D progress={progress} variant={variant} />
           <ContractCard3D progress={progress} variant={variant} />
+          <PreviewCard3D progress={progress} variant={variant} />
         </HeroThemeContext>
       </Canvas>
     </div>
