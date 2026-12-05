@@ -6,7 +6,7 @@ import styles from "./hero.module.css";
 import { cameraPerspectiveOrigin, cameraTransform } from "./pose";
 import { usePose } from "./useStageProgress";
 
-// Adegan di unit dunia 300×300 px (ukuran prototipe); satu scale responsif dari CSS, tanpa JS.
+// Adegan di unit dunia 300×300 px (ukuran prototipe); skalanya mengikuti viewport lewat .stage di CSS.
 export default function Scene({ children }: { children: ReactNode }) {
   const camera = usePose((s) => cameraTransform(s.camera));
   const perspectiveOrigin = usePose((s) => cameraPerspectiveOrigin(s.camera));
@@ -16,7 +16,7 @@ export default function Scene({ children }: { children: ReactNode }) {
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
       <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
       <motion.div
-        className="size-[300px] scale-75 [perspective:1100px] md:scale-100 lg:[@media(min-height:760px)]:scale-[1.35]"
+        className={`size-[300px] [perspective:1100px] ${styles.stage}`}
         style={{ perspectiveOrigin }}
       >
         <motion.div className="relative size-full [transform-style:preserve-3d]" style={{ transform: camera }}>

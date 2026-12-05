@@ -27,7 +27,7 @@ export default function InvoiceCard({ qrSvg }: { qrSvg: string }) {
       <div className="absolute inset-0 p-3 [backface-visibility:hidden]">
         <p className="text-xs text-[var(--hero-card-muted)]">Pembayaran · QRIS</p>
         <p className="text-base font-medium">Rp750.000</p>
-        <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-1 whitespace-nowrap text-[10px] [&>dd]:text-right leading-snug text-[var(--hero-card-muted)]">
+        <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-1 whitespace-nowrap text-xs [&>dd]:text-right leading-snug text-[var(--hero-card-muted)]">
           <dt>Tagihan Milestone 2</dt>
           <dd>Rp600.000</dd>
           <dt>Tagihan Addendum #1</dt>

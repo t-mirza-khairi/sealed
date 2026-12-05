@@ -146,3 +146,18 @@
     transparent 66%
   );
 }
+
+/* Skala adegan mengikuti viewport: tan(atan2(a, b)) = a / b tanpa satuan, jadi tanpa JS.
+   Mobile: jejak terlebar (tiga Penawaran, Pembayaran di samping) ~485 unit, maka 500px = skala 1.
+   Desktop: jejak condong ke kanan (~412 unit dari tengah), jadi lebar efektif 880 unit; 560 unit tinggi menyisakan ruang headline di bawah adegan. */
+.stage {
+  scale: 0.75;
+  scale: min(tan(atan2(100vw, 500px)), 1);
+}
+
+@media (min-width: 768px) {
+  .stage {
+    scale: 1;
+    scale: min(tan(atan2(100vw, 880px)), tan(atan2(100svh, 560px)), 1.35);
+  }
+}
