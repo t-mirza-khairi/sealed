@@ -5,15 +5,16 @@ export const PAPER_THICKNESS = 0.048;
 export const PAPER_CORNER_RADIUS = 0.12;
 export const PAPER_BEVEL = 0.005;
 export const PAPER_FRONT_Z = PAPER_THICKNESS / 2 + 0.002;
-export const PAPER_BACK_Z = -PAPER_THICKNESS / 2 - 0.002;
 /** Di bawah opacity ini benda berhenti menjatuhkan bayangan. */
 export const SHADOW_CAST_MIN_OPACITY = 0.35;
 
-/** Rupa permukaan lembar: `matte` kertas berserat biasa, `photo` kertas foto yang lebih licin. */
+/** Rupa permukaan lembar: `matte` kertas berserat biasa, `photo` kertas foto yang lebih licin, `thermal` kertas struk. */
 export const PAPER_FINISH = {
-  matte: { roughness: 1, fiber: true, bumpFactor: 1, clearcoat: 0.06, clearcoatRoughness: 0.5 },
-  photo: { roughness: 0.38, fiber: false, bumpFactor: 0.15, clearcoat: 0.7, clearcoatRoughness: 0.16 },
+  matte: { roughness: 1, fiber: true, bumpFactor: 1, sheenFactor: 1, clearcoat: 0.06, clearcoatRoughness: 0.5 },
+  photo: { roughness: 0.38, fiber: false, bumpFactor: 0.15, sheenFactor: 1, clearcoat: 0.7, clearcoatRoughness: 0.16 },
+  thermal: { roughness: 1, fiber: true, bumpFactor: 0.5, sheenFactor: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.34 },
 } as const;
+
 
 export function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
   const hw = Math.max(0.01, width / 2);
@@ -78,18 +79,28 @@ export function paperCurlZ(x: number, y: number, width: number, height: number, 
 /**
  * Lembar kertas bersegmen (sudut tajam seperti A4) yang tepi bawahnya melengkung lewat `paperCurlZ`.
  * Tebal sama dengan `createPaperGeometry`; group 0 = muka depan & belakang, group 1 = sisi tebal.
+ * `torn` membuat tepi atas dan bawah bergerigi seperti struk yang disobek.
  */
 export function createCurledPaperGeometry(
   width: number,
   height: number,
   curl: number,
+  torn?: { readonly teeth: number; readonly depth: number },
 ): THREE.BufferGeometry {
-  const geom = new THREE.BoxGeometry(width, height, PAPER_THICKNESS, 12, 24, 1);
+  const columns = torn ? torn.teeth * 2 : 12;
+  const geom = new THREE.BoxGeometry(width, height, PAPER_THICKNESS, columns, 24, 1);
   // Urutan group BoxGeometry: +x, -x, +y, -y, +z, -z. Muka ±z memakai material kertas.
   for (const [i, group] of geom.groups.entries()) group.materialIndex = i >= 4 ? 0 : 1;
   const pos = geom.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    pos.setZ(i, pos.getZ(i) + paperCurlZ(pos.getX(i), pos.getY(i), width, height, curl));
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    // Kolom ganjil pada tepi atas/bawah ditarik ke dalam; sudut (kolom genap) tetap di ukuran kotak.
+    if (torn && Math.abs(Math.abs(y) - height / 2) < 1e-4 && Math.round((x / width + 0.5) * columns) % 2 === 1) {
+      y -= Math.sign(y) * torn.depth;
+      pos.setY(i, y);
+    }
+    pos.setZ(i, pos.getZ(i) + paperCurlZ(x, y, width, height, curl));
   }
   geom.computeVertexNormals();
   return geom;
@@ -185,12 +196,35 @@ export function generatePaperTextureData(size = 256): { bump: Uint8Array; roughn
   return { bump, roughness };
 }
 
+/**
+ * Serat kertas thermal: butir halus dengan serat memanjang searah gulungan, tileable dan deterministik.
+ * Roughness di [120, 160], lebih licin daripada kertas katun.
+ */
+export function generateThermalTextureData(size = 256): { bump: Uint8Array; roughness: Uint8Array } {
+  const bump = new Uint8Array(size * size * 4).fill(255);
+  const roughness = new Uint8Array(size * size * 4).fill(255);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const grain = periodicNoise(u, v, 32, 131);
+      // Frekuensi u kelipatan periode 8, jadi serat tetap menyambung antar tile.
+      const streak = smoothValueNoise(u * 32, v * 8, 173, 8);
+      const tooth = grain * 0.5 + streak * 0.5;
+      const idx = (y * size + x) * 4;
+      bump.fill(Math.round(tooth * 255), idx, idx + 3);
+      roughness.fill(Math.round(120 + (1 - tooth) * 40), idx, idx + 3);
+    }
+  }
+
+  return { bump, roughness };
+}
+
 export type PaperTextures = {
   bumpMap: THREE.DataTexture;
   roughnessMap: THREE.DataTexture;
 };
-
-let cachedTextures: PaperTextures | null = null;
 
 function createTileTexture(data: Uint8Array, size: number): THREE.DataTexture {
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -204,56 +238,28 @@ function createTileTexture(data: Uint8Array, size: number): THREE.DataTexture {
   return tex;
 }
 
+function createPaperTextures(generate: typeof generatePaperTextureData): PaperTextures {
+  const size = 256;
+  const { bump, roughness } = generate(size);
+  return { bumpMap: createTileTexture(bump, size), roughnessMap: createTileTexture(roughness, size) };
+}
+
+let cachedTextures: PaperTextures | null = null;
+let cachedThermalTextures: PaperTextures | null = null;
+
 /** Singleton tekstur serat kertas bersama agar semua kartu memakai satu pasangan map di GPU. */
 export function getPaperTextures(): PaperTextures {
-  if (!cachedTextures) {
-    const size = 256;
-    const { bump, roughness } = generatePaperTextureData(size);
-    cachedTextures = {
-      bumpMap: createTileTexture(bump, size),
-      roughnessMap: createTileTexture(roughness, size),
-    };
-  }
-  return cachedTextures;
+  return (cachedTextures ??= createPaperTextures(generatePaperTextureData));
 }
 
-/** Pola arsir diagonal 135° berulang untuk sisi belakang kartu yang dapat dibalik. */
-export function generateCardBackTextureData(size = 128): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  const period = 16;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = (x + y) % period;
-      const lineDist = Math.min(d, period - d);
-      const stripe = lineDist <= 1 ? (lineDist === 0 ? 1 : 0.45) : 0;
-      const shade = Math.round(255 - stripe * 32);
-      const idx = (y * size + x) * 4;
-      data[idx] = shade;
-      data[idx + 1] = shade;
-      data[idx + 2] = shade;
-      data[idx + 3] = 255;
-    }
-  }
-  return data;
-}
-
-let cachedCardBackTexture: THREE.DataTexture | null = null;
-
-/** Singleton tekstur sisi belakang kartu (tileable) dengan colorSpace sRGB agar modulasi warna akurat. */
-export function getCardBackTexture(): THREE.DataTexture {
-  if (!cachedCardBackTexture) {
-    const size = 128;
-    const tex = createTileTexture(generateCardBackTextureData(size), size);
-    tex.repeat.set(6, 6);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    cachedCardBackTexture = tex;
-  }
-  return cachedCardBackTexture;
+/** Singleton tekstur serat kertas thermal untuk struk Pembayaran. */
+export function getThermalTextures(): PaperTextures {
+  return (cachedThermalTextures ??= createPaperTextures(generateThermalTextureData));
 }
 
 /** Material muka kertas bersama menurut `PAPER_FINISH`; warnanya diisi `applyPaperFaceTheme`. */
 export function createPaperFaceMaterial(finish: keyof typeof PAPER_FINISH = "matte"): THREE.MeshPhysicalMaterial {
-  const { bumpMap, roughnessMap } = getPaperTextures();
+  const { bumpMap, roughnessMap } = finish === "thermal" ? getThermalTextures() : getPaperTextures();
   const surface = PAPER_FINISH[finish];
   return new THREE.MeshPhysicalMaterial({
     roughness: surface.roughness,
@@ -275,7 +281,7 @@ export function applyPaperFaceTheme(
 ): void {
   material.color.set(color);
   material.bumpScale = theme.paperBumpScale * PAPER_FINISH[finish].bumpFactor;
-  material.sheen = theme.paperSheenIntensity;
+  material.sheen = theme.paperSheenIntensity * PAPER_FINISH[finish].sheenFactor;
   material.sheenColor.set(theme.paperSheen);
 }
 

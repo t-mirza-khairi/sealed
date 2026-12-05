@@ -28,8 +28,9 @@ export const CARD_BOXES = {
   // Rasio A4; kotak ini ≈ posisi diamnya di desktop saat ter-staples ke Kontrak (lihat `stapledOn`).
   addendum: { left: -253, top: 49, width: 200, height: 283 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
-  // Lebar 220 agar rincian Tagihan muat di text-xs; tepi kanan tetap di 465.
-  invoice: { left: 245, top: 70, width: 220, height: 260 },
+  // Struk memanjang ke bawah dari tepi atas 70 agar chip label di preview tidak tertutup;
+  // lebar 190 masih memuat satu baris rincian Tagihan.
+  invoice: { left: 260, top: 70, width: 190, height: 330 },
   evidence: { left: 50, top: 330, width: 200, height: 64 },
 } as const satisfies {
   brief: CardBox;
@@ -504,10 +505,11 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     invoice: {
       ...element({
         x: mobile ? lerp(-85, -62, invoiceAside) : lerp(0, 70, invoiceAside),
-        y: invoiceDip,
+        // Layar 375px: struk diperkecil dan diangkat agar muat di antara chip label dan headline.
+        y: invoiceDip - (mobile ? 33 : 0),
         z: lerp(90, 60, invoiceAside),
         rotateY: invoiceRotateY,
-        scale: lerp(1, mobile ? 0.82 : 0.88, invoiceAside),
+        scale: mobile ? 0.81 : lerp(1, 0.88, invoiceAside),
         opacity: invoiceFlip > 0 ? 1 : 0,
       }),
       frontShade: faceShade(invoiceRotateY, 1),

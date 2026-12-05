@@ -7,7 +7,6 @@ import {
   applyOpacityTree,
   createPaperBackGeometry,
   createPaperGeometry,
-  generateCardBackTextureData,
   generatePaperTextureData,
 } from "./paperMaterial.ts";
 
@@ -105,25 +104,6 @@ test("createPaperBackGeometry builds inset flat rounded rect with [0,1] UVs", ()
   assert.ok(minV >= -1e-5 && maxV <= 1 + 1e-5);
   assert.ok(maxU - minU > 0.9 && maxV - minV > 0.9);
   geom.dispose();
-});
-
-test("generateCardBackTextureData produces deterministic tileable subtle diagonal hatch", () => {
-  const size = 64;
-  const a = generateCardBackTextureData(size);
-  const b = generateCardBackTextureData(size);
-  assert.equal(a.length, size * size * 4);
-  assert.deepEqual(a, b);
-
-  let minLum = 255;
-  let maxLum = 0;
-  for (let i = 0; i < size * size; i++) {
-    const v = a[i * 4];
-    minLum = Math.min(minLum, v);
-    maxLum = Math.max(maxLum, v);
-    assert.equal(a[i * 4 + 3], 255);
-  }
-  assert.ok(minLum >= 210 && maxLum === 255, `unexpected hatch range: [${minLum}, ${maxLum}]`);
-  assert.ok(maxLum - minLum >= 12, `hatch contrast too subtle: [${minLum}, ${maxLum}]`);
 });
 
 test("applyOpacityTree multiplies parent opacity with nested userData.opacityScale and skips ownOpacity", () => {

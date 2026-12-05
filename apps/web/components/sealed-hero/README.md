@@ -66,9 +66,10 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Amplop Penawaran:** `three/envelope.ts` memuat ukuran amplop (`ENVELOPE`), geometri kantong bertakik dan lidah amplop, serta `slipCenterY`. `CARD_BOXES.offers` adalah badan amplop; slip yang dipilih naik keluar mengikuti `ringOpacity` pose, jadi `RANGES` tidak berubah. Warnanya token `envelope`, `envelopeFlap`, dan `envelopeInner`.
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
-- **Ukuran:** Kontrak dan Addendum memakai rasio A4 di `CARD_BOXES`.
+- **Ukuran:** Kontrak dan Addendum memakai rasio A4 di `CARD_BOXES`; struk Pembayaran memanjang ke bawah di `CARD_BOXES.invoice`.
 - **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 - **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.
+- **Struk thermal:** prop `finish="thermal"` di `PaperCard3D` memberi tepi atas dan bawah bergerigi, serat `generateThermalTextureData` yang lebih licin daripada kertas katun, dan token `thermal*` di `three/theme.ts` (kontras ≥ 4.5:1, dijaga `three/receipt.test.ts`).
 
 ## Membuat ulang poster
 

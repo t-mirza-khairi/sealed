@@ -591,8 +591,8 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
 
-      // Lembar A4 (Kontrak, Addendum) dan papan Brief tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
-      if (name === "contract" || name === "addendum" || name === "briefBoard") {
+      // Lembar A4 (Kontrak, Addendum), papan Brief, dan struk Pembayaran tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (["contract", "addendum", "briefBoard", "invoice"].includes(name)) {
         const ys = [
           [0, 0],
           [box.width, 0],

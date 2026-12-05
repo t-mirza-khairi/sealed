@@ -17,6 +17,10 @@ export type HeroTheme = {
   envelopeFlap: string;
   envelopeInner: string;
   stapleMetal: string;
+  thermalPaper: string;
+  thermalEdge: string;
+  thermalInk: string;
+  thermalMuted: string;
   shadow: string;
   success: string;
   successDeep: string;
@@ -56,6 +60,10 @@ export const HERO_THEME = {
     envelopeFlap: "#d3b98d",
     envelopeInner: "#bd9f70",
     stapleMetal: "#7d848c",
+    thermalPaper: "#f6f9fd",
+    thermalEdge: "#d3dde8",
+    thermalInk: "#1b2027",
+    thermalMuted: "#48515e",
     shadow: "#2b2219",
     success: "#3b6d11",
     successDeep: "#27500a",
@@ -93,6 +101,10 @@ export const HERO_THEME = {
     envelopeFlap: "#4b3d2a",
     envelopeInner: "#665339",
     stapleMetal: "#b4bac2",
+    thermalPaper: "#2a303a",
+    thermalEdge: "#465160",
+    thermalInk: "#eef4fb",
+    thermalMuted: "#bcc8d6",
     shadow: "#000000",
     success: "#8ec657",
     successDeep: "#a6d972",
@@ -128,6 +140,10 @@ export const HERO_CSS_COLOR_VARS = [
   ["envelopeFlap", "--hero-envelope-flap"],
   ["envelopeInner", "--hero-envelope-inner"],
   ["shadow", "--hero-shadow-color"],
+  ["thermalPaper", "--hero-thermal-paper"],
+  ["thermalEdge", "--hero-thermal-edge"],
+  ["thermalInk", "--hero-thermal-ink"],
+  ["thermalMuted", "--hero-thermal-muted"],
   ["success", "--hero-success"],
   ["successDeep", "--hero-success-deep"],
   ["successBorder", "--hero-success-border"],

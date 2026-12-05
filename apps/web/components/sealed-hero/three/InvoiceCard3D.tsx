@@ -1,30 +1,33 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
 import { CARD_BOXES, boxSizeToThree, type PoseVariant, type ScenePose } from "../pose";
-import CardText, { FONT_MEDIUM, FONT_REGULAR } from "./CardText";
+import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import InkStamp3D from "./InkStamp3D";
 import PaperCard3D from "./PaperCard3D";
-import {
-  PAPER_BACK_Z,
-  PAPER_FRONT_Z,
-  createPaperBackGeometry,
-  getCardBackTexture,
-  getPaperTextures,
-} from "./paperMaterial";
+import { PAPER_FRONT_Z, createPaperBackGeometry, paperCurlZ } from "./paperMaterial";
 import { INVOICE_CONTENT } from "./stageCopy";
 
 const [CARD_W, CARD_H] = boxSizeToThree(CARD_BOXES.invoice);
-const PAD = 0.12;
+const CURL = 0.06;
+const PAD = 0.13;
 const LEFT_X = -CARD_W / 2 + PAD;
 const RIGHT_X = CARD_W / 2 - PAD;
-const TEXT_TOP = CARD_H / 2 - PAD;
-const ROW_START_Y = TEXT_TOP - 0.4;
-const ROW_STEP_Y = 0.16;
+const TOP = CARD_H / 2;
+/** Jarak tiap baris struk dari tepi atas (unit dunia). */
+const ROW = { merchant: 0.15, label: 0.34, project: 0.48, items: 0.74, itemStep: 0.16, total: 1.17, qr: 2.03, stamp: 2.88 } as const;
+const RULES = [0.64, 1.08, 1.42] as const;
+const DASHES = "- ".repeat(22).trim();
+const QR_Y = TOP - ROW.qr;
+const STAMP_W = 1.04;
+const STAMP_H = 0.34;
+const STAMP_Y = TOP - ROW.stamp;
+/** Batas atas lengkung struk di bawah stempel; satu tinggi stempel ke bawah mencakup sudut yang turun karena miring. */
+const STAMP_Z = PAPER_FRONT_Z + 0.006 + paperCurlZ(CARD_W / 2, STAMP_Y - STAMP_H, CARD_W, CARD_H, CURL);
 
 const selectInvoice = (s: ScenePose) => s.invoice;
 const selectInvoiceStamp = (s: ScenePose) => s.invoiceStamp;
@@ -70,100 +73,57 @@ export default function InvoiceCard3D({
   }, [qrDataUrl, gl, invalidate]);
 
   const qrBackingGeom = useMemo(() => createPaperBackGeometry(1.08, 1.08, 0.06), []);
-  const backGeom = useMemo(() => createPaperBackGeometry(CARD_W, CARD_H), []);
-  const backMap = useMemo(() => getCardBackTexture(), []);
-  const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
-
-  const backMaterial = useMemo(() => {
-    return new THREE.MeshPhysicalMaterial({
-      color: theme.paperEdge,
-      map: backMap,
-      bumpMap,
-      roughnessMap,
-      bumpScale: theme.paperBumpScale,
-      roughness: 1,
-      metalness: 0,
-      sheen: theme.paperSheenIntensity,
-      sheenRoughness: 0.5,
-      sheenColor: theme.paperSheen,
-      specularIntensity: 0.45,
-      side: THREE.FrontSide,
-    });
-    // Material dibuat sekali lalu diperbarui lewat useLayoutEffect saat tema berubah.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backMap, bumpMap, roughnessMap]);
 
   useEffect(() => {
     return () => {
       qrBackingGeom.dispose();
-      backGeom.dispose();
-      backMaterial.dispose();
     };
-  }, [qrBackingGeom, backGeom, backMaterial]);
+  }, [qrBackingGeom]);
 
-  useLayoutEffect(() => {
-    backMaterial.color.set(theme.paperEdge);
-    backMaterial.bumpScale = theme.paperBumpScale;
-    backMaterial.sheen = theme.paperSheenIntensity;
-    backMaterial.sheenColor.set(theme.paperSheen);
-    invalidate();
-  }, [backMaterial, theme, invalidate]);
+  const ink = theme.thermalInk;
+  const muted = theme.thermalMuted;
 
   return (
-    <PaperCard3D box={CARD_BOXES.invoice} pose={selectInvoice} progress={progress} variant={variant}>
-      {/* Muka depan kartu Pembayaran: rincian Tagihan, QRIS, dan stempel Lunas di bawah QR. */}
-      <CardText
-        font={FONT_REGULAR}
-        fontSize={0.11}
-        color={theme.cardMuted}
-        anchorX="left"
-        anchorY="top"
-        maxWidth={CARD_W - PAD * 2}
-        position={[LEFT_X, TEXT_TOP, PAPER_FRONT_Z]}
-      >
+    <PaperCard3D box={CARD_BOXES.invoice} pose={selectInvoice} progress={progress} variant={variant} curl={CURL} finish="thermal">
+      {/* Kepala struk */}
+      <CardText weight="medium" fontSize={0.15} color={ink} anchorX="center" position={[0, TOP - ROW.merchant, PAPER_FRONT_Z]}>
+        {INVOICE_CONTENT.merchant}
+      </CardText>
+      <CardText fontSize={0.1} color={muted} anchorX="center" position={[0, TOP - ROW.label, PAPER_FRONT_Z]}>
         {INVOICE_CONTENT.label}
       </CardText>
-      <CardText
-        font={FONT_MEDIUM}
-        fontSize={0.16}
-        color={theme.cardInk}
-        anchorX="left"
-        anchorY="top"
-        maxWidth={CARD_W - PAD * 2}
-        position={[LEFT_X, TEXT_TOP - 0.15, PAPER_FRONT_Z]}
-      >
-        {INVOICE_CONTENT.totalLabel}
+      <CardText fontSize={0.09} color={muted} anchorX="center" position={[0, TOP - ROW.project, PAPER_FRONT_Z]}>
+        {INVOICE_CONTENT.project}
       </CardText>
 
-      {INVOICE_CONTENT.items.map((item, idx) => {
-        const y = ROW_START_Y - idx * ROW_STEP_Y;
+      {RULES.map((dy) => (
+        <CardText key={dy} fontSize={0.1} color={muted} anchorX="center" anchorY="middle" position={[0, TOP - dy, PAPER_FRONT_Z]}>
+          {DASHES}
+        </CardText>
+      ))}
+
+      {/* Rincian Tagihan dan total */}
+      {INVOICE_CONTENT.items.map((item, i) => {
+        const y = TOP - ROW.items - i * ROW.itemStep;
         return (
           <group key={item.label}>
-            <CardText
-              font={FONT_REGULAR}
-              fontSize={0.105}
-              color={theme.cardMuted}
-              anchorX="left"
-              anchorY="top"
-              position={[LEFT_X, y, PAPER_FRONT_Z]}
-            >
+            <CardText fontSize={0.1} color={ink} position={[LEFT_X, y, PAPER_FRONT_Z]}>
               {item.label}
             </CardText>
-            <CardText
-              font={FONT_REGULAR}
-              fontSize={0.105}
-              color={theme.cardMuted}
-              anchorX="right"
-              anchorY="top"
-              position={[RIGHT_X, y, PAPER_FRONT_Z]}
-            >
+            <CardText fontSize={0.1} color={ink} anchorX="right" position={[RIGHT_X, y, PAPER_FRONT_Z]}>
               {item.amountLabel}
             </CardText>
           </group>
         );
       })}
+      <CardText weight="medium" fontSize={0.13} color={ink} position={[LEFT_X, TOP - ROW.total, PAPER_FRONT_Z]}>
+        {INVOICE_CONTENT.totalRowLabel}
+      </CardText>
+      <CardText weight="medium" fontSize={0.17} color={ink} anchorX="right" position={[RIGHT_X, TOP - ROW.total + 0.02, PAPER_FRONT_Z]}>
+        {INVOICE_CONTENT.totalLabel}
+      </CardText>
 
-      <group position={[0, -0.08, PAPER_FRONT_Z + 0.001]}>
+      <group position={[0, QR_Y, PAPER_FRONT_Z + 0.001]}>
         <mesh geometry={qrBackingGeom}>
           <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0} side={THREE.FrontSide} />
         </mesh>
@@ -180,19 +140,10 @@ export default function InvoiceCard3D({
         pose={selectInvoiceStamp}
         progress={progress}
         variant={variant}
-        position={[0, -0.93, PAPER_FRONT_Z + 0.006]}
-        width={1.04}
-        height={0.34}
+        position={[0, STAMP_Y, STAMP_Z]}
+        width={STAMP_W}
+        height={STAMP_H}
         fontSize={0.17}
-      />
-
-      {/* Sisi belakang kertas: menerima key light & bayangan fisik selama paruh pertama flip (rotateY > 90°). */}
-      <mesh
-        geometry={backGeom}
-        material={backMaterial}
-        position={[0, 0, PAPER_BACK_Z]}
-        rotation={[0, Math.PI, 0]}
-        receiveShadow
       />
     </PaperCard3D>
   );

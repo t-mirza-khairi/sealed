@@ -45,7 +45,10 @@ export const ADDENDUM_CONTENT = {
 } as const;
 
 export const INVOICE_CONTENT = {
+  merchant: "Sealed",
   label: "Pembayaran · QRIS",
+  project: CONTRACT_CONTENT.project,
+  totalRowLabel: "Total",
   totalAmount: 750_000,
   totalLabel: "Rp750.000",
   items: [
