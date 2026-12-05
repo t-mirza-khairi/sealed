@@ -17,6 +17,8 @@ export type HeroTheme = {
   envelopeFlap: string;
   envelopeInner: string;
   stapleMetal: string;
+  folder: string;
+  folderBack: string;
   thermalPaper: string;
   thermalEdge: string;
   thermalInk: string;
@@ -60,6 +62,8 @@ export const HERO_THEME = {
     envelopeFlap: "#d3b98d",
     envelopeInner: "#bd9f70",
     stapleMetal: "#7d848c",
+    folder: "#bccde3",
+    folderBack: "#a7bbd6",
     thermalPaper: "#f6f9fd",
     thermalEdge: "#d3dde8",
     thermalInk: "#1b2027",
@@ -101,6 +105,8 @@ export const HERO_THEME = {
     envelopeFlap: "#4b3d2a",
     envelopeInner: "#665339",
     stapleMetal: "#b4bac2",
+    folder: "#35465c",
+    folderBack: "#2a3849",
     thermalPaper: "#2a303a",
     thermalEdge: "#465160",
     thermalInk: "#eef4fb",
