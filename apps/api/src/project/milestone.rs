@@ -118,7 +118,7 @@ pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, A
 }
 
 #[derive(sqlx::FromRow)]
-struct LockedMilestone {
+struct MilestoneRow {
     status: String,
     contract_status: String,
     project_name: String,
@@ -134,7 +134,7 @@ async fn fetch(
     project_id: i64,
     milestone_id: i64,
     for_update: bool,
-) -> Result<LockedMilestone, ApiError> {
+) -> Result<MilestoneRow, ApiError> {
     let sql = format!(
         "SELECT m.status, p.contract_status, p.name AS project_name,
                 m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id)
@@ -157,7 +157,7 @@ async fn fetch(
 }
 
 /// Syarat unggah hasil; diperiksa sebelum memproses file dan diulang di dalam transaksi.
-fn check_uploadable(m: &LockedMilestone) -> Result<(), ApiError> {
+fn check_uploadable(m: &MilestoneRow) -> Result<(), ApiError> {
     if m.contract_status != "approved" {
         return Err(ApiError(
             StatusCode::CONFLICT,
@@ -224,7 +224,7 @@ pub async fn upload(
     )
     .await?;
     check_uploadable(&m)?;
-    let LockedMilestone {
+    let MilestoneRow {
         project_name,
         is_final,
         ..
@@ -338,7 +338,7 @@ pub async fn submit(
     Path((project_id, milestone_id)): Path<(i64, i64)>,
 ) -> Result<Json<Vec<MilestoneView>>, ApiError> {
     let mut tx = s.db.begin().await?;
-    let LockedMilestone { status, files, .. } =
+    let MilestoneRow { status, files, .. } =
         fetch(&mut tx, &user, project_id, milestone_id, true).await?;
     if status != "in_progress" {
         return Err(ApiError(

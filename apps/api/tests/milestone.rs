@@ -389,7 +389,7 @@ async fn upload_stores_file_before_locking_milestone_and_rechecks_status() {
     }
     assert!(
         stored,
-        "file asli belum dikirim ke Garage saat Milestone terkunci"
+        "file asli belum dikirim ke Garage saat baris Milestone dikunci"
     );
     assert!(!task.is_finished());
 
