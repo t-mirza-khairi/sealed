@@ -9,7 +9,7 @@ import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import PaperCard3D from "./PaperCard3D";
 import RubberStamp3D from "./RubberStamp3D";
-import { PAPER_FRONT_Z, paperCurlZ } from "./paperMaterial";
+import { PAPER_FRONT_Z, SHEET_CURL, paperCurlZ } from "./paperMaterial";
 import { createSignatureGeometry } from "./signature";
 import { CONTRACT_CONTENT } from "./stageCopy";
 
@@ -23,7 +23,6 @@ type ContractLine = {
 };
 
 const [CARD_W, CARD_H] = boxSizeToThree(CARD_BOXES.contract);
-const CURL = 0.04;
 const PAD = 0.16;
 const TEXT_X = -CARD_W / 2 + PAD;
 const TEXT_TOP = CARD_H / 2 - PAD;
@@ -43,7 +42,7 @@ const SIG_NAME_DY = 0.32;
 const SIG_NAME_BOTTOM_DY = 0.42;
 
 /** z permukaan depan di (x, y), ikut lengkung tepi bawah lembar. */
-const frontZ = (x: number, y: number) => PAPER_FRONT_Z + paperCurlZ(x, y, CARD_W, CARD_H, CURL);
+const frontZ = (x: number, y: number) => PAPER_FRONT_Z + paperCurlZ(x, y, CARD_W, CARD_H, SHEET_CURL);
 /** z blok tanda tangan kolom `cx` pada `dy` di bawah `SIG_Y`, diambil di tepi kanan yang paling terangkat. */
 const sigZ = (cx: number, dy: number) => frontZ(cx + SIG_W / 2, SIG_Y - dy);
 
@@ -103,7 +102,7 @@ export default function ContractCard3D({
   ];
 
   return (
-    <PaperCard3D box={CARD_BOXES.contract} pose={selectContract} progress={progress} variant={variant} curl={CURL}>
+    <PaperCard3D box={CARD_BOXES.contract} pose={selectContract} progress={progress} variant={variant} curl={SHEET_CURL}>
       {/* Kop surat */}
       <CardText fontSize={0.13} weight="medium" tone="ink" position={[TEXT_X, TEXT_TOP, PAPER_FRONT_Z]}>
         {CONTRACT_CONTENT.letterhead}

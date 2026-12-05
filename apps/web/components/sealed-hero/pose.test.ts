@@ -312,8 +312,10 @@ test("contract, addendum, invoice, and evidence overshoot slightly before settli
 
   const addendumSamples = sampleRange(RANGES.addendum.in);
   const addendumX = addendumSamples.map((p) => poseAt(p).addendum.x);
-  assert.ok(Math.min(...addendumX) < 0, "addendum.in x should overshoot past 0");
-  assert.equal(poseAt(RANGES.addendum.in[1]).addendum.x, 0);
+  // Posisi diam Addendum diturunkan dari lembar Kontrak tempat ia di-staples, ≈ tengah kotaknya.
+  const addendumRestX = poseAt(RANGES.addendum.in[1]).addendum.x;
+  assert.ok(Math.abs(addendumRestX) < 1, `addendum rests at its box, got ${addendumRestX}`);
+  assert.ok(Math.min(...addendumX) < addendumRestX, "addendum.in x should overshoot past rest");
 
   const invoiceSamples = sampleRange(RANGES.invoice.flip);
   const invoiceRotY = invoiceSamples.map((p) => poseAt(p).invoice.rotateY);
@@ -569,8 +571,8 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
 
-      // Lembar Kontrak setinggi A4 (top: -10): tepi atas/bawahnya juga harus muat di layar 375×667.
-      if (name === "contract") {
+      // Lembar A4 (Kontrak dan Addendum) tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (name === "contract" || name === "addendum") {
         const ys = [
           [0, 0],
           [box.width, 0],
@@ -581,10 +583,29 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         const maxY = Math.max(...ys);
         assert.ok(
           minY >= 0 && maxY <= MOBILE_VIEWPORT_HEIGHT,
-          `3D contract overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
+          `3D ${name} overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
         );
       }
     }
+  }
+});
+
+test("desktop Preview never covers the Addendum text from approval onward", () => {
+  const corners = (p: number, box: CardBox, el: ElementPose) =>
+    [
+      [0, 0],
+      [box.width, 0],
+      [0, box.height],
+      [box.width, box.height],
+    ].map(([cx, cy]) => projectCornerX(cx, cy, box, el, poseAt(p).camera));
+  for (const p of [0.63, 0.64, 0.72, 0.77, 0.9, 1]) {
+    const s = poseAt(p);
+    const addendumRight = Math.max(...corners(p, CARD_BOXES.addendum, s.addendum));
+    const previewLeft = Math.min(...corners(p, CARD_BOXES.preview, s.preview));
+    assert.ok(addendumRight <= previewLeft, `Preview covers Addendum at p=${p}: ${addendumRight.toFixed(1)} > ${previewLeft.toFixed(1)}`);
+    // Tetap muat di layar desktop 1440×900 (setengah lebar adegan dalam px viewport 375×0.75).
+    const addendumLeft = Math.min(...corners(p, CARD_BOXES.addendum, s.addendum));
+    assert.ok(375 / 2 - addendumLeft <= 0.75 * 440, `Addendum leaves the desktop stage at p=${p}`);
   }
 });
 
@@ -603,9 +624,8 @@ test("mobile tightens side cards while desktop stays unchanged", () => {
 
   const d64 = poseAt(0.64, "desktop");
   const m64 = poseAt(0.64, "mobile");
-  assert.equal(d64.addendum.x, 0);
-  assert.equal(d64.addendum.z, -50);
-  assert.ok(m64.addendum.x > 0);
+  assert.ok(d64.addendum.z < 0);
+  assert.ok(m64.addendum.x > d64.addendum.x);
   assert.ok(m64.addendum.z > 0);
 
   const d77 = poseAt(0.77, "desktop");

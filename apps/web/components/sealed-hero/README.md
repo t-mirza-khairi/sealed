@@ -64,7 +64,8 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Lembar kertas:** `createCurledPaperGeometry` di `three/paperMaterial.ts` membuat lembar bersudut tajam dan bersegmen yang tepi bawahnya melengkung (`paperCurlZ`), dengan tebal, serat, dan roughness yang sama dengan kartu lain. Aktifkan lewat prop `curl` di `PaperCard3D`. Taruh teks atau tinta di dekat tepi bawah dengan z dari `paperCurlZ` agar tidak tenggelam di lengkungan.
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
-- **Ukuran:** Kontrak memakai rasio A4 di `CARD_BOXES.contract`.
+- **Ukuran:** Kontrak dan Addendum memakai rasio A4 di `CARD_BOXES`.
+- **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.
 
 ## Membuat ulang poster
 

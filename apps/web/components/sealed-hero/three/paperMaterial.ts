@@ -48,6 +48,8 @@ export function createPaperGeometry(
   return geom;
 }
 
+/** Tinggi angkat tepi bawah lembar A4 (Kontrak dan Addendum). */
+export const SHEET_CURL = 0.04;
 /** Bagian bawah lembar yang ikut melengkung (fraksi tinggi). */
 const PAPER_CURL_SPAN = 0.16;
 
