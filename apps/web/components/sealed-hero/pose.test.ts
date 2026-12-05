@@ -491,6 +491,7 @@ test("depth-of-field blur applies 1-3px only when z < -80", () => {
 });
 
 const MOBILE_VIEWPORT_WIDTH = 375;
+const MOBILE_VIEWPORT_HEIGHT = 667;
 const MOBILE_SCALE = 0.75;
 
 function projectCornerX(cx: number, cy: number, box: CardBox, el: ElementPose, cam: CameraPose): number {
@@ -567,6 +568,22 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         minX >= 0 && maxX <= MOBILE_VIEWPORT_WIDTH,
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
+
+      // Lembar Kontrak setinggi A4 (top: -10): tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (name === "contract") {
+        const ys = [
+          [0, 0],
+          [box.width, 0],
+          [0, box.height],
+          [box.width, box.height],
+        ].map(([cx, cy]) => MOBILE_VIEWPORT_HEIGHT / 2 + projectCornerCssY(cx, cy, box, el, pose.camera));
+        const minY = Math.min(...ys);
+        const maxY = Math.max(...ys);
+        assert.ok(
+          minY >= 0 && maxY <= MOBILE_VIEWPORT_HEIGHT,
+          `3D contract overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
+        );
+      }
     }
   }
 });

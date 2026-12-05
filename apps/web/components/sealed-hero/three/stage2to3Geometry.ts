@@ -190,30 +190,6 @@ export function createStampBorderGeometry(
   return geom;
 }
 
-/** Geometri ikon centang (`M 4 12 L 9 17 L 20 6`) dalam koordinat Y-up berpusat di asal. */
-export function createCheckIconGeometry(size = 0.12): THREE.ShapeGeometry {
-  const s = size / 24;
-  const hw = 0.055 * size;
-  const d = hw / Math.SQRT2;
-  const ax = -8 * s;
-  const ay = 0;
-  const bx = -3 * s;
-  const by = -5 * s;
-  const cx = 8 * s;
-  const cy = 6 * s;
-
-  const shape = new THREE.Shape([
-    new THREE.Vector2(ax - d, ay - d),
-    new THREE.Vector2(bx, by - hw * Math.SQRT2),
-    new THREE.Vector2(cx + d, cy - d),
-    new THREE.Vector2(cx - d, cy + d),
-    new THREE.Vector2(bx, by + hw * Math.SQRT2),
-    new THREE.Vector2(ax + d, ay + d),
-  ]);
-  shape.closePath();
-  return new THREE.ShapeGeometry(shape);
-}
-
 /** Geometri ikon gembok bergaya Lucide dalam satu `ShapeGeometry` ber-UV `[0, 1]`. */
 export function createLockIconGeometry(size = 0.11): THREE.ShapeGeometry {
   const s = size / 24;

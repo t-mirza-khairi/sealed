@@ -49,7 +49,7 @@ export function createPaperGeometry(
 }
 
 /** Bagian bawah lembar yang ikut melengkung (fraksi tinggi). */
-export const PAPER_CURL_SPAN = 0.16;
+const PAPER_CURL_SPAN = 0.16;
 
 /**
  * Angkat z lembar di titik (x, y): nol di atas `PAPER_CURL_SPAN`, naik kuadratik ke tepi bawah,
@@ -72,9 +72,8 @@ export function createCurledPaperGeometry(
   width: number,
   height: number,
   curl: number,
-  segments: readonly [number, number] = [12, 24],
 ): THREE.BufferGeometry {
-  const geom = new THREE.BoxGeometry(width, height, PAPER_THICKNESS, segments[0], segments[1], 1);
+  const geom = new THREE.BoxGeometry(width, height, PAPER_THICKNESS, 12, 24, 1);
   // Urutan group BoxGeometry: +x, -x, +y, -y, +z, -z. Muka ±z memakai material kertas.
   for (const [i, group] of geom.groups.entries()) group.materialIndex = i >= 4 ? 0 : 1;
   const pos = geom.attributes.position;
