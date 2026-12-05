@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { HeroTheme } from "./theme.ts";
 
 export const PAPER_THICKNESS = 0.048;
 export const PAPER_CORNER_RADIUS = 0.12;
@@ -238,6 +239,28 @@ export function getCardBackTexture(): THREE.DataTexture {
     cachedCardBackTexture = tex;
   }
   return cachedCardBackTexture;
+}
+
+/** Material muka kertas bersama (serat, roughness, sheen); warnanya diisi `applyPaperFaceTheme`. */
+export function createPaperFaceMaterial(): THREE.MeshPhysicalMaterial {
+  const { bumpMap, roughnessMap } = getPaperTextures();
+  return new THREE.MeshPhysicalMaterial({
+    roughness: 1,
+    roughnessMap,
+    bumpMap,
+    metalness: 0,
+    sheenRoughness: 0.48,
+    specularIntensity: 0.55,
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.5,
+  });
+}
+
+export function applyPaperFaceTheme(material: THREE.MeshPhysicalMaterial, theme: HeroTheme, color: string): void {
+  material.color.set(color);
+  material.bumpScale = theme.paperBumpScale;
+  material.sheen = theme.paperSheenIntensity;
+  material.sheenColor.set(theme.paperSheen);
 }
 
 /** Terapkan opacity induk secara hierarkis, mengalikan `userData.opacityScale` pada subtree anak (mis. stempel/badge) kecuali `userData.ownOpacity`. */

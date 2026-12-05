@@ -43,7 +43,7 @@ function clampRingDims(width: number, height: number, radius: number, strokeWidt
   return { hw, hh, cr, sw, ihw, ihh, icr };
 }
 
-function normalizeUvToBox(geom: THREE.BufferGeometry, halfW: number, halfH: number): void {
+export function normalizeUvToBox(geom: THREE.BufferGeometry, halfW: number, halfH: number): void {
   const uv = geom.attributes.uv;
   const spanX = halfW * 2;
   const spanY = halfH * 2;

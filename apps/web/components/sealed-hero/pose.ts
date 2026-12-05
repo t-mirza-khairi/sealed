@@ -17,9 +17,10 @@ export type CardBox = {
 export const CARD_BOXES = {
   brief: { left: 20, top: 30, width: 260, height: 120 },
   offers: [
-    { left: -140, top: 178, width: 150, height: 56 },
-    { left: 75, top: 178, width: 150, height: 56 },
-    { left: 290, top: 178, width: 150, height: 56 },
+    // Badan amplop; slip dan tutupnya menjulur ke atas (lihat `three/envelope.ts`).
+    { left: -138, top: 230, width: 146, height: 96 },
+    { left: 77, top: 230, width: 146, height: 96 },
+    { left: 292, top: 230, width: 146, height: 96 },
   ],
   // Rasio A4 (1:1,414); pusat tetap di (150, 145) seperti kotak lama.
   contract: { left: 40, top: -10, width: 220, height: 311 },
