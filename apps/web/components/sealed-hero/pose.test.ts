@@ -569,8 +569,8 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
 
-      // Lembar Kontrak setinggi A4 (top: -10): tepi atas/bawahnya juga harus muat di layar 375×667.
-      if (name === "contract") {
+      // Lembar Kontrak setinggi A4 dan struk Pembayaran yang panjang: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (name === "contract" || name === "invoice") {
         const ys = [
           [0, 0],
           [box.width, 0],
@@ -581,7 +581,7 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         const maxY = Math.max(...ys);
         assert.ok(
           minY >= 0 && maxY <= MOBILE_VIEWPORT_HEIGHT,
-          `3D contract overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
+          `3D ${name} overflows 667px height at p=${p} (${variant}): [${minY.toFixed(1)}, ${maxY.toFixed(1)}]`,
         );
       }
     }

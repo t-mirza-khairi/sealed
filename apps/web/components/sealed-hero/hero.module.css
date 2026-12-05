@@ -14,6 +14,10 @@
   --hero-paper-sheen: rgba(255, 253, 248, 0.55);
   --hero-card-ink: #1c1917;
   --hero-card-muted: #575049;
+  --hero-thermal-paper: #f6f9fd;
+  --hero-thermal-edge: #d3dde8;
+  --hero-thermal-ink: #1b2027;
+  --hero-thermal-muted: #48515e;
   --hero-shadow-color: #2b2219;
   --hero-grain-opacity: 0.04;
 
@@ -64,6 +68,10 @@
     --hero-paper-sheen: rgba(255, 238, 214, 0.16);
     --hero-card-ink: #f5f0e8;
     --hero-card-muted: #c2b8ac;
+    --hero-thermal-paper: #2a303a;
+    --hero-thermal-edge: #465160;
+    --hero-thermal-ink: #eef4fb;
+    --hero-thermal-muted: #bcc8d6;
     --hero-shadow-color: #000000;
     --hero-grain-opacity: 0.045;
 

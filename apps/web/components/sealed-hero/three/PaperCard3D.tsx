@@ -14,7 +14,14 @@ import {
   type ScenePose,
 } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
-import { applyOpacityTree, createCurledPaperGeometry, createPaperGeometry, getPaperTextures } from "./paperMaterial";
+import type { HeroTheme } from "./theme";
+import {
+  applyOpacityTree,
+  createCurledPaperGeometry,
+  createPaperGeometry,
+  getPaperTextures,
+  getThermalTextures,
+} from "./paperMaterial";
 
 function syncTransparency(mat: THREE.Material, opacity: number) {
   const transparent = opacity < 0.999;
@@ -23,6 +30,20 @@ function syncTransparency(mat: THREE.Material, opacity: number) {
     mat.needsUpdate = true;
   }
   mat.opacity = opacity;
+}
+
+const TORN_EDGE = { teeth: 14, depth: 0.05 } as const;
+
+/** Tampilan permukaan per jenis kertas; thermal lebih licin, putih kebiruan, dan seratnya lebih halus. */
+function stockLook(theme: HeroTheme, thermal: boolean) {
+  return {
+    face: thermal ? theme.thermalPaper : theme.paper,
+    edge: thermal ? theme.thermalEdge : theme.paperBorder,
+    bump: theme.paperBumpScale * (thermal ? 0.5 : 1),
+    sheen: theme.paperSheenIntensity * (thermal ? 0.4 : 1),
+    clearcoat: thermal ? 0.2 : 0.06,
+    clearcoatRoughness: thermal ? 0.34 : 0.5,
+  };
 }
 
 /**
@@ -36,11 +57,14 @@ export default function PaperCard3D({
   progress,
   variant,
   curl,
+  stock = "paper",
   children,
 }: {
   box: CardBox;
   /** Bila diisi, kartu jadi lembar bersudut tajam yang tepi bawahnya melengkung setinggi `curl`. */
   curl?: number;
+  /** "thermal" = struk: kertas thermal dengan tepi atas dan bawah bergerigi. */
+  stock?: "paper" | "thermal";
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
@@ -57,38 +81,43 @@ export default function PaperCard3D({
   poseRef.current = pose;
 
   const [cardW, cardH] = boxSizeToThree(box);
+  const thermal = stock === "thermal";
   const geometry = useMemo(
-    () => (curl ? createCurledPaperGeometry(cardW, cardH, curl) : createPaperGeometry(cardW, cardH)),
-    [cardW, cardH, curl],
+    () =>
+      thermal || curl
+        ? createCurledPaperGeometry(cardW, cardH, curl ?? 0, thermal ? TORN_EDGE : undefined)
+        : createPaperGeometry(cardW, cardH),
+    [cardW, cardH, curl, thermal],
   );
-  const { bumpMap, roughnessMap } = useMemo(() => getPaperTextures(), []);
+  const { bumpMap, roughnessMap } = useMemo(() => (thermal ? getThermalTextures() : getPaperTextures()), [thermal]);
 
   const materials = useMemo(() => {
+    const look = stockLook(theme, thermal);
     const face = new THREE.MeshPhysicalMaterial({
-      color: theme.paper,
+      color: look.face,
       roughness: 1,
       roughnessMap,
       bumpMap,
-      bumpScale: theme.paperBumpScale,
+      bumpScale: look.bump,
       metalness: 0,
-      sheen: theme.paperSheenIntensity,
+      sheen: look.sheen,
       sheenRoughness: 0.48,
       sheenColor: theme.paperSheen,
       specularIntensity: 0.55,
-      clearcoat: 0.06,
-      clearcoatRoughness: 0.5,
+      clearcoat: look.clearcoat,
+      clearcoatRoughness: look.clearcoatRoughness,
     });
     const edge = new THREE.MeshStandardMaterial({
-      color: theme.paperBorder,
+      color: look.edge,
       roughness: 0.94,
       metalness: 0,
       bumpMap,
-      bumpScale: theme.paperBumpScale * 1.4,
+      bumpScale: look.bump * 1.4,
     });
     return [face, edge] as const;
     // Material dibuat sekali lalu diperbarui lewat useLayoutEffect saat tema berubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bumpMap, roughnessMap]);
+  }, [bumpMap, roughnessMap, thermal]);
 
   useEffect(() => {
     return () => {
@@ -105,14 +134,15 @@ export default function PaperCard3D({
 
   useLayoutEffect(() => {
     const [face, edge] = materials;
-    face.color.set(theme.paper);
-    face.bumpScale = theme.paperBumpScale;
-    face.sheen = theme.paperSheenIntensity;
+    const look = stockLook(theme, thermal);
+    face.color.set(look.face);
+    face.bumpScale = look.bump;
+    face.sheen = look.sheen;
     face.sheenColor.set(theme.paperSheen);
-    edge.color.set(theme.paperBorder);
-    edge.bumpScale = theme.paperBumpScale * 1.4;
+    edge.color.set(look.edge);
+    edge.bumpScale = look.bump * 1.4;
     invalidate();
-  }, [materials, theme, invalidate]);
+  }, [materials, theme, thermal, invalidate]);
 
   const applyPose = useCallback(() => {
     const group = groupRef.current;
