@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEY_LIGHT, cameraTransform, poseAt, toTransform, type PoseVariant } from "./pose.ts";
+import { KEY_LIGHT, cameraTransform, poseAt, toDofFilter, toSheenTransform, toTransform, type PoseVariant, type ScenePose } from "./pose.ts";
 import { RANGES, STEPS } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
@@ -283,4 +283,104 @@ test("reverse scroll reassembles wax seal identically across .76-.90", () => {
   for (let i = points.length - 1; i >= 0; i--) {
     assert.deepEqual(poseAt(points[i]).seal, recorded[i]);
   }
+});
+
+test("shadow grows wider, blurrier, fainter, and shifts away from KEY_LIGHT as z rises", () => {
+  const poses = [
+    poseAt(0.1).brief, // z = 0
+    poseAt(0.17).offers[1], // z = 30
+    poseAt(0.98).evidence, // z = 70
+    poseAt(0.77).invoice, // z = 90
+  ];
+
+  for (let i = 0; i < poses.length; i++) {
+    const sh = poses[i].shadow;
+    assert.ok(sh.offsetX > 0, `offsetX must shift away from top-left KEY_LIGHT at index ${i}`);
+    assert.ok(sh.offsetY > 0, `offsetY must shift away from top-left KEY_LIGHT at index ${i}`);
+    if (i > 0) {
+      const prev = poses[i - 1].shadow;
+      assert.ok(sh.blur > prev.blur, `blur should increase from z=${poses[i - 1].z} to z=${poses[i].z}`);
+      assert.ok(sh.spread > prev.spread, `spread should increase from z=${poses[i - 1].z} to z=${poses[i].z}`);
+      assert.ok(sh.opacity < prev.opacity, `opacity should decrease from z=${poses[i - 1].z} to z=${poses[i].z}`);
+      assert.ok(sh.offsetX > prev.offsetX, `offsetX should increase from z=${poses[i - 1].z} to z=${poses[i].z}`);
+      assert.ok(sh.offsetY > prev.offsetY, `offsetY should increase from z=${poses[i - 1].z} to z=${poses[i].z}`);
+    }
+  }
+
+  const evLow = poseAt(0.92).evidence;
+  const evHigh = poseAt(0.98).evidence;
+  assert.ok(evHigh.z > evLow.z);
+  assert.ok(evHigh.shadow.blur > evLow.shadow.blur);
+  assert.ok(evHigh.shadow.spread > evLow.shadow.spread);
+  assert.ok(evHigh.shadow.opacity < evLow.shadow.opacity);
+  assert.ok(evHigh.shadow.offsetX > evLow.shadow.offsetX);
+  assert.ok(evHigh.shadow.offsetY > evLow.shadow.offsetY);
+});
+
+test("contact shadow is full on the desk and fades out when lifted or recessed", () => {
+  const resting = poseAt(0.1).brief;
+  const lifted = poseAt(0.77).invoice;
+  const recessed = poseAt(0.43).contract;
+  assert.equal(resting.z, 0);
+  assert.equal(resting.shadow.contactOpacity, 1);
+  assert.equal(lifted.z, 90);
+  assert.equal(lifted.shadow.contactOpacity, 0);
+  assert.equal(recessed.z, -110);
+  assert.equal(recessed.shadow.contactOpacity, 0);
+});
+
+const cardPoses = (s: ScenePose) => [
+  s.brief,
+  ...s.offers,
+  s.contract,
+  s.addendum,
+  s.preview,
+  s.invoice,
+  s.evidence,
+];
+
+test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast", () => {
+  const samples = Array.from({ length: 51 }, (_, i) => i * 0.02);
+  const points = [...new Set([...samples, ...STEPS.map((s) => s.captionAt)])];
+
+  for (const p of points) {
+    for (const card of cardPoses(poseAt(p))) {
+      if (card.z >= -80) {
+        assert.equal(card.blur, 0, `expected zero DoF blur at z=${card.z} (p=${p})`);
+        assert.equal(toDofFilter(card), "none");
+      } else {
+        assert.ok(card.blur >= 1 && card.blur <= 3, `expected 1 <= blur <= 3 at z=${card.z}, got ${card.blur}`);
+        const filter = toDofFilter(card);
+        assert.match(filter, /blur\(/);
+        assert.match(filter, /contrast\(/);
+      }
+    }
+  }
+
+  const s43 = poseAt(0.43);
+  assert.equal(s43.contract.z, -110);
+  assert.ok(s43.contract.blur >= 1 && s43.contract.blur <= 3);
+  assert.equal(s43.preview.z, 0);
+  assert.equal(s43.preview.blur, 0);
+
+  const s30 = poseAt(0.3);
+  assert.equal(s30.preview.z, -220);
+  assert.equal(s30.preview.blur, 3);
+});
+
+test("toSheenTransform never produces NaN/undefined and shifts with rotateY", () => {
+  for (const step of STEPS) {
+    const s = poseAt(step.captionAt);
+    for (const card of cardPoses(s)) {
+      const sheen = toSheenTransform(card, s.camera);
+      assert.ok(!sheen.includes("NaN") && !sheen.includes("undefined"), `invalid sheen at p=${step.captionAt}: ${sheen}`);
+    }
+  }
+
+  const midFlip = poseAt(0.68);
+  const doneFlip = poseAt(0.72);
+  assert.notEqual(
+    toSheenTransform(midFlip.invoice, midFlip.camera),
+    toSheenTransform(doneFlip.invoice, doneFlip.camera),
+  );
 });

@@ -15,14 +15,12 @@ const INK_NOISE = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`;
 
 export default function PreviewCard() {
-  const transform = usePose((s) => toTransform(s.preview));
-  const opacity = usePose((s) => s.preview.opacity);
   const watermark = usePose((s) => s.watermark.opacity);
   const watermarkFilter = usePose((s) => `blur(${s.watermark.blur}px)`);
   const pillTransform = usePose((s) => `translateX(-50%) ${toTransform(s.openPill)}`);
   const pillOpacity = usePose((s) => s.openPill.opacity);
   return (
-    <PaperSurface box={{ left: 0, top: 0, width: 300, height: 300 }} style={{ transform, opacity }}>
+    <PaperSurface box={{ left: 0, top: 0, width: 300, height: 300 }} pose={(s) => s.preview}>
       <div className="absolute inset-[18px_18px_52px] flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg bg-[#FAECE7]">
         <Coffee aria-hidden size={56} className="text-[#993C1D]" />
         <p className="text-lg font-medium text-[#712B13]">Kopi Senja</p>
@@ -34,7 +32,7 @@ export default function PreviewCard() {
           PREVIEW
         </motion.p>
       </div>
-      <p className="absolute inset-x-[18px] bottom-3.5 flex justify-between text-xs text-stone-600">
+      <p className="absolute inset-x-[18px] bottom-3.5 flex justify-between text-xs text-[var(--hero-card-muted)]">
         <span>logo-final.png</span>
         <span>Milestone 2</span>
       </p>
@@ -42,7 +40,7 @@ export default function PreviewCard() {
       <AiChip />
       <WaxSeal />
       <motion.p
-        className="absolute -bottom-[46px] left-1/2 flex items-center gap-1 whitespace-nowrap rounded-full border border-[#97C459] bg-[#EAF3DE] px-3.5 py-1.5 text-[13px] text-[#27500A]"
+        className="absolute -bottom-[46px] left-1/2 flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--hero-success-pill-border)] bg-[var(--hero-success-pill-bg)] px-3.5 py-1.5 text-[13px] text-[var(--hero-success-pill-ink)]"
         style={{ transform: pillTransform, opacity: pillOpacity }}
       >
         <Download aria-hidden size={14} /> File asli terbuka

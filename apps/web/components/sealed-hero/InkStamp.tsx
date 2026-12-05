@@ -35,7 +35,7 @@ export default function InkStamp({
         </filter>
       </svg>
       <motion.div
-        className={`absolute flex items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#3B6D11] font-medium text-[#3B6D11] mix-blend-multiply ${className}`}
+        className={`absolute flex items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[var(--hero-success-border)] font-medium text-[var(--hero-success)] [mix-blend-mode:var(--hero-stamp-blend)] ${className}`}
         style={{ transform, opacity, filter }}
       >
         {children}

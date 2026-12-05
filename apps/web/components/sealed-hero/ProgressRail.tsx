@@ -30,16 +30,20 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
                 onClick={() => goTo(s.captionAt)}
                 aria-label={`Tahap ${i + 1}: ${s.caption}`}
                 aria-current={i === step ? "step" : undefined}
-                className="group flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-stone-900"
+                className="group flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--hero-ink)]"
               >
-                <span className={`block size-2 rounded-full transition-colors ${i === step ? "bg-stone-900" : "bg-stone-400 group-hover:bg-stone-600"}`} />
+                <span
+                  className={`block size-2 rounded-full transition-colors ${
+                    i === step ? "bg-[var(--hero-rail-active)]" : "bg-[var(--hero-rail-dot)] group-hover:bg-[var(--hero-ink)]"
+                  }`}
+                />
               </button>
             </li>
           ))}
         </ol>
       </nav>
-      <div aria-hidden className="relative h-full w-[3px] overflow-hidden rounded-full bg-stone-300">
-        <motion.div className="absolute inset-0 origin-top rounded-full bg-stone-900" style={{ scaleY: p }} />
+      <div aria-hidden className="relative h-full w-[3px] overflow-hidden rounded-full bg-[var(--hero-rail-track)]">
+        <motion.div className="absolute inset-0 origin-top rounded-full bg-[var(--hero-rail-active)]" style={{ scaleY: p }} />
       </div>
     </div>
   );

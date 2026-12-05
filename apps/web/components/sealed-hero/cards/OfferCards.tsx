@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 import PaperSurface from "../PaperSurface";
-import { toTransform } from "../pose";
 import { usePose } from "../useStageProgress";
 
 const OFFERS = [
@@ -12,16 +11,18 @@ const OFFERS = [
 ] as const;
 
 function Offer({ index, left, text, picked = false }: { index: 0 | 1 | 2; left: number; text: string; picked?: boolean }) {
-  const transform = usePose((s) => toTransform(s.offers[index]));
-  const opacity = usePose((s) => s.offers[index].opacity);
   // Border hijau lewat lapisan terpisah supaya yang dianimasikan hanya opacity.
   const ring = usePose((s) => s.offers[index].ringOpacity);
   return (
-    <PaperSurface box={{ left, top: 178, width: 150, height: 56 }} style={{ transform, opacity }} className="px-2.5 py-2 text-xs">
-      <p className="text-stone-600">Penawaran</p>
+    <PaperSurface box={{ left, top: 178, width: 150, height: 56 }} pose={(s) => s.offers[index]} className="px-2.5 py-2 text-xs">
+      <p className="text-[var(--hero-card-muted)]">Penawaran</p>
       <p className="font-medium">{text}</p>
       {picked && (
-        <motion.div aria-hidden className="pointer-events-none absolute -inset-px rounded-xl border-2 border-[#3B6D11]" style={{ opacity: ring }} />
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute -inset-px rounded-xl border-2 border-[var(--hero-success-border)]"
+          style={{ opacity: ring }}
+        />
       )}
     </PaperSurface>
   );

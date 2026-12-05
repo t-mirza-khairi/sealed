@@ -15,10 +15,16 @@ export default function AiChip() {
   const bOpacity = usePose((s) => s.confirmedChip.opacity);
   return (
     <>
-      <motion.p className={`${chip} border border-dashed border-[#7F77DD] bg-white text-[#534AB7]`} style={{ transform: aTransform, opacity: aOpacity }}>
+      <motion.p
+        className={`${chip} border border-dashed border-[var(--hero-ai-border)] bg-[var(--hero-ai-bg)] text-[var(--hero-ai-ink)]`}
+        style={{ transform: aTransform, opacity: aOpacity }}
+      >
         <Sparkles aria-hidden size={14} /> Saran AI: di luar scope?
       </motion.p>
-      <motion.p className={`${chip} border border-[#AFA9EC] bg-[#EEEDFE] text-[#3C3489]`} style={{ transform: bTransform, opacity: bOpacity }}>
+      <motion.p
+        className={`${chip} border border-[var(--hero-ai-confirmed-border)] bg-[var(--hero-ai-confirmed-bg)] text-[var(--hero-ai-confirmed-ink)]`}
+        style={{ transform: bTransform, opacity: bOpacity }}
+      >
         <Check aria-hidden size={14} /> Di luar scope
       </motion.p>
     </>

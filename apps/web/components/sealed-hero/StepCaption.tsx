@@ -15,8 +15,8 @@ export function useActiveStep() {
 
 export default function StepCaption({ step }: { step: number }) {
   return (
-    <p aria-live="polite" className="absolute left-4 top-4 z-10 text-sm text-stone-900 md:left-8 md:top-6">
-      <span className="mr-1.5 text-stone-600">
+    <p aria-live="polite" className="absolute left-4 top-4 z-10 text-sm text-[var(--hero-ink)] md:left-8 md:top-6">
+      <span className="mr-1.5 text-[var(--hero-ink-muted)]">
         {step + 1}/{STEPS.length}
       </span>
       {STEPS[step].caption}
