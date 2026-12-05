@@ -46,8 +46,7 @@ export type SealPose = {
   opacity: number;
   lockOpacity: number;
   residueOpacity: number;
-  leftHalf: ElementPose;
-  rightHalf: ElementPose;
+  shadow: ShadowPose;
   fragments: readonly ElementPose[];
 };
 
@@ -116,12 +115,47 @@ function offerPose(p: number, picked: boolean): OfferPose {
   };
 }
 
-function sealHalf(dir: -1 | 1, open: number): ElementPose {
-  return element({
-    x: lerp(0, 70 * dir, open),
-    rotateY: lerp(0, 70 * dir, open),
-    rotateZ: lerp(0, 20 * dir, open),
-    opacity: 1 - open,
+type ShardMotion = { vx: number; vy: number; vz: number; rx: number; ry: number; rz: number };
+
+const SEAL_GRAVITY = 130;
+const SEAL_SHARDS: readonly ShardMotion[] = [
+  { vx: 26, vy: -30, vz: 44, rx: 145, ry: -110, rz: 48 },   // 0: atas
+  { vx: 76, vy: -8, vz: 34, rx: -95, ry: 165, rz: 62 },    // 1: kanan atas
+  { vx: 54, vy: 28, vz: 28, rx: -130, ry: 120, rz: 74 },   // 2: kanan bawah
+  { vx: -46, vy: 32, vz: 38, rx: 120, ry: -135, rz: -68 }, // 3: kiri bawah
+  { vx: -74, vy: -6, vz: 30, rx: -105, ry: -160, rz: -56 },// 4: kiri
+  { vx: -38, vy: -26, vz: 48, rx: 155, ry: 105, rz: -44 }, // 5: kiri atas
+];
+
+function waxShadow(z: number, opacity: number): ShadowPose {
+  const h = Math.max(0, 4 + z);
+  return {
+    offsetX: -KEY_LIGHT.x * h * 0.45,
+    offsetY: -KEY_LIGHT.y * h * 0.45,
+    blur: 2 + h * 0.25,
+    spread: 0,
+    opacity: opacity * Math.max(0.08, 0.42 - h * 0.005),
+  };
+}
+
+function sealFragments(shattered: boolean, u: number): readonly ElementPose[] {
+  if (!shattered) return SEAL_SHARDS.map(() => element({ opacity: 0 }));
+
+  const fragOpacity = 1 - sg(u, 0.25, 1);
+
+  return SEAL_SHARDS.map((s) => {
+    const z = s.vz * (u - 0.35 * u * u);
+    return element({
+      x: s.vx * u,
+      y: s.vy * u + 0.5 * SEAL_GRAVITY * u * u,
+      z,
+      rotateX: s.rx * u,
+      rotateY: s.ry * u,
+      rotateZ: s.rz * u,
+      scale: lerp(1, 0.84, u),
+      opacity: fragOpacity,
+      shadow: waxShadow(z, fragOpacity),
+    });
   });
 }
 
@@ -183,6 +217,10 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   const lockOut = at(p, R.seal.lockOut);
   const sealState: SealState =
     open >= 1 ? "broken" : crack >= 1 ? "shattering" : p >= R.seal.crack[0] ? "cracking" : "intact";
+  const shattered = p >= R.seal.crack[1];
+  const shatter = clamp01((p - R.seal.crack[1]) / (R.seal.open[1] - R.seal.crack[1]));
+  const sealOpacity = shattered ? 0 : 1;
+  const residueOpacity = shattered ? Math.min(1, shatter * 3) : 0;
 
   const invoiceFlip = at(p, R.invoice.flip);
   const invoiceStamp = at(p, R.invoice.stamp);
@@ -255,12 +293,11 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       state: sealState,
       crack,
       open,
-      opacity: 1 - open,
+      opacity: sealOpacity,
       lockOpacity: 1 - lockOut,
-      residueOpacity: 0,
-      leftHalf: sealHalf(-1, open),
-      rightHalf: sealHalf(1, open),
-      fragments: [],
+      residueOpacity,
+      shadow: waxShadow(0, sealOpacity),
+      fragments: sealFragments(shattered, shatter),
     },
     invoice: element({
       y: invoiceDip,

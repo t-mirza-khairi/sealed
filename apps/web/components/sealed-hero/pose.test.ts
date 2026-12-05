@@ -96,8 +96,9 @@ test("story beat poses match captionAt thresholds", () => {
 });
 
 test("toTransform and cameraTransform never produce NaN or undefined", () => {
-  for (const step of STEPS) {
-    const s = poseAt(step.captionAt);
+  const samples = STEPS.map((s) => s.captionAt).concat(0.845);
+  for (const p of samples) {
+    const s = poseAt(p);
     const strings = [
       cameraTransform(s.camera),
       toTransform(s.brief),
@@ -112,14 +113,63 @@ test("toTransform and cameraTransform never produce NaN or undefined", () => {
       toTransform(s.pin),
       toTransform(s.aiChip),
       toTransform(s.confirmedChip),
-      toTransform(s.seal.leftHalf),
-      toTransform(s.seal.rightHalf),
+      ...s.seal.fragments.map(toTransform),
       toTransform(s.invoice),
       toTransform(s.invoiceStamp),
       toTransform(s.evidence),
     ];
     for (const str of strings) {
-      assert.ok(!str.includes("NaN") && !str.includes("undefined"), `invalid transform at p=${step.captionAt}: ${str}`);
+      assert.ok(!str.includes("NaN") && !str.includes("undefined"), `invalid transform at p=${p}: ${str}`);
+    }
+  }
+});
+
+test("wax seal stays intact before .78, cracks in .78-.81, shatters into 5-7 fragments until .88, and leaves residue", () => {
+  for (const p of [0, 0.5, 0.77, 0.7799]) {
+    const { seal } = poseAt(p);
+    assert.equal(seal.state, "intact", `expected intact at p=${p}`);
+    assert.equal(seal.opacity, 1);
+    assert.equal(seal.crack, 0);
+    assert.equal(seal.lockOpacity, 1);
+    assert.equal(seal.residueOpacity, 0);
+    assert.ok(seal.fragments.length >= 5 && seal.fragments.length <= 7);
+    for (const f of seal.fragments) {
+      assert.equal(f.opacity, 0);
+    }
+  }
+
+  for (const p of [0.79, 0.8]) {
+    const { seal } = poseAt(p);
+    assert.equal(seal.state, "cracking", `expected cracking at p=${p}`);
+    assert.ok(seal.crack > 0 && seal.crack < 1);
+    assert.equal(seal.opacity, 1);
+    assert.ok(seal.lockOpacity > 0 && seal.lockOpacity < 1);
+    assert.equal(seal.residueOpacity, 0);
+    for (const f of seal.fragments) {
+      assert.equal(f.opacity, 0);
+    }
+  }
+
+  assert.equal(poseAt(0.82).seal.lockOpacity, 0);
+
+  const mid = poseAt(0.845).seal;
+  assert.equal(mid.state, "shattering");
+  assert.equal(mid.crack, 1);
+  assert.equal(mid.opacity, 0);
+  assert.ok(mid.residueOpacity > 0);
+  assert.ok(mid.fragments.length >= 5 && mid.fragments.length <= 7);
+  for (const f of mid.fragments) {
+    assert.ok(f.opacity > 0);
+  }
+
+  for (const p of [0.88, 0.9, 1]) {
+    const { seal } = poseAt(p);
+    assert.equal(seal.state, "broken", `expected broken at p=${p}`);
+    assert.equal(seal.opacity, 0);
+    assert.equal(seal.lockOpacity, 0);
+    assert.ok(seal.residueOpacity > 0);
+    for (const f of seal.fragments) {
+      assert.equal(f.opacity, 0);
     }
   }
 });
@@ -190,4 +240,47 @@ test("PREVIEW watermark fades with a light blur, not opacity alone", () => {
   assert.ok(mid.blur > 0 && mid.blur <= 4, `blur stays light (blur=${mid.blur})`);
 
   assert.equal(poseAt(0.9).watermark.opacity, 0);
+});
+
+test("wax fragments tumble in 3D with downward gravity", () => {
+  const f1 = poseAt(0.82).seal.fragments;
+  const f2 = poseAt(0.845).seal.fragments;
+  const f3 = poseAt(0.87).seal.fragments;
+
+  assert.ok(f2.some((f) => f.x < 0) && f2.some((f) => f.x > 0), "fragments must disperse left and right");
+
+  for (let i = 0; i < f1.length; i++) {
+    const dy1 = f2[i].y - f1[i].y;
+    const dy2 = f3[i].y - f2[i].y;
+    assert.ok(dy2 > dy1, `fragment ${i} must accelerate downward under gravity: dy1=${dy1}, dy2=${dy2}`);
+    assert.ok(f3[i].y > 0, `fragment ${i} must have net downward displacement near end of flight`);
+    assert.ok(
+      Math.abs(f2[i].rotateX) > 0 && Math.abs(f2[i].rotateY) > 0 && Math.abs(f2[i].rotateZ) > 0,
+      `fragment ${i} must rotate on all 3 axes`,
+    );
+  }
+});
+
+test("wax seal and fragment shadows fall opposite top-left KEY_LIGHT", () => {
+  const intact = poseAt(0.5).seal;
+  assert.ok(intact.shadow.offsetX > 0 && intact.shadow.offsetY > 0 && intact.shadow.opacity > 0);
+
+  const mid = poseAt(0.845).seal;
+  for (const f of mid.fragments) {
+    assert.ok(f.shadow.offsetX > 0 && f.shadow.offsetY > 0 && f.shadow.opacity > 0);
+  }
+
+  const broken = poseAt(0.9).seal;
+  assert.equal(broken.shadow.opacity, 0);
+  for (const f of broken.fragments) {
+    assert.equal(f.shadow.opacity, 0);
+  }
+});
+
+test("reverse scroll reassembles wax seal identically across .76-.90", () => {
+  const points = [0.76, 0.77, 0.78, 0.79, 0.8, 0.81, 0.82, 0.84, 0.86, 0.88, 0.9];
+  const recorded = points.map((p) => poseAt(p).seal);
+  for (let i = points.length - 1; i >= 0; i--) {
+    assert.deepEqual(poseAt(points[i]).seal, recorded[i]);
+  }
 });
