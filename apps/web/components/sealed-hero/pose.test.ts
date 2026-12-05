@@ -145,3 +145,49 @@ test("stamp impact dips the card 1–2px at the hit, bounces back, with motion b
     }
   }
 });
+
+test("pin shadow shrinks and sharpens as the pin drops toward the preview", () => {
+  // Fase jatuh saja (sebelum pantulan), dari z 260 ke permukaan.
+  const [a, b] = RANGES.pin.drop;
+  const falling = [0.02, 0.2, 0.4, 0.6].map((t) => poseAt(a + (b - a) * t).pin);
+  for (let i = 1; i < falling.length; i++) {
+    const [hi, lo] = [falling[i - 1], falling[i]];
+    assert.ok(lo.z < hi.z, `pin must keep falling at step ${i}`);
+    assert.ok(lo.shadow.blur < hi.shadow.blur, "shadow sharpens as z drops");
+    assert.ok(lo.shadow.spread < hi.shadow.spread, "shadow shrinks as z drops");
+    assert.ok(Math.hypot(lo.shadow.offsetX, lo.shadow.offsetY) < Math.hypot(hi.shadow.offsetX, hi.shadow.offsetY));
+  }
+  const high = poseAt(a + (b - a) * 0.1).pin.shadow;
+  assert.ok(high.offsetX > 0 && high.offsetY > 0, "shadow falls away from the top-left key light");
+});
+
+test("pin lands with a small bounce that settles before the drop range ends", () => {
+  const REST = 6;
+  const [a, b] = RANGES.pin.drop;
+  const samples = Array.from({ length: 201 }, (_, i) => a + ((b - a) * i) / 200);
+  const zs = samples.map((p) => poseAt(p).pin.z);
+  const firstTouch = zs.findIndex((z) => z <= REST + 1e-9);
+  assert.ok(firstTouch > 0 && samples[firstTouch] < b, "pin touches the preview inside the drop range");
+
+  const after = zs.slice(firstTouch);
+  const peak = Math.max(...after);
+  assert.ok(peak > REST + 1, "pin bounces back up after touching down");
+  assert.ok(peak <= REST + 10, `bounce stays small (peak z=${peak})`);
+  for (const z of after) assert.ok(z >= REST - 1e-9, "pin never sinks below the surface");
+
+  // Pantulan sudah selesai sebelum ujung rentang, bukan tepat di ujungnya.
+  const settled = samples.filter((p) => p >= a + (b - a) * 0.9);
+  for (const p of [...settled, 0.5, 0.8]) assert.equal(poseAt(p).pin.z, REST, `pin rests at p=${p}`);
+});
+
+test("PREVIEW watermark fades with a light blur, not opacity alone", () => {
+  const before = poseAt(0.79).watermark;
+  assert.ok(before.opacity > 0);
+  assert.equal(before.blur, 0, "watermark is sharp print before the fade");
+
+  const mid = poseAt(0.85).watermark;
+  assert.ok(mid.opacity > 0 && mid.opacity < before.opacity);
+  assert.ok(mid.blur > 0 && mid.blur <= 4, `blur stays light (blur=${mid.blur})`);
+
+  assert.equal(poseAt(0.9).watermark.opacity, 0);
+});

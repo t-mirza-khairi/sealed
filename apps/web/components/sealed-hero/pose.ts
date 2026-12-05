@@ -89,6 +89,18 @@ function element(overrides: Partial<ElementPose>): ElementPose {
   };
 }
 
+/** Bayangan jatuh dari ketinggian z: makin tinggi makin jauh dari cahaya, lebar, kabur, dan tipis. */
+function shadowFromZ(z: number, visible: number): ShadowPose {
+  const h = Math.max(0, z);
+  return {
+    offsetX: (-KEY_LIGHT.x / KEY_LIGHT.z) * h * 0.25,
+    offsetY: (-KEY_LIGHT.y / KEY_LIGHT.z) * h * 0.25,
+    blur: 1 + h * 0.08,
+    spread: h * 0.05,
+    opacity: visible * lerp(0.45, 0.12, clamp01(h / 260)),
+  };
+}
+
 function offerPose(p: number, picked: boolean): OfferPose {
   const i = at(p, R.offers.in);
   const pick = picked ? at(p, R.offers.pick) : 0;
@@ -126,6 +138,26 @@ function dipAt(p: number, [, hitAt]: Range): number {
   return 2 * Math.cos(1.5 * Math.PI * u) * (1 - u);
 }
 
+const PIN_REST_Z = 6;
+// Bagian rentang drop: jatuh sampai PIN_LAND, pantulan sampai PIN_SETTLE, lalu diam.
+const PIN_LAND = 0.65;
+const PIN_SETTLE = 0.9;
+
+/** Jatuh dipercepat gravitasi, lalu dua pantulan teredam yang selesai sebelum ujung rentang. */
+function pinZ(p: number): number {
+  const [a, b] = R.pin.drop;
+  const u = clamp01((p - a) / (b - a));
+  if (u < PIN_LAND) return lerp(260, PIN_REST_Z, (u / PIN_LAND) ** 2);
+  const v = clamp01((u - PIN_LAND) / (PIN_SETTLE - PIN_LAND));
+  return PIN_REST_Z + 12 * Math.abs(Math.sin(2 * Math.PI * v)) * (1 - v) ** 2;
+}
+
+function pinPose(p: number): ElementPose {
+  const z = pinZ(p);
+  const opacity = Math.min(clamp01(at(p, R.pin.drop) * 4), 1 - at(p, R.pin.out));
+  return element({ z, rotateZ: -45, opacity, shadow: shadowFromZ(z, opacity) });
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   // shortcut: varian mobile dan reduced mengikuti desktop sampai #36 dan #42
@@ -143,7 +175,6 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   const addendumIn = at(p, R.addendum.in);
   const previewIn = at(p, R.preview.in);
   const openPillIn = at(p, R.openPill.in);
-  const pinDrop = at(p, R.pin.drop);
   const aiIn = at(p, R.aiChip.in);
   const confirmedIn = at(p, R.confirmedChip.in);
 
@@ -202,18 +233,14 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
     }),
     watermark: {
       opacity: lerp(0.28, 0, at(p, R.watermark.fade)),
-      blur: 0,
+      blur: lerp(0, 3, at(p, R.watermark.fade)),
     },
     openPill: element({
       y: lerp(10, 0, openPillIn),
       z: 60,
       opacity: openPillIn * (1 - at(p, R.openPill.out)),
     }),
-    pin: element({
-      z: lerp(260, 6, pinDrop),
-      rotateZ: -45,
-      opacity: Math.min(clamp01(pinDrop * 4), 1 - at(p, R.pin.out)),
-    }),
+    pin: pinPose(p),
     aiChip: element({
       z: lerp(70, 30, aiIn),
       scale: lerp(0.6, 1, aiIn),
