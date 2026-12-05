@@ -9,8 +9,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    check_price, defaults, link, load, replace_milestones, required, Milestone, Project, Scope,
-    MAX_PRICE,
+    check_price, defaults, link, load, milestone, replace_milestones, required, Milestone, Project,
+    Scope, MAX_PRICE,
 };
 use crate::{auth::CurrentUser, error::ApiError, AppState};
 
@@ -109,7 +109,9 @@ pub async fn get(
         eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
         ApiError::internal()
     })?;
-    with_link(load(&mut *s.db.acquire().await?, id).await?, &token)
+    let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
+    body["milestones"] = serde_json::json!(milestone::list(&s, id).await?);
+    Ok(Json(body))
 }
 
 #[derive(Deserialize)]

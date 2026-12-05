@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Postgres, Transaction};
 
 pub const CONTRACT_APPROVED: &str = "contract_approved";
+pub const FILE_UPLOADED: &str = "file_uploaded";
 
 /// `created_at` sebagai teks yang ikut di-hash; verifikasi rantai memakai format yang sama.
 pub const CREATED_AT_TEXT: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'"#;

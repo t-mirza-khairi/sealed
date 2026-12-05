@@ -7,9 +7,9 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use super::{link, load, required, Project};
+use super::{link, load, milestone, required, Project};
 use crate::{error::ApiError, evidence, AppState};
 
 fn not_found() -> ApiError {
@@ -19,7 +19,7 @@ fn not_found() -> ApiError {
 pub async fn get(
     State(s): State<AppState>,
     Path(token): Path<String>,
-) -> Result<Json<Project>, ApiError> {
+) -> Result<Json<Value>, ApiError> {
     let (id, status): (i64, String) =
         sqlx::query_as("SELECT id, contract_status FROM projects WHERE client_token_hash = $1")
             .bind(link::hash(&token))
@@ -33,7 +33,10 @@ pub async fn get(
             "Kontrak sedang disiapkan Freelancer.",
         ));
     }
-    Ok(Json(load(&mut *s.db.acquire().await?, id).await?))
+    let project = load(&mut *s.db.acquire().await?, id).await?;
+    let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
+    body["milestones"] = json!(milestone::list(&s, id).await?);
+    Ok(Json(body))
 }
 
 #[derive(Deserialize)]

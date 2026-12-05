@@ -5,8 +5,10 @@ mod client;
 mod defaults;
 mod freelancer;
 mod link;
+mod milestone;
 
 use axum::{
+    extract::DefaultBodyLimit,
     http::StatusCode,
     routing::{get, post, put},
     Router,
@@ -28,6 +30,14 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/projects/{id}/contract/withdraw",
             post(freelancer::withdraw),
+        )
+        .route(
+            "/api/projects/{id}/milestones/{milestone_id}/files",
+            post(milestone::upload).layer(DefaultBodyLimit::max(milestone::MAX_UPLOAD)),
+        )
+        .route(
+            "/api/projects/{id}/milestones/{milestone_id}/submit",
+            post(milestone::submit),
         )
         .route("/api/p/{token}", get(client::get))
         .route("/api/p/{token}/contract/approve", post(client::approve))

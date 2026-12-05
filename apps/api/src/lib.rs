@@ -4,6 +4,7 @@ pub mod evidence;
 pub mod llm;
 pub mod payment;
 pub mod project;
+pub mod watermark;
 
 use std::{sync::Arc, time::Duration};
 
@@ -17,6 +18,8 @@ use crate::{llm::LlmClient, payment::PaymentGateway};
 pub struct Config {
     pub database_url: String,
     pub s3_endpoint: String,
+    /// Host S3 yang dibuka browser; presigned URL ditandatangani dengan host ini (SigV4 mengikat host).
+    pub s3_public_endpoint: String,
     pub s3_access_key_id: String,
     pub s3_secret_access_key: String,
     pub s3_bucket: String,
@@ -30,6 +33,7 @@ impl Config {
         Ok(Self {
             database_url: var("DATABASE_URL")?,
             s3_endpoint: var("S3_ENDPOINT")?,
+            s3_public_endpoint: var("S3_PUBLIC_ENDPOINT").or_else(|_| var("S3_ENDPOINT"))?,
             s3_access_key_id: var("S3_ACCESS_KEY_ID")?,
             s3_secret_access_key: var("S3_SECRET_ACCESS_KEY")?,
             s3_bucket: var("S3_BUCKET")?,
@@ -62,10 +66,11 @@ pub async fn connect_db(cfg: &Config) -> anyhow::Result<PgPool> {
     Ok(db)
 }
 
-/// Client S3 untuk Garage: path-style dan region `garage` (ADR-0002).
-pub fn s3_client(cfg: &Config) -> aws_sdk_s3::Client {
+/// Client S3 untuk Garage: path-style dan region `garage` (ADR-0002). `endpoint` adalah
+/// `cfg.s3_endpoint` untuk dipakai API, atau `cfg.s3_public_endpoint` untuk membuat presigned URL.
+pub fn s3_client(cfg: &Config, endpoint: &str) -> aws_sdk_s3::Client {
     let conf = aws_sdk_s3::Config::builder()
-        .endpoint_url(&cfg.s3_endpoint)
+        .endpoint_url(endpoint)
         .region(Region::new("garage"))
         .force_path_style(true)
         .credentials_provider(Credentials::new(
@@ -88,6 +93,8 @@ pub fn s3_client(cfg: &Config) -> aws_sdk_s3::Client {
 pub struct AppState {
     pub db: PgPool,
     pub s3: aws_sdk_s3::Client,
+    /// Hanya untuk presign; tidak pernah dipakai mengirim request.
+    pub s3_public: aws_sdk_s3::Client,
     pub bucket: String,
     pub link_token_key: [u8; 32],
     pub llm: Arc<dyn LlmClient>,
