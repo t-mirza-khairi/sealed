@@ -1,4 +1,4 @@
-import { RANGES as R, at, clamp01, lerp } from "./timeline.ts";
+import { RANGES as R, at, clamp01, lerp, sg, type Range } from "./timeline.ts";
 
 const K = 1 / Math.sqrt(3);
 /** Arah key light tunggal dari kiri atas (vektor satuan menuju sumber cahaya). */
@@ -113,6 +113,19 @@ function sealHalf(dir: -1 | 1, open: number): ElementPose {
   });
 }
 
+/** Lebar jendela hantaman stempel (dalam p) di kedua sisi momen hantaman. */
+const IMPACT_WINDOW = 0.012;
+
+/** 1 tepat saat stempel menghantam (akhir rentangnya), turun halus ke 0 di tepi jendela. */
+const impactAt = (p: number, [, hitAt]: Range) => 1 - sg(Math.abs(p - hitAt), 0, IMPACT_WINDOW);
+
+/** Turunnya kartu (px) akibat hantaman: 2px tepat saat stempel mendarat, memantul sedikit ke atas, lalu diam. */
+function dipAt(p: number, [, hitAt]: Range): number {
+  const u = (p - hitAt) / IMPACT_WINDOW;
+  if (u < 0 || u >= 1) return 0;
+  return 2 * Math.cos(1.5 * Math.PI * u) * (1 - u);
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   // shortcut: varian mobile dan reduced mengikuti desktop sampai #36 dan #42
@@ -124,6 +137,8 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   const contractIn = at(p, R.contract.in);
   const contractBack = at(p, R.contract.aside);
   const contractStamp = at(p, R.contract.stamp);
+  const contractHit = impactAt(p, R.contract.stamp);
+  const contractDip = dipAt(p, R.contract.stamp);
 
   const addendumIn = at(p, R.addendum.in);
   const previewIn = at(p, R.preview.in);
@@ -140,6 +155,8 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
 
   const invoiceFlip = at(p, R.invoice.flip);
   const invoiceStamp = at(p, R.invoice.stamp);
+  const invoiceHit = impactAt(p, R.invoice.stamp);
+  const invoiceDip = dipAt(p, R.invoice.stamp);
   const evidenceIn = at(p, R.evidence.in);
 
   return {
@@ -159,6 +176,7 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
     offers: [offerPose(p, false), offerPose(p, true), offerPose(p, false)],
     contract: element({
       x: lerp(0, -190, contractBack),
+      y: contractDip,
       z: lerp(-80, 0, contractIn) + lerp(0, -110, contractBack),
       rotateY: lerp(0, 14, contractBack),
       scale: lerp(0.9, 1, contractIn) * lerp(1, 0.72, contractBack),
@@ -168,6 +186,7 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       rotateZ: -6,
       scale: lerp(1.8, 1, contractStamp),
       opacity: contractStamp,
+      blur: 1.5 * contractHit,
     }),
     addendum: {
       ...element({
@@ -217,6 +236,7 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       fragments: [],
     },
     invoice: element({
+      y: invoiceDip,
       z: 90,
       rotateY: lerp(180, 0, invoiceFlip),
       opacity: invoiceFlip > 0 ? 1 : 0,
@@ -225,6 +245,7 @@ export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
       rotateZ: -12,
       scale: lerp(2, 1, invoiceStamp),
       opacity: invoiceStamp,
+      blur: 1.5 * invoiceHit,
     }),
     evidence: element({
       y: lerp(60, 0, evidenceIn),

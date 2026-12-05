@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KEY_LIGHT, cameraTransform, poseAt, toTransform, type PoseVariant } from "./pose.ts";
-import { STEPS } from "./timeline.ts";
+import { RANGES, STEPS } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
 
@@ -120,6 +120,28 @@ test("toTransform and cameraTransform never produce NaN or undefined", () => {
     ];
     for (const str of strings) {
       assert.ok(!str.includes("NaN") && !str.includes("undefined"), `invalid transform at p=${step.captionAt}: ${str}`);
+    }
+  }
+});
+
+test("stamp impact dips the card 1–2px at the hit, bounces back, with motion blur only around impact", () => {
+  const cases = [
+    { impact: RANGES.contract.stamp[1], card: "contract", stamp: "contractStamp" },
+    { impact: RANGES.invoice.stamp[1], card: "invoice", stamp: "invoiceStamp" },
+  ] as const;
+
+  for (const { impact, card, stamp } of cases) {
+    const hit = poseAt(impact);
+    assert.ok(hit[card].y >= 1 && hit[card].y <= 2, `${card} must dip 1–2px at p=${impact}, got ${hit[card].y}`);
+    assert.ok(hit[stamp].blur > 0, `${stamp} must blur at impact`);
+    assert.equal(poseAt(impact - 0.005)[card].y, 0, `${card} must not sink before the stamp lands`);
+
+    const after = Array.from({ length: 30 }, (_, i) => poseAt(impact + i * 0.001)[card].y);
+    assert.ok(Math.min(...after) < 0, `${card} must bounce back up past rest`);
+
+    for (const far of [impact - 0.03, impact + 0.03]) {
+      assert.equal(poseAt(far)[card].y, 0, `${card} must be back at rest at p=${far}`);
+      assert.equal(poseAt(far)[stamp].blur, 0, `${stamp} must be sharp at p=${far}`);
     }
   }
 });

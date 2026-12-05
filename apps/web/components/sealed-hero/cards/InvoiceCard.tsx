@@ -11,6 +11,7 @@ export default function InvoiceCard({ qrSvg }: { qrSvg: string }) {
   const opacity = usePose((s) => s.invoice.opacity);
   const stampTransform = usePose((s) => `translate(-50%, -50%) ${toTransform(s.invoiceStamp)}`);
   const stampOpacity = usePose((s) => s.invoiceStamp.opacity);
+  const stampBlur = usePose((s) => s.invoiceStamp.blur);
   return (
     <PaperSurface
       box={{ left: 260, top: 70, width: 170, height: 260 }}
@@ -31,7 +32,7 @@ export default function InvoiceCard({ qrSvg }: { qrSvg: string }) {
         className="mx-auto mt-2 size-[110px] [&>svg]:size-full"
         dangerouslySetInnerHTML={{ __html: qrSvg }}
       />
-      <InkStamp transform={stampTransform} opacity={stampOpacity} className="left-1/2 top-[60%] px-3.5 py-1 text-xl">
+      <InkStamp transform={stampTransform} opacity={stampOpacity} blur={stampBlur} className="left-1/2 top-[36%] px-3.5 py-1 text-xl">
         Lunas
       </InkStamp>
     </PaperSurface>

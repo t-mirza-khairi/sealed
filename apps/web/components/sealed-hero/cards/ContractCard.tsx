@@ -13,6 +13,7 @@ export default function ContractCard() {
   const opacity = usePose((s) => s.contract.opacity);
   const stampTransform = usePose((s) => toTransform(s.contractStamp));
   const stampOpacity = usePose((s) => s.contractStamp.opacity);
+  const stampBlur = usePose((s) => s.contractStamp.blur);
   return (
     <PaperSurface box={{ left: 20, top: 10, width: 260, height: 270 }} style={{ transform, opacity }} className="p-3.5">
       <p className="text-xs text-stone-600">Kontrak</p>
@@ -26,7 +27,7 @@ export default function ContractCard() {
         ))}
       </ul>
       <p className="mt-1.5 text-xs text-stone-600">+ 3 butir lain</p>
-      <InkStamp transform={stampTransform} opacity={stampOpacity} className="right-3.5 top-3 px-2.5 py-0.5 text-xs">
+      <InkStamp transform={stampTransform} opacity={stampOpacity} blur={stampBlur} className="right-3.5 top-3 px-2.5 py-0.5 text-xs">
         <Lock aria-hidden size={12} /> Terkunci
       </InkStamp>
     </PaperSurface>
