@@ -5,7 +5,6 @@ import { SoftShadows } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
-import styles from "../hero.module.css";
 import {
   SCENE_SIZE,
   cameraToThree,
@@ -101,32 +100,72 @@ export default function HeroCanvas({
   variant,
   inView,
   qrDataUrl,
+  visible = true,
+  preserveDrawingBuffer = false,
+  onReady,
 }: {
   progress: MotionValue<number>;
   variant: PoseVariant;
   inView: boolean;
   qrDataUrl: string;
+  visible?: boolean;
+  preserveDrawingBuffer?: boolean;
+  onReady?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const dark = useSyncExternalStore(subscribeDark, getDark, getServerDark);
   const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[dark ? "dark" : "light"]);
+  const readyNotifiedRef = useRef(false);
+  const briefReadyRef = useRef(false);
+  const canvasCreatedRef = useRef(false);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+
+  const scheduleReady = useCallback(() => {
+    if (readyNotifiedRef.current || !briefReadyRef.current || !canvasCreatedRef.current) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (readyNotifiedRef.current) return;
+        readyNotifiedRef.current = true;
+        onReadyRef.current?.();
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    // Pengaman bila font SDF gagal dimuat sehingga onSync tidak kunjung selesai.
+    const timer = window.setTimeout(() => {
+      if (readyNotifiedRef.current) return;
+      readyNotifiedRef.current = true;
+      onReadyRef.current?.();
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useLayoutEffect(() => {
     setTheme(readHeroTheme(containerRef.current, dark));
   }, [dark]);
 
   return (
-    <div ref={containerRef} aria-hidden className={`absolute inset-0 ${styles.desk}`}>
-      <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
-      <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
+    <div ref={containerRef} aria-hidden className={`absolute inset-0 ${visible ? "opacity-100" : "opacity-0"}`}>
       {/* Memakai "percentage" (PCFShadowMap) bukan "basic" agar SoftShadows memicu kompilasi ulang shader PCSS tanpa peringatan PCFSoftShadowMap. */}
       <Canvas
         aria-hidden="true"
         shadows="percentage"
         frameloop={inView ? "demand" : "never"}
         dpr={[1, 2]}
-        gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1 }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer,
+          toneMapping: THREE.NeutralToneMapping,
+          toneMappingExposure: 1,
+        }}
         camera={{ near: 0.1, far: 100 }}
+        onCreated={() => {
+          canvasCreatedRef.current = true;
+          scheduleReady();
+        }}
       >
         <SoftShadows size={75} samples={20} focus={0} />
         <HeroThemeContext value={theme}>
@@ -151,7 +190,14 @@ export default function HeroCanvas({
             <planeGeometry args={[14, 14]} />
             <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
           </mesh>
-          <BriefCard3D progress={progress} variant={variant} />
+          <BriefCard3D
+            progress={progress}
+            variant={variant}
+            onReady={() => {
+              briefReadyRef.current = true;
+              scheduleReady();
+            }}
+          />
           <OfferCards3D progress={progress} variant={variant} />
           <ContractCard3D progress={progress} variant={variant} />
           <PreviewCard3D progress={progress} variant={variant} />

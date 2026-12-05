@@ -6,7 +6,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test 'components/**/*.test.ts'"
+    "test": "node --test 'components/**/*.test.ts'",
+    "capture:posters": "node scripts/capture-hero-posters.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

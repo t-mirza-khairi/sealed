@@ -8,18 +8,12 @@ import {
   SCENE_SIZE,
   WORLD_UNIT,
   boxSizeToThree,
-  cameraPerspectiveOrigin,
   cameraToThree,
-  cameraTransform,
   elementToThree,
-  isMoving,
   keyLightPosition,
   poseAt,
   stageFovForViewport,
   stageScaleForViewport,
-  toDofFilter,
-  toSheenTransform,
-  toTransform,
   type CameraPose,
   type CardBox,
   type ElementPose,
@@ -125,32 +119,36 @@ test("story beat poses match captionAt thresholds", () => {
   assert.equal(s100.openPill.opacity, 0);
 });
 
-test("toTransform and cameraTransform never produce NaN or undefined", () => {
+test("elementToThree and cameraToThree never produce NaN or Infinity across all steps", () => {
   const samples = STEPS.map((s) => s.captionAt).concat(0.845);
   for (const p of samples) {
     const s = poseAt(p);
-    const strings = [
-      cameraTransform(s.camera),
-      cameraPerspectiveOrigin(s.camera),
-      toTransform(s.brief),
-      toTransform(s.offers[0]),
-      toTransform(s.offers[1]),
-      toTransform(s.offers[2]),
-      toTransform(s.contract),
-      toTransform(s.contractStamp),
-      toTransform(s.addendum),
-      toTransform(s.preview),
-      toTransform(s.openPill),
-      toTransform(s.pin),
-      toTransform(s.aiChip),
-      toTransform(s.confirmedChip),
-      ...s.seal.fragments.map(toTransform),
-      toTransform(s.invoice),
-      toTransform(s.invoiceStamp),
-      toTransform(s.evidence),
+    const cam = cameraToThree(s.camera);
+    for (const v of [...cam.position, ...cam.rotation, cam.perspectiveOriginX, cam.perspectiveOriginY]) {
+      assert.ok(Number.isFinite(v), `non-finite camera value at p=${p}: ${v}`);
+    }
+    const threePoses = [
+      elementToThree(s.brief, CARD_BOXES.brief),
+      elementToThree(s.offers[0], CARD_BOXES.offers[0]),
+      elementToThree(s.offers[1], CARD_BOXES.offers[1]),
+      elementToThree(s.offers[2], CARD_BOXES.offers[2]),
+      elementToThree(s.contract, CARD_BOXES.contract),
+      elementToThree(s.contractStamp),
+      elementToThree(s.addendum, CARD_BOXES.addendum),
+      elementToThree(s.preview, CARD_BOXES.preview),
+      elementToThree(s.openPill),
+      elementToThree(s.pin),
+      elementToThree(s.aiChip),
+      elementToThree(s.confirmedChip),
+      ...s.seal.fragments.map((f) => elementToThree(f)),
+      elementToThree(s.invoice, CARD_BOXES.invoice),
+      elementToThree(s.invoiceStamp),
+      elementToThree(s.evidence, CARD_BOXES.evidence),
     ];
-    for (const str of strings) {
-      assert.ok(!str.includes("NaN") && !str.includes("undefined"), `invalid transform at p=${p}: ${str}`);
+    for (const tp of threePoses) {
+      for (const v of [...tp.position, ...tp.rotation, tp.scale, tp.opacity]) {
+        assert.ok(Number.isFinite(v), `non-finite element value at p=${p}: ${v}`);
+      }
     }
   }
 });
@@ -291,8 +289,9 @@ test("camera dolly shifts perspective-origin and translateZ across p", () => {
   assert.equal(s100.y, -40);
 
   for (const p of [0, 0.5, 1]) {
-    const origin = cameraPerspectiveOrigin(poseAt(p).camera);
-    assert.match(origin, /^-?\d+(\.\d+)?% -?\d+(\.\d+)?%$/);
+    const cam = cameraToThree(poseAt(p).camera);
+    assert.ok(cam.perspectiveOriginX > 0 && cam.perspectiveOriginX < 100);
+    assert.ok(cam.perspectiveOriginY > 0 && cam.perspectiveOriginY < 100);
   }
 });
 
@@ -466,7 +465,7 @@ const cardPoses = (s: ScenePose) => [
   s.evidence,
 ];
 
-test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast", () => {
+test("depth-of-field blur applies 1-3px only when z < -80", () => {
   const samples = Array.from({ length: 51 }, (_, i) => i * 0.02);
   const points = [...new Set([...samples, ...STEPS.map((s) => s.captionAt)])];
 
@@ -474,12 +473,8 @@ test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast",
     for (const card of cardPoses(poseAt(p))) {
       if (card.z >= -80) {
         assert.equal(card.blur, 0, `expected zero DoF blur at z=${card.z} (p=${p})`);
-        assert.equal(toDofFilter(card), "none");
       } else {
         assert.ok(card.blur >= 1 && card.blur <= 3, `expected 1 <= blur <= 3 at z=${card.z}, got ${card.blur}`);
-        const filter = toDofFilter(card);
-        assert.match(filter, /blur\(/);
-        assert.match(filter, /contrast\(/);
       }
     }
   }
@@ -493,23 +488,6 @@ test("depth-of-field blur applies 1-3px only when z < -80, with lower contrast",
   const s30 = poseAt(0.3);
   assert.equal(s30.preview.z, -220);
   assert.equal(s30.preview.blur, 3);
-});
-
-test("toSheenTransform never produces NaN/undefined and shifts with rotateY", () => {
-  for (const step of STEPS) {
-    const s = poseAt(step.captionAt);
-    for (const card of cardPoses(s)) {
-      const sheen = toSheenTransform(card, s.camera);
-      assert.ok(!sheen.includes("NaN") && !sheen.includes("undefined"), `invalid sheen at p=${step.captionAt}: ${sheen}`);
-    }
-  }
-
-  const midFlip = poseAt(0.68);
-  const doneFlip = poseAt(0.72);
-  assert.notEqual(
-    toSheenTransform(midFlip.invoice, midFlip.camera),
-    toSheenTransform(doneFlip.invoice, doneFlip.camera),
-  );
 });
 
 const MOBILE_VIEWPORT_WIDTH = 375;
@@ -718,20 +696,6 @@ test("Pembayaran card flips 180→0 over .64–.72 with shading that follows the
   assert.ok(firstHalf.backShade < 0, `back face toward light must brighten, got ${firstHalf.backShade}`);
   assert.ok(secondHalf.rotateY < 90);
   assert.ok(secondHalf.frontShade > 0, `front face away from light must darken, got ${secondHalf.frontShade}`);
-});
-
-test("isMoving marks only visible cards inside their active range (will-change)", () => {
-  const between = (p: number, pick: (s: ScenePose) => ElementPose) => isMoving(pick(poseAt(p)), pick(poseAt(p + 0.002)));
-  // Kontrak bergerak saat masuk dan saat stempel; diam di antara rentang.
-  assert.equal(between(0.22, (s) => s.contract), true);
-  assert.equal(between(0.5, (s) => s.contract), false);
-  // Brief sudah keluar dan tak terlihat: tidak pernah aktif walau p berjalan.
-  assert.equal(between(0.6, (s) => s.brief), false);
-  // Pembayaran aktif selama flip, diam setelah pantulan stempel Lunas selesai (.772).
-  assert.equal(between(0.68, (s) => s.invoice), true);
-  assert.equal(between(0.8, (s) => s.invoice), false);
-  // Pose yang sama persis tidak pernah aktif.
-  for (const p of [0, 0.3, 0.64, 1]) assert.equal(isMoving(poseAt(p).preview, poseAt(p).preview), false);
 });
 
 test("elementToThree and boxSizeToThree convert CSS px/deg/y-down to three.js world units, radians, and y-up", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { Text } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
@@ -37,12 +38,16 @@ const selectBrief = (s: ScenePose) => s.brief;
 export default function BriefCard3D({
   progress,
   variant,
+  onReady,
 }: {
   progress: MotionValue<number>;
   variant: PoseVariant;
+  onReady?: () => void;
 }) {
   const theme = useHeroTheme();
   const invalidate = useThree((s) => s.invalidate);
+  const syncedRef = useRef(new Set<string>());
+  const reportedRef = useRef(false);
 
   return (
     <PaperCard3D box={CARD_BOXES.brief} pose={selectBrief} progress={progress} variant={variant}>
@@ -63,6 +68,11 @@ export default function BriefCard3D({
               mat.needsUpdate = true;
             }
             invalidate();
+            syncedRef.current.add(line.text);
+            if (!reportedRef.current && syncedRef.current.size >= LINES.length) {
+              reportedRef.current = true;
+              onReady?.();
+            }
           }}
         >
           {line.text}

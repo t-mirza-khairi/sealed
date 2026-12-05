@@ -1,6 +1,6 @@
 # Hero landing Sealed
 
-Hero di halaman `/` menceritakan satu proyek contoh, "Logo kedai Kopi Senja", dalam 11 tahap dari Brief sampai Paket Bukti. Gerak hero mengikuti scroll native. Spec lengkapnya ada di issue #33.
+Hero di halaman `/` menceritakan satu proyek contoh, "Logo kedai Kopi Senja", dalam 11 tahap dari Brief sampai Paket Bukti. Adegan 3D dirender three.js (`@react-three/fiber` dan `@react-three/drei`) mengikuti scroll native, dengan poster WebP statis sebagai jalur cadangan sebelum canvas siap, saat WebGL tidak tersedia, dan saat `prefers-reduced-motion`. Spec lengkapnya ada di issue #45 (lanjutan dari #33) dan keputusan arsitekturnya di [ADR 0006](../../../docs/adr/0006-hero-threejs-dan-poster.md).
 
 ## Install dan jalankan
 
@@ -9,18 +9,18 @@ Dari `apps/web`:
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm test         # tes timeline dan pose (node --test, tanpa dependensi tambahan)
+npm test         # tes timeline, pose, poster, material, tema (node --test)
 npm run typecheck
 npm run build
 ```
 
 Lewat docker-compose penuh, jalankan `docker compose up web` dari root repo. Hero tidak memanggil API, jadi `npm run dev` saja sudah cukup.
 
-Dependensi hero: `motion` untuk scroll, spring, dan transform; `lenis` untuk smooth scroll yang mati saat reduced-motion; `lucide-react` untuk ikon; dan `qrcode` untuk QR yang hanya dirender di server.
+Dependensi hero: `three`, `@react-three/fiber`, dan `@react-three/drei` (dimuat dinamis tanpa SSR lewat `HeroCanvas.tsx`); `motion` untuk scroll, spring, dan transform; `lenis` untuk smooth scroll yang mati saat reduced-motion; `lucide-react` untuk ikon; serta `qrcode` untuk QR yang hanya dirender di server.
 
 ## Mengubah timing
 
-Semua waktu ada di `timeline.ts`. Komponen dan `pose.ts` membaca rentang lewat nama, jadi kamu cukup mengubah angkanya di satu tempat.
+Semua waktu ada di `timeline.ts`. Komponen 3D dan `pose.ts` membaca rentang lewat nama, jadi kamu cukup mengubah angkanya di satu tempat.
 
 - **`RANGES`**: rentang gerak per elemen, berupa `[mulai, selesai]` pada progress scroll `p` (0–1). Contohnya `contract.stamp: [0.25, 0.29]`, yaitu stempel Terkunci mendarat di antara 25% dan 29% panjang section.
 - **`STEPS`**: 11 tahap dengan `captionAt` (ambang ganti caption dan tujuan klik titik indikator) beserta teks caption. Ambang caption terpisah dari rentang gerak.
@@ -30,22 +30,21 @@ Semua waktu ada di `timeline.ts`. Komponen dan `pose.ts` membaca rentang lewat n
 Setelah mengubah angka, jalankan `npm test`. Beberapa tes sengaja mengunci aturan cerita:
 
 - `timeline.test.ts` memeriksa bahwa semua rentang ada di 0–1, dan bahwa ambang `captionAt` sama dengan tabel brief. Bila ambang sengaja diubah, perbarui daftar ambang di tes itu.
-- `pose.test.ts` memeriksa urutan cerita, misalnya segel utuh sebelum retak, fragmen hilang setelah segel terbuka, dan kartu mobile muat di layar 375px. Yang paling penting: pill "File asli terbuka" tidak pernah terlihat sebelum stempel Lunas selesai. Ini cermin garis keras "file asli hanya keluar setelah lunas", jadi jangan ubah tes ini supaya lolos. Perbaiki rentangnya.
+- `pose.test.ts` dan `three/*.test.ts` memeriksa urutan cerita, proyeksi three.js, kontras WCAG AA, dan posisi kartu mobile di layar 375px. Yang paling penting: pill "File asli terbuka" tidak pernah terlihat sebelum stempel Lunas selesai. Ini cermin garis keras "file asli hanya keluar setelah lunas", jadi jangan ubah tes ini supaya lolos. Perbaiki rentangnya.
+- Bila `RANGES` atau `STEPS` mengubah pose akhir tiap tahap, perbarui juga poster statisnya (lihat bagian **Membuat ulang poster**).
 
 ## Mengganti konten Kopi Senja dengan data asli
 
-Konten contoh ditulis langsung di kartu. Hero sengaja tidak mengambil data dari API (lihat Out of Scope di #33).
+Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil data dari API (lihat Out of Scope di #45).
 
 | Konten | File |
 |---|---|
-| Judul Brief, anggaran, tenggat | `cards/BriefCard.tsx` |
-| Tiga Penawaran (harga · Putaran) dan yang dipilih (`picked`) | `cards/OfferCards.tsx` |
-| Judul Kontrak dan butir scope (`ITEMS`) | `cards/ContractCard.tsx` |
-| Gambar dan nama di preview | `cards/PreviewCard.tsx` |
-| Judul dan nominal Addendum | `cards/AddendumCard.tsx` |
-| Nominal Pembayaran dan rincian Tagihan | `cards/InvoiceCard.tsx` |
-| Paket Bukti | `cards/EvidenceCard.tsx` |
-| Isi QR (`SEALED-DEMO-INV-0001`) | `app/page.tsx` |
+| Judul Brief, anggaran, tenggat | `three/BriefCard3D.tsx` |
+| Tiga Penawaran (harga · Putaran) dan yang dipilih (`picked`) | `three/OfferCards3D.tsx` |
+| Judul Kontrak dan butir scope (`ITEMS`) | `three/ContractCard3D.tsx` |
+| Gambar dan nama di preview | `three/PreviewCard3D.tsx` dan `three/previewLayout.ts` |
+| Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
+| Isi QR (`DEMO_QR_PAYLOAD` / `SEALED-DEMO-INV-0001`) | `three/stageCopy.ts`, `lib/hero-qr.ts`, dan `app/page.tsx` |
 | Caption tahap | `STEPS` di `timeline.ts` |
 | Judul `<h1>`, subjudul, dan deskripsi sr-only alur | `SealedHero.tsx` |
 
@@ -56,3 +55,16 @@ Saat mengganti konten:
 - **Tetap non-escrow.** Teks hanya bicara Tagihan dan Pembayaran, tanpa saldo atau dana ditahan.
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
 - **QR tetap dibuat di server.** Isinya berupa string demo, bukan link pembayaran sungguhan.
+- **Buat ulang poster setelah konten atau tema berubah**, agar poster cadangan tetap seragam dengan adegan 3D.
+
+## Membuat ulang poster
+
+22 poster WebP berlatar transparan (`step-01-light.webp`..`step-11-dark.webp`) disimpan di `apps/web/public/hero-posters/`. Poster dirender dari adegan three.js itu sendiri lewat rute dev-only `/hero-poster?step=0..10` (`notFound()` di production) pada ukuran `880×560` @ `1.5x` (1320×840).
+
+Jalankan dari `apps/web` (membutuhkan Google Chrome / Chromium lokal):
+
+```bash
+npm run capture:posters
+```
+
+Variabel opsional: `CHROME_PATH` (path binary Chrome/Chromium), `BASE_URL` (pakai server dev yang sudah berjalan), `PORT` (default `3100`), dan `CDP_PORT` (default `9231`). Setelah selesai, jalankan `npm test` — `posters.test.ts` memverifikasi ke-22 file ada, bertipe `RIFF/WEBP`, dan memiliki kanal alpha (`VP8X`).

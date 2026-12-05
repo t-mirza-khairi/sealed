@@ -2,20 +2,38 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Component, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, type MotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
+import HeroPosters from "./HeroPosters";
 import StepCaption, { useActiveStep } from "./StepCaption";
 import ProgressRail from "./ProgressRail";
 import styles from "./hero.module.css";
-import { poseAt, type PoseVariant } from "./pose";
-import { STEPS } from "./timeline";
-import { PoseContext, ProgressContext, usePose } from "./useStageProgress";
+import { type PoseVariant } from "./pose";
+import { detectWebGLSupport, resolveHeroDisplayMode } from "./posters";
+import { RANGES, STEPS, at } from "./timeline";
+import { ProgressContext } from "./useStageProgress";
 
-const HeroCanvas = dynamic(() => import("./three/HeroCanvas"), {
-  ssr: false,
-  loading: () => <div aria-hidden className={`absolute inset-0 ${styles.desk}`} />,
-});
+const HeroCanvas = dynamic(() => import("./three/HeroCanvas"), { ssr: false });
+
+class CanvasErrorBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 
@@ -42,33 +60,37 @@ export default function SealedHero({ qrDataUrl }: { qrDataUrl: string }) {
   const spring = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
   const reduce = useReducedMotion();
   const layout = useSyncExternalStore(subscribeDesktop, getPoseVariant, getServerPoseVariant);
-  // Reduced-motion: progress langsung dari scroll (tanpa spring) dan pose crossfade per tahap.
+  // Reduced-motion: progress langsung dari scroll tanpa spring.
   const p = reduce ? scrollYProgress : spring;
   const variant: PoseVariant = reduce ? "reduced" : layout;
-  const pose = useTransform(p, (v) => poseAt(v, variant));
   return (
     <ProgressContext value={p}>
-      <PoseContext value={pose}>
-        <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
-          <div className="sticky top-0 h-svh overflow-hidden">
-            <Stage p={p} variant={variant} inView={inView} qrDataUrl={qrDataUrl} sectionRef={sectionRef} />
-          </div>
-        </section>
-        {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
-        <section aria-labelledby="outro-title" className={`relative ${styles.hero} ${styles.desk}`}>
-          {/* Vignette dicerminkan: tepi atasnya sama dengan tepi bawah vignette hero (keduanya setinggi layar), jadi tanpa garis sambung. */}
-          <div aria-hidden className={`pointer-events-none absolute inset-0 -scale-y-100 ${styles.vignette}`} />
-          <div className="relative mx-auto flex min-h-svh max-w-2xl flex-col items-start justify-center gap-3 px-4 py-16 md:px-8">
-            <h2 id="outro-title" className="text-2xl font-semibold text-[var(--hero-ink)] md:text-3xl">
-              Mulai proyek pertamamu
-            </h2>
-            <p className="text-[var(--hero-ink-muted)]">
-              Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas.
-            </p>
-            <AuthLinks className="mt-3 flex" />
-          </div>
-        </section>
-      </PoseContext>
+      <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
+        <div className="sticky top-0 h-svh overflow-hidden">
+          <Stage
+            p={p}
+            variant={variant}
+            reduceMotion={reduce}
+            inView={inView}
+            qrDataUrl={qrDataUrl}
+            sectionRef={sectionRef}
+          />
+        </div>
+      </section>
+      {/* Penutup di meja yang sama: cerita berakhir di atas meja, bukan dipotong ke lembar putih. */}
+      <section aria-labelledby="outro-title" className={`relative ${styles.hero} ${styles.desk}`}>
+        {/* Vignette dicerminkan: tepi atasnya sama dengan tepi bawah vignette hero (keduanya setinggi layar), jadi tanpa garis sambung. */}
+        <div aria-hidden className={`pointer-events-none absolute inset-0 -scale-y-100 ${styles.vignette}`} />
+        <div className="relative mx-auto flex min-h-svh max-w-2xl flex-col items-start justify-center gap-3 px-4 py-16 md:px-8">
+          <h2 id="outro-title" className="text-2xl font-semibold text-[var(--hero-ink)] md:text-3xl">
+            Mulai proyek pertamamu
+          </h2>
+          <p className="text-[var(--hero-ink-muted)]">
+            Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas.
+          </p>
+          <AuthLinks className="mt-3 flex" />
+        </div>
+      </section>
     </ProgressContext>
   );
 }
@@ -103,18 +125,33 @@ function ScrollHint({ hint, className = "flex" }: { hint: MotionValue<number>; c
 function Stage({
   p,
   variant,
+  reduceMotion,
   inView,
   qrDataUrl,
   sectionRef,
 }: {
   p: MotionValue<number>;
   variant: PoseVariant;
+  reduceMotion: boolean | null;
   inView: boolean;
   qrDataUrl: string;
   sectionRef: React.RefObject<HTMLElement | null>;
 }) {
   const step = useActiveStep();
-  const hint = usePose((s) => s.hint.opacity);
+  const hint = useTransform(p, (v) => 1 - at(v, RANGES.hint.out));
+  const [webglSupported, setWebglSupported] = useState<boolean | null>(null);
+  const [canvasReady, setCanvasReady] = useState(false);
+
+  useEffect(() => {
+    setWebglSupported(detectWebGLSupport());
+  }, []);
+
+  const { mountCanvas, showPosters, preloadAllPosters } = resolveHeroDisplayMode({
+    reduceMotion,
+    webglSupported,
+    canvasReady,
+  });
+
   return (
     <>
       <p className="sr-only">
@@ -122,7 +159,28 @@ function Stage({
         Contoh proyek logo kedai Kopi Senja: satu Pembayaran QRIS Rp750.000 melunasi Tagihan Milestone 2 Rp600.000
         dan Tagihan Addendum #1 Rp150.000.
       </p>
-      <HeroCanvas progress={p} variant={variant} inView={inView} qrDataUrl={qrDataUrl} />
+      <div aria-hidden className={`absolute inset-0 ${styles.desk}`}>
+        <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
+        <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
+        {showPosters && <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} />}
+        {mountCanvas && (
+          <CanvasErrorBoundary
+            onError={() => {
+              setWebglSupported(false);
+              setCanvasReady(false);
+            }}
+          >
+            <HeroCanvas
+              progress={p}
+              variant={variant}
+              inView={inView}
+              qrDataUrl={qrDataUrl}
+              visible={canvasReady}
+              onReady={() => setCanvasReady(true)}
+            />
+          </CanvasErrorBoundary>
+        )}
+      </div>
       <StepCaption step={step} />
       <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
         <h1

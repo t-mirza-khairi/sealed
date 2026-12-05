@@ -4,8 +4,6 @@ const K = 1 / Math.sqrt(3);
 /** Arah key light tunggal dari kiri atas (vektor satuan menuju sumber cahaya). */
 export const KEY_LIGHT = { x: -K, y: -K, z: K } as const;
 const LIGHT_DIR = { x: -KEY_LIGHT.x / KEY_LIGHT.z, y: -KEY_LIGHT.y / KEY_LIGHT.z } as const;
-const CAMERA_BASE_TILT_X = 12;
-const MAX_SHEEN_SHIFT_PCT = 28;
 
 export type PoseVariant = "desktop" | "mobile" | "reduced";
 
@@ -485,50 +483,6 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   };
 }
 
-const MOTION_KEYS = [...TRANSFORM_KEYS, "opacity", "blur"] as const;
-
-/** Elemen di rentang aktif: terlihat dan pose-nya berubah antara dua frame. Hanya elemen ini yang diberi will-change. */
-export function isMoving(prev: ElementPose, next: ElementPose): boolean {
-  if (prev.opacity === 0 && next.opacity === 0) return false;
-  return MOTION_KEYS.some((k) => prev[k] !== next[k]);
-}
-
-export function toTransform(e: ElementPose): string {
-  return `translate3d(${e.x}px, ${e.y}px, ${e.z}px) rotateX(${e.rotateX}deg) rotateY(${e.rotateY}deg) rotateZ(${e.rotateZ}deg) scale(${e.scale})`;
-}
-
-export function toDofFilter(e: ElementPose): string {
-  if (e.blur <= 0) return "none";
-  const contrast = lerp(1, 0.86, clamp01(e.blur / 3));
-  return `blur(${e.blur.toFixed(2)}px) contrast(${contrast.toFixed(2)})`;
-}
-
-export function toShadowTransform(s: ShadowPose): string {
-  return `translate3d(${s.offsetX.toFixed(1)}px, ${s.offsetY.toFixed(1)}px, -4px) scale(${(1 + s.spread / 120).toFixed(3)})`;
-}
-
-export function toShadowFilter(s: ShadowPose): string {
-  return `blur(${s.blur.toFixed(1)}px)`;
-}
-
-export function toSheenTransform(e: ElementPose, c: CameraPose): string {
-  const rx = c.rotateX + e.rotateX;
-  const ry = c.rotateY + e.rotateY;
-  const normRy = ((((ry + 180) % 360) + 360) % 360) - 180;
-  // Geser kilap relatif terhadap kemiringan rata-rata kamera (12°) dan batasi agar tepi gradien tetap di dalam kartu.
-  const tx = Math.max(-MAX_SHEEN_SHIFT_PCT, Math.min(MAX_SHEEN_SHIFT_PCT, normRy * 0.6));
-  const ty = Math.max(-MAX_SHEEN_SHIFT_PCT, Math.min(MAX_SHEEN_SHIFT_PCT, (rx - CAMERA_BASE_TILT_X) * 0.8));
-  return `translate3d(${tx.toFixed(1)}%, ${ty.toFixed(1)}%, 0)`;
-}
-
-export function cameraTransform(c: CameraPose): string {
-  return `rotateX(${c.rotateX}deg) rotateY(${c.rotateY}deg) translate3d(${c.x}px, ${c.y}px, ${c.z}px)`;
-}
-
-export function cameraPerspectiveOrigin(c: CameraPose): string {
-  return `${c.perspectiveOriginX}% ${c.perspectiveOriginY}%`;
-}
-
 export const SCENE_SIZE = 300;
 export const SCENE_PERSPECTIVE = 1100;
 /** 100 CSS px = 1 unit dunia three.js. */
@@ -591,7 +545,7 @@ export function cameraToThree(c: CameraPose): ThreeCameraPose {
   };
 }
 
-/** Skala adegan mengikuti aturan responsif CSS `.stage` agar kartu muat di desktop maupun 375px. */
+/** Skala adegan mengikuti ukuran viewport (selaras dengan .posterFrame di CSS) agar kartu muat di desktop maupun 375px. */
 export function stageScaleForViewport(width: number, height: number): number {
   const w = Math.max(1, width);
   const h = Math.max(1, height);
