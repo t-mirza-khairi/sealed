@@ -1,0 +1,163 @@
+.hero {
+  --hero-desk-base: #e8e2d8;
+  --hero-ink: #1c1917;
+  --hero-ink-muted: #524b43;
+  --hero-rail-track: rgba(28, 25, 23, 0.18);
+  --hero-rail-dot: #6e655b;
+  --hero-rail-active: #1c1917;
+
+  --hero-paper: #fcfbf8;
+  --hero-paper-border: #d9d1c5;
+  --hero-paper-edge: #ddd5c9;
+  --hero-paper-edge-deep: #c4bab0;
+  --hero-paper-highlight: rgba(255, 255, 255, 0.88);
+  --hero-paper-sheen: rgba(255, 253, 248, 0.55);
+  --hero-card-ink: #1c1917;
+  --hero-card-muted: #575049;
+  --hero-shadow-color: #2b2219;
+  --hero-grain-opacity: 0.04;
+
+  --hero-desk-weave-a: rgba(92, 76, 58, 0.028);
+  --hero-desk-weave-b: rgba(255, 250, 240, 0.035);
+  --hero-key-light: radial-gradient(
+    ellipse 72% 65% at 14% 8%,
+    rgba(255, 252, 245, 0.72) 0%,
+    rgba(255, 249, 238, 0.25) 45%,
+    transparent 78%
+  );
+  --hero-vignette: radial-gradient(
+    ellipse 82% 78% at 48% 46%,
+    transparent 46%,
+    rgba(44, 34, 24, 0.16) 100%
+  );
+
+  --hero-success: #3b6d11;
+  --hero-success-deep: #27500a;
+  --hero-success-border: #3b6d11;
+  --hero-success-pill-bg: #eaf3de;
+  --hero-success-pill-border: #97c459;
+  --hero-success-pill-ink: #27500a;
+  --hero-stamp-blend: multiply;
+
+  --hero-ai-bg: #fcfbf8;
+  --hero-ai-border: #7f77dd;
+  --hero-ai-ink: #534ab7;
+  --hero-ai-confirmed-bg: #eeedfe;
+  --hero-ai-confirmed-border: #afa9ec;
+  --hero-ai-confirmed-ink: #3c3489;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hero {
+    --hero-desk-base: #141210;
+    --hero-ink: #f5f0e8;
+    --hero-ink-muted: #c2b9ae;
+    --hero-rail-track: rgba(245, 240, 232, 0.2);
+    --hero-rail-dot: #9c9286;
+    --hero-rail-active: #f5f0e8;
+
+    --hero-paper: #24201c;
+    --hero-paper-border: #403932;
+    --hero-paper-edge: #1a1714;
+    --hero-paper-edge-deep: #0e0c0a;
+    --hero-paper-highlight: rgba(255, 238, 214, 0.2);
+    --hero-paper-sheen: rgba(255, 238, 214, 0.16);
+    --hero-card-ink: #f5f0e8;
+    --hero-card-muted: #c2b8ac;
+    --hero-shadow-color: #000000;
+    --hero-grain-opacity: 0.045;
+
+    --hero-desk-weave-a: rgba(255, 240, 220, 0.025);
+    --hero-desk-weave-b: rgba(0, 0, 0, 0.08);
+    --hero-key-light: radial-gradient(
+      ellipse 64% 58% at 13% 8%,
+      rgba(255, 228, 190, 0.22) 0%,
+      rgba(255, 218, 175, 0.08) 42%,
+      transparent 74%
+    );
+    --hero-vignette: radial-gradient(
+      ellipse 76% 72% at 46% 44%,
+      transparent 32%,
+      rgba(4, 3, 2, 0.64) 100%
+    );
+
+    --hero-success: #8ec657;
+    --hero-success-deep: #a6d972;
+    --hero-success-border: #7cb342;
+    --hero-success-pill-bg: #1e2f14;
+    --hero-success-pill-border: #5a8c2e;
+    --hero-success-pill-ink: #bce38b;
+    --hero-stamp-blend: normal;
+
+    --hero-ai-bg: #24201c;
+    --hero-ai-border: #9b94ea;
+    --hero-ai-ink: #c4bff8;
+    --hero-ai-confirmed-bg: #2b2754;
+    --hero-ai-confirmed-border: #7f77dd;
+    --hero-ai-confirmed-ink: #ddd9fc;
+  }
+}
+
+.desk {
+  background-color: var(--hero-desk-base);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)' opacity='0.04'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 4px,
+      var(--hero-desk-weave-a) 4px 5px,
+      transparent 5px 8px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 5px,
+      var(--hero-desk-weave-b) 5px 6px,
+      transparent 6px 10px
+    );
+}
+
+.keyLight {
+  background: var(--hero-key-light);
+}
+
+.vignette {
+  background: var(--hero-vignette);
+}
+
+.paperFace {
+  background-color: var(--hero-paper);
+  border: 1px solid var(--hero-paper-border);
+  box-shadow: inset 1px 1px 0 var(--hero-paper-highlight);
+}
+
+.paperGrain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 120px 120px;
+  opacity: var(--hero-grain-opacity);
+}
+
+.paperSheen {
+  inset: -60%;
+  background: linear-gradient(
+    125deg,
+    transparent 30%,
+    var(--hero-paper-sheen) 48%,
+    transparent 66%
+  );
+}
+
+/* Skala adegan mengikuti viewport: tan(atan2(a, b)) = a / b tanpa satuan, jadi tanpa JS.
+   Mobile: jejak terlebar (tiga Penawaran, Pembayaran di samping) ~485 unit, maka 500px = skala 1.
+   Desktop: jejak condong ke kanan (~412 unit dari tengah), jadi lebar efektif 880 unit; 560 unit tinggi menyisakan ruang headline di bawah adegan. */
+.stage {
+  scale: 0.75;
+  scale: min(tan(atan2(100vw, 500px)), 1);
+}
+
+@media (min-width: 768px) {
+  .stage {
+    scale: 1;
+    scale: min(tan(atan2(100vw, 880px)), tan(atan2(100svh, 560px)), 1.35);
+  }
+}

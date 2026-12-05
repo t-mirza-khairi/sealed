@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { RANGES, STEPS, lerp, sg, stepAt } from "./timeline.ts";
+
+test("sg menjepit, halus, dan naik", () => {
+  assert.equal(sg(-1, 0.2, 0.4), 0);
+  assert.equal(sg(0.2, 0.2, 0.4), 0);
+  assert.ok(Math.abs(sg(0.3, 0.2, 0.4) - 0.5) < 1e-9);
+  assert.equal(sg(0.4, 0.2, 0.4), 1);
+  assert.equal(sg(2, 0.2, 0.4), 1);
+  let prev = 0;
+  for (let p = 0.2; p <= 0.4; p += 0.01) {
+    const v = sg(p, 0.2, 0.4);
+    assert.ok(v >= prev);
+    prev = v;
+  }
+});
+
+test("lerp", () => {
+  assert.equal(lerp(18, 6, 0), 18);
+  assert.equal(lerp(18, 6, 1), 6);
+  assert.equal(lerp(-26, -6, 0.5), -16);
+});
+
+test("semua rentang valid di dalam 0–1", () => {
+  for (const [group, ranges] of Object.entries(RANGES)) {
+    for (const [name, [a, b]] of Object.entries(ranges)) {
+      assert.ok(a >= 0 && b <= 1 && a < b, `${group}.${name} = [${a}, ${b}]`);
+    }
+  }
+});
+
+test("11 tahap dengan ambang caption sesuai brief", () => {
+  assert.deepEqual(
+    STEPS.map((s) => s.captionAt),
+    [0, 0.08, 0.17, 0.3, 0.38, 0.43, 0.49, 0.54, 0.64, 0.77, 0.9],
+  );
+});
+
+test("stepAt berganti tepat di ambang", () => {
+  STEPS.forEach((s, i) => {
+    assert.equal(stepAt(s.captionAt), i);
+    if (i > 0) assert.equal(stepAt(s.captionAt - 0.0001), i - 1);
+  });
+  assert.equal(stepAt(1), 10);
+});

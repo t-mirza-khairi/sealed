@@ -1,1 +1,28 @@
 @import "tailwindcss";
+
+/* Kanvas halaman = meja hero (--hero-desk-base / --hero-ink di hero.module.css), agar overscroll,
+   scrollbar, dan halaman lain tidak jatuh ke putih bawaan browser. */
+:root {
+  color-scheme: light dark;
+  --page-bg: #e8e2d8;
+  --page-ink: #1c1917;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #141210;
+    --page-ink: #f5f0e8;
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--page-bg);
+    color: var(--page-ink);
+  }
+
+  ::selection {
+    background-color: var(--page-ink);
+    color: var(--page-bg);
+  }
+}
