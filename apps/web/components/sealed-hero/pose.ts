@@ -26,7 +26,7 @@ export const CARD_BOXES = {
   contract: { left: 20, top: 10, width: 260, height: 270 },
   addendum: { left: -150, top: 190, width: 170, height: 96 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
-  invoice: { left: 260, top: 70, width: 170, height: 260 },
+  invoice: { left: 260, top: 70, width: 190, height: 260 },
   evidence: { left: 50, top: 330, width: 200, height: 64 },
 } as const satisfies {
   brief: CardBox;
