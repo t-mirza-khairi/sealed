@@ -5,6 +5,8 @@ export const PAPER_CORNER_RADIUS = 0.12;
 export const PAPER_BEVEL = 0.005;
 export const PAPER_FRONT_Z = PAPER_THICKNESS / 2 + 0.002;
 export const PAPER_BACK_Z = -PAPER_THICKNESS / 2 - 0.002;
+/** Di bawah opacity ini benda berhenti menjatuhkan bayangan. */
+export const SHADOW_CAST_MIN_OPACITY = 0.35;
 
 export function createRoundedRectShape(width: number, height: number, radius: number): THREE.Shape {
   const hw = Math.max(0.01, width / 2);

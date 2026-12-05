@@ -15,7 +15,8 @@ export type CardBox = {
 };
 
 export const CARD_BOXES = {
-  brief: { left: 20, top: 30, width: 260, height: 120 },
+  // Lembar memo; papan gabus di belakangnya adalah `BRIEF_BOARD_BOX`.
+  brief: { left: 45, top: -26, width: 210, height: 168 },
   offers: [
     { left: -140, top: 178, width: 150, height: 56 },
     { left: 75, top: 178, width: 150, height: 56 },
@@ -36,6 +37,16 @@ export const CARD_BOXES = {
   preview: CardBox;
   invoice: CardBox;
   evidence: CardBox;
+};
+
+const BRIEF_BOARD_MARGIN = 16;
+
+/** Jejak luar papan gabus Brief: memo ditambah margin rata, sepusat dengan `CARD_BOXES.brief`. */
+export const BRIEF_BOARD_BOX: CardBox = {
+  left: CARD_BOXES.brief.left - BRIEF_BOARD_MARGIN,
+  top: CARD_BOXES.brief.top - BRIEF_BOARD_MARGIN,
+  width: CARD_BOXES.brief.width + 2 * BRIEF_BOARD_MARGIN,
+  height: CARD_BOXES.brief.height + 2 * BRIEF_BOARD_MARGIN,
 };
 
 export type ShadowPose = {

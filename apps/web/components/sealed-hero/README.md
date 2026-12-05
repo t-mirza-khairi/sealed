@@ -39,7 +39,7 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 
 | Konten | File |
 |---|---|
-| Judul Brief, anggaran, tenggat | `three/BriefCard3D.tsx` |
+| Judul Brief, kebutuhan pekerjaan, anggaran, tenggat, Klien (`BRIEF_CONTENT`) | `three/stageCopy.ts` (dirender `BriefCard3D.tsx`) |
 | Tiga Penawaran (harga · Putaran) dan yang dipilih (`picked`) | `three/OfferCards3D.tsx` |
 | Gambar dan nama di preview | `three/PreviewCard3D.tsx` dan `three/previewLayout.ts` |
 | Kop, judul, pasal, kuota Putaran, Milestone, dan pihak penanda tangan Kontrak (`CONTRACT_CONTENT`) | `three/stageCopy.ts` (dirender `ContractCard3D.tsx`) |
@@ -65,6 +65,7 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
 - **Ukuran:** Kontrak memakai rasio A4 di `CARD_BOXES.contract`.
+- **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 
 ## Membuat ulang poster
 
