@@ -73,7 +73,7 @@ export default function EvidenceCard3D({
   const textX = -CARD_W / 2 + 0.43;
 
   return (
-    <PaperCard3D box={CARD_BOXES.evidence} pose={selectEvidence} progress={progress} variant={variant}>
+    <PaperCard3D box={CARD_BOXES.evidence} cardId="evidence" pose={selectEvidence} progress={progress} variant={variant}>
       <group position={[iconX, 0, PAPER_FRONT_Z]}>
         <mesh geometry={docGeom} material={iconMaterial} />
         <mesh position={[-0.012, -0.02, 0.001]} material={iconMaterial}>

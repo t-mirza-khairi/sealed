@@ -84,7 +84,7 @@ export default function InvoiceCard3D({
   const muted = theme.thermalMuted;
 
   return (
-    <PaperCard3D box={CARD_BOXES.invoice} pose={selectInvoice} progress={progress} variant={variant} curl={CURL} finish="thermal">
+    <PaperCard3D box={CARD_BOXES.invoice} cardId="invoice" pose={selectInvoice} progress={progress} variant={variant} curl={CURL} finish="thermal">
       {/* Kepala struk */}
       <CardText weight="medium" fontSize={0.15} color={ink} anchorX="center" position={[0, TOP - ROW.merchant, PAPER_FRONT_Z]}>
         {INVOICE_CONTENT.merchant}

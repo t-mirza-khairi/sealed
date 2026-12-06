@@ -140,7 +140,7 @@ export default function BriefCard3D({
   }, [ruleMat, theme]);
 
   return (
-    <PaperCard3D box={CARD_BOXES.brief} pose={selectBrief} progress={progress} variant={variant} curl={CURL}>
+    <PaperCard3D box={CARD_BOXES.brief} cardId="brief" pose={selectBrief} progress={progress} variant={variant} curl={CURL}>
       <CorkBoard progress={progress} variant={variant} />
       <mesh geometry={ruleGeom} material={ruleMat} position={[0, TEXT_TOP - RULE_DY, PAPER_FRONT_Z]} renderOrder={1} />
       {LINES.map(({ text, dy, fontSize, tone, medium }) => (

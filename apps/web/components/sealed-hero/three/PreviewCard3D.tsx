@@ -141,6 +141,7 @@ export default function PreviewCard3D({
   return (
     <PaperCard3D
       box={CARD_BOXES.preview}
+      cardId="preview"
       pose={selectPreview}
       progress={progress}
       variant={variant}

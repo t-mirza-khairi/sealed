@@ -11,10 +11,15 @@ import {
   boxSizeToThree,
   cameraToThree,
   elementToThree,
+  idleOffsetAt,
   keyLightPosition,
   poseAt,
   stageFovForViewport,
   stageScaleForViewport,
+  ZERO_IDLE_OFFSET,
+  activeCardAt,
+  applyCameraIdleOffset,
+  isIdleActive,
   type CameraPose,
   type CardBox,
   type ElementPose,
@@ -1070,3 +1075,82 @@ test("reduced variant shows full Kontrak signatures without pen", () => {
   }
 });
 
+test("idleOffsetAt clamps camera offsets to +-2 deg, breathes periodically, and is zero for mobile, reduced, or coarse pointer", () => {
+  const topLeft = idleOffsetAt({ x: -1, y: -1 }, 0, "desktop", true);
+  assert.equal(topLeft.cameraRotateX, -2);
+  assert.equal(topLeft.cameraRotateY, 2);
+  assert.equal(topLeft.activeCardY, 0);
+
+  const clamped = idleOffsetAt({ x: 3.5, y: -4.2 }, 1, "desktop", true);
+  assert.equal(clamped.cameraRotateX, -2);
+  assert.equal(clamped.cameraRotateY, -2);
+  assert.ok(Math.abs(clamped.activeCardY - 3) < 1e-9, `expected +3px peak at quarter period, got ${clamped.activeCardY}`);
+
+  const halfPeriod = idleOffsetAt({ x: 0, y: 0 }, 2, "desktop", true);
+  assert.ok(Math.abs(halfPeriod.activeCardY) < 1e-9);
+
+  const threeQuarter = idleOffsetAt({ x: 0, y: 0 }, 3, "desktop", true);
+  assert.ok(Math.abs(threeQuarter.activeCardY - -3) < 1e-9);
+
+  const fullPeriod = idleOffsetAt({ x: 0, y: 0 }, 4, "desktop", true);
+  assert.ok(Math.abs(fullPeriod.activeCardY) < 1e-9);
+
+  const nonFinite = idleOffsetAt({ x: Number.NaN, y: Number.POSITIVE_INFINITY }, Number.NaN, "desktop", true);
+  assert.deepEqual(nonFinite, ZERO_IDLE_OFFSET);
+
+  for (const variant of ["mobile", "reduced"] as const) {
+    assert.deepEqual(idleOffsetAt({ x: 1, y: -1 }, 1, variant, true), ZERO_IDLE_OFFSET);
+  }
+  assert.deepEqual(idleOffsetAt({ x: 1, y: -1 }, 1, "desktop", false), ZERO_IDLE_OFFSET);
+});
+
+test("applyCameraIdleOffset and keyLightPosition compose offsets without mutating poseAt", () => {
+  const before = poseAt(0.49, "desktop");
+  const baseCam = before.camera;
+  assert.equal(applyCameraIdleOffset(baseCam, ZERO_IDLE_OFFSET), baseCam);
+
+  const offset = idleOffsetAt({ x: 1, y: -1 }, 1, "desktop", true);
+  const shiftedCam = applyCameraIdleOffset(baseCam, offset);
+  assert.equal(shiftedCam.rotateX, baseCam.rotateX - 2);
+  assert.equal(shiftedCam.rotateY, baseCam.rotateY - 2);
+  assert.equal(shiftedCam.x, baseCam.x);
+  assert.equal(shiftedCam.y, baseCam.y);
+  assert.equal(shiftedCam.z, baseCam.z);
+
+  const threeCam = cameraToThree(shiftedCam);
+  for (const v of [...threeCam.position, ...threeCam.rotation]) {
+    assert.ok(Number.isFinite(v));
+  }
+
+  const baseLight = keyLightPosition(10);
+  assert.deepEqual(keyLightPosition(10, ZERO_IDLE_OFFSET), baseLight);
+  const shiftedLight = keyLightPosition(10, offset);
+  assert.ok(Math.abs(Math.hypot(...shiftedLight) - 10) < 1e-9, "light distance remains constant");
+  assert.ok(shiftedLight[0] > baseLight[0], "light X shifts with pointer X");
+  assert.ok(shiftedLight[1] > baseLight[1], "light Y shifts up when pointer Y is up");
+
+  assert.deepEqual(poseAt(0.49, "desktop"), before);
+});
+
+test("activeCardAt selects the active story card via RANGES and isIdleActive gates desktop fine-pointer visible in-view", () => {
+  assert.equal(activeCardAt(0), "brief");
+  assert.equal(activeCardAt(0.08), "offerPicked");
+  assert.equal(activeCardAt(0.17), "offerPicked");
+  assert.equal(activeCardAt(0.25), "contract");
+  assert.equal(activeCardAt(0.3), "preview");
+  assert.equal(activeCardAt(0.38), "preview");
+  assert.equal(activeCardAt(0.49), "preview");
+  assert.equal(activeCardAt(0.54), "addendum");
+  assert.equal(activeCardAt(0.64), "invoice");
+  assert.equal(activeCardAt(0.77), "invoice");
+  assert.equal(activeCardAt(0.8), "preview");
+  assert.equal(activeCardAt(0.9), "preview");
+  assert.equal(activeCardAt(1), "evidence");
+
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: true, pageVisible: true }), true);
+  assert.equal(isIdleActive({ variant: "mobile", finePointer: true, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "reduced", finePointer: true, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: false, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: false, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: true, pageVisible: false }), false);
+});

@@ -223,7 +223,7 @@ export default function ContractCard3D({
   ];
 
   return (
-    <PaperCard3D box={CARD_BOXES.contract} pose={selectContract} progress={progress} variant={variant} curl={SHEET_CURL}>
+    <PaperCard3D box={CARD_BOXES.contract} cardId="contract" pose={selectContract} progress={progress} variant={variant} curl={SHEET_CURL}>
       {/* Kop surat */}
       <CardText fontSize={0.13} weight="medium" tone="ink" position={[TEXT_X, TEXT_TOP, PAPER_FRONT_Z]}>
         {CONTRACT_CONTENT.letterhead}

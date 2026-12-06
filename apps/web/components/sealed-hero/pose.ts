@@ -692,7 +692,98 @@ export function stageFovForViewport(width: number, height: number): number {
 /** Arah key light tunggal di ruang three.js (sumbu y ke atas). */
 export const KEY_LIGHT_THREE: Vec3 = [KEY_LIGHT.x, -KEY_LIGHT.y, KEY_LIGHT.z];
 
-/** Posisi directional light pada jarak tertentu searah KEY_LIGHT_THREE. */
-export function keyLightPosition(distance = 10): Vec3 {
-  return [KEY_LIGHT_THREE[0] * distance, KEY_LIGHT_THREE[1] * distance, KEY_LIGHT_THREE[2] * distance];
+/** Posisi directional light pada jarak tertentu searah KEY_LIGHT_THREE, dengan geseran halus saat idle. */
+export function keyLightPosition(distance = 10, offset?: IdleOffset): Vec3 {
+  if (!offset || (offset.lightShiftX === 0 && offset.lightShiftY === 0)) {
+    return [KEY_LIGHT_THREE[0] * distance, KEY_LIGHT_THREE[1] * distance, KEY_LIGHT_THREE[2] * distance];
+  }
+  const dx = KEY_LIGHT_THREE[0] + offset.lightShiftX;
+  const dy = KEY_LIGHT_THREE[1] + offset.lightShiftY;
+  const dz = KEY_LIGHT_THREE[2];
+  const len = Math.hypot(dx, dy, dz);
+  return [(dx / len) * distance, (dy / len) * distance, (dz / len) * distance];
+}
+
+export type Pointer = { readonly x: number; readonly y: number };
+
+export type ActiveCard = "brief" | "offerPicked" | "contract" | "preview" | "addendum" | "invoice" | "evidence";
+
+export type IdleOffset = {
+  readonly cameraRotateX: number;
+  readonly cameraRotateY: number;
+  readonly activeCardY: number;
+  readonly lightShiftX: number;
+  readonly lightShiftY: number;
+};
+
+export const ZERO_IDLE_OFFSET: IdleOffset = {
+  cameraRotateX: 0,
+  cameraRotateY: 0,
+  activeCardY: 0,
+  lightShiftX: 0,
+  lightShiftY: 0,
+};
+
+const MAX_PARALLAX_DEG = 2;
+const BREATHE_AMPLITUDE_PX = 3;
+const BREATHE_PERIOD_SEC = 4;
+const MAX_LIGHT_SHIFT = 0.08;
+
+const clampSigned = (v: number) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+
+/** Offset paralaks kamera dan napas kartu aktif yang terpisah dari `poseAt`; selalu nol di mobile/reduced/tanpa pointer presisi. */
+export function idleOffsetAt(
+  pointer: Pointer,
+  timeSec: number,
+  variant: PoseVariant,
+  finePointer = true,
+): IdleOffset {
+  if (variant !== "desktop" || !finePointer) return ZERO_IDLE_OFFSET;
+  const px = clampSigned(pointer.x);
+  const py = clampSigned(pointer.y);
+  const t = Number.isFinite(timeSec) ? timeSec : 0;
+  return {
+    cameraRotateX: py * MAX_PARALLAX_DEG + 0,
+    cameraRotateY: -px * MAX_PARALLAX_DEG + 0,
+    activeCardY: Math.sin((2 * Math.PI * t) / BREATHE_PERIOD_SEC) * BREATHE_AMPLITUDE_PX + 0,
+    lightShiftX: px * MAX_LIGHT_SHIFT + 0,
+    lightShiftY: -py * MAX_LIGHT_SHIFT + 0,
+  };
+}
+
+/** Gabungkan offset paralaks ke pose kamera desktop tanpa mengubah `poseAt`. */
+export function applyCameraIdleOffset(camera: CameraPose, offset: IdleOffset): CameraPose {
+  if (offset.cameraRotateX === 0 && offset.cameraRotateY === 0) return camera;
+  return {
+    ...camera,
+    rotateX: camera.rotateX + offset.cameraRotateX,
+    rotateY: camera.rotateY + offset.cameraRotateY,
+  };
+}
+
+/** Kartu utama yang sedang disorot cerita pada progress `p`. */
+export function activeCardAt(p: number): ActiveCard {
+  if (p < R.offers.in[0]) return "brief";
+  if (p < R.contract.in[0]) return "offerPicked";
+  if (p < R.preview.in[0]) return "contract";
+  if (p < R.addendum.in[0]) return "preview";
+  if (p < R.invoice.flip[0]) return "addendum";
+  if (p < R.seal.crack[0]) return "invoice";
+  if (p < R.evidence.in[0]) return "preview";
+  return "evidence";
+}
+
+/** Gerak paralaks & napas hanya aktif di desktop, pointer presisi, hero terlihat, dan tab terbuka. */
+export function isIdleActive({
+  variant,
+  finePointer,
+  inView,
+  pageVisible,
+}: {
+  variant: PoseVariant;
+  finePointer: boolean;
+  inView: boolean;
+  pageVisible: boolean;
+}): boolean {
+  return variant === "desktop" && finePointer && inView && pageVisible;
 }

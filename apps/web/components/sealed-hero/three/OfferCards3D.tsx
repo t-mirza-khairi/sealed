@@ -139,6 +139,7 @@ function OfferEnvelope({
   return (
     <PaperCard3D
       box={CARD_BOXES.offers[index]}
+      cardId={index === 1 ? "offerPicked" : undefined}
       pose={OFFER_SELECTORS[index]}
       progress={progress}
       variant={variant}
