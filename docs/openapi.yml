@@ -321,6 +321,32 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/p/{token}/milestones/{milestone_id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Klien]
+      summary: Klien menyetujui Milestone (submitted → approved) dan Tagihannya terbit
+      description: |
+        Milestone konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) wajib memilih
+        satu gambar miliknya lewat `selected_file_id`; Milestone lain mengirim `{}`. Setelah disetujui,
+        Milestone terkunci dan satu Tagihan `unpaid` terbit. Milestone berikutnya tetap bisa dikerjakan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApproveMilestoneBody" }
+      responses:
+        "200":
+          description: Milestone disetujui
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
 components:
   securitySchemes:
     session:
@@ -548,7 +574,7 @@ components:
 
     MilestoneView:
       type: object
-      required: [id, title, percent, status, files]
+      required: [id, title, percent, status, files, selected_file_id, invoices]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
@@ -557,6 +583,30 @@ components:
         files:
           type: array
           items: { $ref: "#/components/schemas/FileView" }
+        selected_file_id:
+          type: [integer, "null"]
+          format: int64
+          description: Gambar konsep yang dipilih Klien saat menyetujui Milestone konsep.
+        invoices:
+          type: array
+          description: Kosong sampai Milestone disetujui.
+          items: { $ref: "#/components/schemas/InvoiceView" }
+
+    InvoiceView:
+      type: object
+      required: [id, amount, status]
+      properties:
+        id: { type: integer, format: int64 }
+        amount: { type: integer, format: int64, description: Rupiah }
+        status: { type: string, enum: [unpaid, paid] }
+
+    ApproveMilestoneBody:
+      type: object
+      properties:
+        selected_file_id:
+          type: [integer, "null"]
+          format: int64
+          description: Wajib untuk Milestone konsep (gambar milik Milestone itu), dilarang untuk Milestone lain.
 
     FileView:
       type: object

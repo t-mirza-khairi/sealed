@@ -41,6 +41,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/api/p/{token}", get(client::get))
         .route("/api/p/{token}/contract/approve", post(client::approve))
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/approve",
+            post(client::approve_milestone),
+        )
 }
 
 /// 8 butir scope Kontrak (dokumen desain bagian 8).
