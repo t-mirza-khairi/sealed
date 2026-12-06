@@ -108,3 +108,17 @@ test("all 22 static WebP poster assets exist and have valid RIFF/WEBP headers", 
     }
   }
 });
+
+test("posters from the contract stage on show full signatures and no pen or stamper; last poster has full hashChain", () => {
+  const contractStep = STEPS.findIndex((s) => s.caption.startsWith("Kontrak"));
+  assert.ok(contractStep > 0, "contract step not found in STEPS");
+  for (let i = contractStep; i < STEPS.length; i++) {
+    const pose = poseAt(posterProgressForStep(i), "mobile");
+    assert.equal(pose.contractSignature.freelancer, 1, `step ${i} freelancer signature incomplete`);
+    assert.equal(pose.contractSignature.client, 1, `step ${i} client signature incomplete`);
+    assert.equal(pose.contractSignature.pen.opacity, 0, `step ${i} poster must not show the pen`);
+    assert.equal(pose.contractStamper.opacity, 0, `step ${i} poster must not show the contract stamper`);
+    assert.equal(pose.invoiceStamper.opacity, 0, `step ${i} poster must not show the Lunas stamper`);
+  }
+  assert.deepEqual(poseAt(posterProgressForStep(STEPS.length - 1), "mobile").hashChain, [1, 1]);
+});
