@@ -23,9 +23,11 @@ Dependensi hero: `three`, `@react-three/fiber`, dan `@react-three/drei` (dimuat 
 Semua waktu ada di `timeline.ts`. Komponen 3D dan `pose.ts` membaca rentang lewat nama, jadi kamu cukup mengubah angkanya di satu tempat.
 
 - **`RANGES`**: rentang gerak per elemen, berupa `[mulai, selesai]` pada progress scroll `p` (0–1). Contohnya `contract.stamp: [0.25, 0.29]`, yaitu stempel Terkunci mendarat di antara 25% dan 29% panjang section.
+- **`restAt`** di tiap `STEPS`: titik saat gerak utama tahap selesai. Titik indikator mendarat di sini, dan kamera desktop diam di bidikan tahap itu dari `restAt` sampai tahap berikutnya.
+- **`DESKTOP_SHOTS`** di `pose.ts`: satu bidikan kamera desktop per tahap (titik fokus, dorongan, sudut). Mobile dan reduced-motion tetap memakai kamera drift lama agar kartu muat di 375px.
 - **`STEPS`**: 11 tahap dengan `captionAt` (ambang ganti caption dan tujuan klik titik indikator) beserta teks caption. Ambang caption terpisah dari rentang gerak.
 - **Panjang total cerita**: diatur tinggi section di `SealedHero.tsx` (700vh di desktop, 550vh di bawah 768px). Section yang lebih tinggi membuat semua tahap lebih lambat tanpa mengubah urutannya.
-- **Rasa spring**: atur `useSpring` di `SealedHero.tsx` (stiffness 120, damping 30, mass 0.4).
+- **Rasa scroll**: progress dibaca langsung dari scroll; kehalusannya hanya dari Lenis (`lib/smooth-scroll.tsx`), tanpa spring kedua.
 
 Setelah mengubah angka, jalankan `npm test`. Beberapa tes sengaja mengunci aturan cerita:
 
@@ -67,6 +69,8 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Amplop Penawaran:** `three/envelope.ts` memuat ukuran amplop (`ENVELOPE`), geometri kantong bertakik dan lidah amplop, serta `slipCenterY`. `CARD_BOXES.offers` adalah badan amplop; slip yang dipilih naik keluar mengikuti `ringOpacity` pose, jadi `RANGES` tidak berubah. Warnanya token `envelope`, `envelopeFlap`, dan `envelopeInner`.
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
+- **Stempel dan segel:** stempel Terkunci dan Lunas memakai tinta biru `stampInk`; segel lilin memakai emboss dua setengah lingkaran logo sealed (`createWaxEmblemGeometry`).
+- **Mode gelap:** hanya ruangan yang gelap (meja, cahaya, bayangan, chip UI). Kertas, amplop, map, dan papan gabus tetap berwarna seperti mode terang, karena benda nyata tidak berubah warna.
 - **Ukuran:** Kontrak dan Addendum memakai rasio A4 di `CARD_BOXES`; struk Pembayaran memanjang ke bawah di `CARD_BOXES.invoice`.
 - **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 - **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.

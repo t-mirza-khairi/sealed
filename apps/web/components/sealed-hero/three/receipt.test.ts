@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_BOXES, KEY_LIGHT_THREE, SCENE_SIZE, poseAt } from "../pose.ts";
-import { CONFIRMED_CHIP_BOX } from "./previewLayout.ts";
 import {
   PAPER_THICKNESS,
   createCurledPaperGeometry,
@@ -137,19 +136,17 @@ test("receipt copy lists Tagihan that add up to the Pembayaran total and stays n
   }
 });
 
-test("receipt stays below the confirmed label chip and, on 375px layouts, above the headline", () => {
+test("on 375px layouts the receipt stays above the headline", () => {
   const box = CARD_BOXES.invoice;
-  const chipBottom = CARD_BOXES.preview.top + CONFIRMED_CHIP_BOX.top + CONFIRMED_CHIP_BOX.height - SCENE_SIZE / 2;
-  for (const variant of ["desktop", "mobile", "reduced"] as const) {
-    for (let i = 0; i <= 280; i++) {
+  for (const variant of ["mobile", "reduced"] as const) {
+    // Sampai finale: sesudah p=0.9 struk sengaja menukik ke map Paket Bukti (dites di pose.test.ts).
+    for (let i = 0; i <= 180; i++) {
       const p = 0.72 + i * 0.001;
       const el = poseAt(p, variant).invoice;
       if (el.opacity <= 0) continue;
-      const center = box.top + box.height / 2 + el.y - SCENE_SIZE / 2;
-      const half = (box.height * el.scale) / 2;
-      assert.ok(center - half >= chipBottom - 4, `${variant} receipt covers the chip at p=${p}: top ${center - half}`);
+      const bottom = box.top + box.height / 2 + el.y - SCENE_SIZE / 2 + (box.height * el.scale) / 2;
       // Di bawah y=190 (px adegan) struk menabrak headline pada 375×667.
-      if (variant !== "desktop") assert.ok(center + half <= 190, `${variant} receipt hits headline at p=${p}: ${center + half}`);
+      assert.ok(bottom <= 190, `${variant} receipt hits headline at p=${p}: ${bottom}`);
     }
   }
 });

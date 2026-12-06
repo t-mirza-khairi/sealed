@@ -28,7 +28,7 @@ export const CARD_BOXES = {
   // Rasio A4; kotak ini ≈ posisi diamnya di desktop saat ter-staples ke Kontrak (lihat `stapledOn`).
   addendum: { left: -253, top: 49, width: 200, height: 283 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
-  // Struk memanjang ke bawah dari tepi atas 70 agar chip label di preview tidak tertutup;
+  // Struk memanjang ke bawah dari tepi atas 70, di bawah chip label di preview;
   // lebar 190 masih memuat satu baris rincian Tagihan.
   invoice: { left: 260, top: 70, width: 190, height: 330 },
   // Map dokumen bertab, di bawah nama file Preview (lihat `three/folder.ts`).
@@ -309,6 +309,106 @@ function stapledOn(contract: ElementPose) {
   };
 }
 
+/** Satu bidikan kamera desktop: titik fokus di adegan (px, relatif pusat), dorongan ke depan, dan sudut pandang. */
+type Shot = { fx: number; fy: number; z: number; rotateX: number; rotateY: number };
+
+/**
+ * Bidikan desktop per tahap, sejajar `STEPS`: kamera membingkai benda yang sedang bercerita.
+ * Kamera bergerak selama gerak tahap (captionAt → restAt) lalu diam sampai tahap berikutnya.
+ */
+export const DESKTOP_SHOTS: readonly Shot[] = [
+  { fx: 0, fy: -80, z: 120, rotateX: 16, rotateY: -22 }, // Brief di papan gabus
+  { fx: 0, fy: 120, z: -40, rotateX: 20, rotateY: -8 }, // tiga amplop Penawaran
+  { fx: 0, fy: -5, z: 110, rotateX: 10, rotateY: -16 }, // Kontrak dan stempel Terkunci
+  { fx: -30, fy: 0, z: 40, rotateX: 12, rotateY: -12 }, // Preview tersegel
+  { fx: 0, fy: -10, z: 200, rotateX: 8, rotateY: -8 }, // pin Permintaan
+  { fx: 70, fy: -80, z: 230, rotateX: 6, rotateY: -14 }, // chip label AI
+  { fx: 60, fy: -70, z: 210, rotateX: 8, rotateY: -10 }, // label dikonfirmasi
+  { fx: -170, fy: 40, z: 90, rotateX: 8, rotateY: 12 }, // Addendum
+  { fx: 120, fy: 50, z: 70, rotateX: 8, rotateY: -16 }, // struk Pembayaran dan stempel Lunas
+  { fx: 20, fy: 30, z: 80, rotateX: 8, rotateY: -8 }, // segel pecah, file asli terbuka
+  { fx: 0, fy: 130, z: 190, rotateX: 22, rotateY: -6 }, // map Paket Bukti
+];
+
+function desktopCamera(p: number): CameraPose {
+  const i = stepAt(p);
+  const from = DESKTOP_SHOTS[Math.max(0, i - 1)];
+  const to = DESKTOP_SHOTS[i];
+  const t = i === 0 ? 1 : sg(p, STEPS[i].captionAt, STEPS[i].restAt);
+  const shot = mix(from, to, t);
+  return {
+    x: -shot.fx + 0, // + 0 membuang -0
+    y: -shot.fy + 0,
+    z: shot.z,
+    rotateX: shot.rotateX,
+    rotateY: shot.rotateY,
+    perspectiveOriginX: 50,
+    perspectiveOriginY: 50,
+  };
+}
+
+/** Preview mundur memberi panggung ke map Paket Bukti. */
+const TUCK: Range = [0.92, 0.985];
+
+/**
+ * Finale ala kartu melayang: dokumen dulu menyebar mengorbit map di kedalaman berbeda (ORBIT),
+ * lalu masuk satu per satu lewat lintasan melengkung (rentang `tuck` per dokumen).
+ */
+const ORBIT: Range = [0.9, 0.94];
+type FolderGather = {
+  tuck: Range;
+  /** Slot orbit relatif ke pusat map (px), kedalaman, dan kemiringannya. */
+  slot: { dx: number; dy: number; z: number; rotateY: number; rotateZ: number };
+};
+export const GATHER = {
+  bundle: { tuck: [0.935, 0.962], slot: { dx: -230, dy: -120, z: -60, rotateY: 18, rotateZ: -8 } },
+  invoice: { tuck: [0.948, 0.975], slot: { dx: 220, dy: -105, z: 130, rotateY: -20, rotateZ: 9 } },
+} as const satisfies Record<string, FolderGather>;
+const GATHER_ARC = 80;
+const GATHER_SCALE = 0.62;
+/** Layar sempit: orbit yang sama tapi lebih rapat agar tetap di atas headline. */
+const MOBILE_ORBIT = { dx: 0.42, dy: 0.55, z: 0.6 } as const;
+
+/** Paruh akhir rentang: dokumen memudar setelah separuh jalan masuk ke map. */
+const secondHalf = ([a, b]: Range): Range => [(a + b) / 2, b];
+
+function tuckIntoFolder<T extends ElementPose>(
+  e: T,
+  box: CardBox,
+  p: number,
+  mobile: boolean,
+  { tuck, slot: baseSlot }: FolderGather,
+): T {
+  let slot: FolderGather["slot"] = baseSlot;
+  const fade = 1 - at(p, secondHalf(tuck));
+  if (mobile) slot = { ...slot, dx: slot.dx * MOBILE_ORBIT.dx, dy: slot.dy * MOBILE_ORBIT.dy, z: slot.z * MOBILE_ORBIT.z };
+  const o = at(p, ORBIT);
+  if (o <= 0) return e;
+  const g = at(p, tuck);
+  const f = CARD_BOXES.evidence;
+  const cx = f.left + f.width / 2 - (box.left + box.width / 2);
+  const cy = f.top + f.height / 2 - (box.top + box.height / 2);
+  // Tahap 1: ke slot orbit di sekitar map.
+  const ox = lerp(e.x, cx + slot.dx, o);
+  const oy = lerp(e.y, cy + slot.dy, o);
+  const oz = lerp(e.z, slot.z, o);
+  const orbitScale = lerp(e.scale, GATHER_SCALE, o);
+  // Tahap 2: menukik ke map, naik dulu (busur z) lalu masuk dengan sedikit mantul pada skala.
+  const z = lerp(oz, 40, g) + Math.sin(Math.PI * g) * GATHER_ARC;
+  const opacity = e.opacity * fade;
+  return {
+    ...e,
+    x: lerp(ox, cx, g),
+    y: lerp(oy, cy, g),
+    z,
+    rotateY: lerp(lerp(e.rotateY, slot.rotateY, o), 0, g),
+    rotateZ: lerp(lerp(e.rotateZ, slot.rotateZ, o), 0, g) + tiltAt(p, tuck, -slot.rotateZ * 1.5),
+    scale: lerp(orbitScale, 0.4, overshootAt(p, tuck)),
+    opacity,
+    shadow: { ...shadowForZ(z), opacity: shadowForZ(z).opacity * opacity },
+  };
+}
+
 /** Hitung pose seluruh elemen adegan pada progress p (0–1). */
 export function poseAt(p: number, variant: PoseVariant = "desktop"): ScenePose {
   return variant === "reduced" ? reducedPoseAt(p) : motionPoseAt(p, variant === "mobile");
@@ -399,15 +499,16 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   // layar sempit tak punya ruang, jadi bundelnya maju ke depan Preview lalu mundur lagi saat Pembayaran datang.
   // Maju dan mundurnya dipadatkan di sepertiga awal rentang, agar lembar tak lama mengiris bidang foto.
   const bundleOut = mobile ? sg(p, ...firstThird(R.addendum.in)) * (1 - sg(p, ...firstThird(R.invoice.flip))) : addendumIn;
-  const contract = element({
+  const contract = tuckIntoFolder(element({
     x: lerp(0, mobile ? -140 : -190, contractAsideMove) + (mobile ? 20 : -90) * bundleOut,
-    y: contractDip,
+    // Di layar sempit bundel yang maju juga naik, agar tidak memotong nama file di bawah Preview.
+    y: contractDip - (mobile ? 22 : 0) * bundleOut,
     z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 140 : 60) * bundleOut,
     rotateY: lerp(0, 14, contractAsideMove),
     rotateZ: tiltAt(p, R.contract.aside, -1.8),
     scale: lerp(0.9, 1, contractInMove) * lerp(1, 0.72, contractAsideMove),
     opacity: contractIn * lerp(1, 0.9, contractBack * (1 - bundleOut)),
-  });
+  }), CARD_BOXES.contract, p, mobile, GATHER.bundle);
   const stapled = stapledOn(contract);
   const previewIn = at(p, R.preview.in);
   const openPillIn = at(p, R.openPill.in);
@@ -435,7 +536,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const evidenceMove = overshootAt(p, R.evidence.in);
 
   return {
-    camera: {
+    camera: mobile ? {
       x: 0,
       y: lerp(0, -40, at(p, R.camera.lift)),
       z: lerp(-24, 24, progress),
@@ -443,7 +544,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       rotateY: lerp(-26, -6, progress),
       perspectiveOriginX: lerp(42, 54, progress),
       perspectiveOriginY: lerp(40, 54, progress),
-    },
+    } : desktopCamera(p),
     hint: { opacity: 1 - at(p, R.hint.out) },
     brief: element({
       // Brief sudah di meja sejak p=0: layar pertama langsung menunjukkan isi cerita.
@@ -465,12 +566,15 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
         x: stapled.x + lerp(mobile ? 55 : 100, 0, addendumMove),
         z: stapled.z + lerp(60, 0, addendumIn),
         rotateZ: tiltAt(p, R.addendum.in, -1.5),
-        opacity: addendumIn,
+        opacity: addendumIn * (1 - at(p, secondHalf(GATHER.bundle.tuck))),
       }),
       approvedOpacity: at(p, R.addendum.approved),
     },
     preview: element({
-      z: lerp(-220, 0, previewIn) + lerp(0, 20, at(p, R.preview.forward)),
+      // Finale: Preview mundur dan naik sedikit agar map Paket Bukti menjadi pusat bingkai.
+      y: lerp(0, -50, at(p, TUCK)),
+      z: lerp(-220, 0, previewIn) + lerp(0, 20, at(p, R.preview.forward)) - lerp(0, 90, at(p, TUCK)),
+      scale: lerp(1, 0.82, at(p, TUCK)),
       opacity: previewIn,
     }),
     watermark: {
@@ -504,7 +608,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       fragments: sealFragments(shattered, shatter),
     },
     invoice: {
-      ...element({
+      ...tuckIntoFolder(element({
         x: mobile ? lerp(-85, -62, invoiceAside) : lerp(0, 70, invoiceAside),
         // Layar 375px: struk diperkecil dan diangkat agar muat di antara chip label dan headline.
         y: invoiceDip - (mobile ? 33 : 0),
@@ -512,7 +616,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
         rotateY: invoiceRotateY,
         scale: mobile ? 0.81 : lerp(1, 0.88, invoiceAside),
         opacity: invoiceFlip > 0 ? 1 : 0,
-      }),
+      }), CARD_BOXES.invoice, p, mobile, GATHER.invoice),
       frontShade: faceShade(invoiceRotateY, 1),
       backShade: faceShade(invoiceRotateY, -1),
     },

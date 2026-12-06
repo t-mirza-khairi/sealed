@@ -17,6 +17,7 @@ import {
 import AddendumCard3D from "./AddendumCard3D";
 import BriefCard3D from "./BriefCard3D";
 import ContractCard3D from "./ContractCard3D";
+import DeskGrid from "./DeskGrid";
 import EvidenceCard3D from "./EvidenceCard3D";
 import { HeroThemeContext } from "./HeroThemeContext";
 import InvoiceCard3D from "./InvoiceCard3D";
@@ -186,6 +187,10 @@ export default function HeroCanvas({
             shadow-bias={-0.0005}
             shadow-normalBias={0.02}
           />
+          {theme.rimLightIntensity > 0 && (
+            <directionalLight position={[-LIGHT_POS[0], -LIGHT_POS[1], LIGHT_POS[2] * 0.4]} color="#cfe4ff" intensity={theme.rimLightIntensity} />
+          )}
+          <DeskGrid z={DESK_SHADOW_Z - 0.01} />
           <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
             <planeGeometry args={[14, 14]} />
             <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
