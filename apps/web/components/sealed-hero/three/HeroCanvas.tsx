@@ -22,7 +22,7 @@ import {
 import AddendumCard3D from "./AddendumCard3D";
 import BriefCard3D from "./BriefCard3D";
 import ContractCard3D from "./ContractCard3D";
-import DeskGrid from "./DeskGrid";
+import DeskSurface3D from "./DeskSurface3D";
 import EvidenceCard3D from "./EvidenceCard3D";
 import { HeroMotionContext, INITIAL_HERO_MOTION, type HeroMotionState } from "./HeroMotionContext";
 import { HeroThemeContext } from "./HeroThemeContext";
@@ -30,10 +30,10 @@ import InvoiceCard3D from "./InvoiceCard3D";
 import OfferCards3D from "./OfferCards3D";
 import PreviewCard3D from "./PreviewCard3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
+import { DESK_SHADOW_Z } from "./deskSurface";
 
 const LIGHT_DISTANCE = 10;
 const LIGHT_POS = keyLightPosition(LIGHT_DISTANCE);
-const DESK_SHADOW_Z = -0.06;
 const SCROLL_IDLE_MS = 180;
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const FINE_POINTER_QUERY = "(pointer: fine)";
@@ -337,7 +337,7 @@ export default function HeroCanvas({
             {theme.rimLightIntensity > 0 && (
               <directionalLight position={[-LIGHT_POS[0], -LIGHT_POS[1], LIGHT_POS[2] * 0.4]} color="#cfe4ff" intensity={theme.rimLightIntensity} />
             )}
-            <DeskGrid z={DESK_SHADOW_Z - 0.01} />
+            <DeskSurface3D />
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
               <planeGeometry args={[14, 14]} />
               <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />

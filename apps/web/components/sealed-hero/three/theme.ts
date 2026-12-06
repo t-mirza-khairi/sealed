@@ -46,8 +46,10 @@ export type HeroTheme = {
   shadowOpacity: number;
   /** Cahaya belakang tanpa bayangan yang memisahkan tepi kertas dari meja gelap. */
   rimLightIntensity: number;
-  gridDot: string;
-  gridOpacity: number;
+  deskGrain: string;
+  deskHighlight: string;
+  coffeeRing: string;
+  coffeeRingOpacity: number;
   paperSheenIntensity: number;
   paperBumpScale: number;
 };
@@ -98,8 +100,10 @@ export const HERO_THEME = {
     keyLightColor: "#ffffff",
     shadowOpacity: 0.26,
     rimLightIntensity: 0,
-    gridDot: "#1d1d1f",
-    gridOpacity: 0.16,
+    deskGrain: "#b8afa3",
+    deskHighlight: "#ffffff",
+    coffeeRing: "#7a5233",
+    coffeeRingOpacity: 0.24,
     paperSheenIntensity: 0.45,
     paperBumpScale: 0.008,
   },
@@ -147,8 +151,10 @@ export const HERO_THEME = {
     keyLightColor: "#ffffff",
     shadowOpacity: 0.42,
     rimLightIntensity: 0.9,
-    gridDot: "#f5f5f7",
-    gridOpacity: 0.1,
+    deskGrain: "#0e0e10",
+    deskHighlight: "#343230",
+    coffeeRing: "#8c623d",
+    coffeeRingOpacity: 0.28,
     paperSheenIntensity: 0.35,
     paperBumpScale: 0.009,
   },
@@ -156,6 +162,9 @@ export const HERO_THEME = {
 
 export const HERO_CSS_COLOR_VARS = [
   ["deskBase", "--hero-desk-base"],
+  ["deskGrain", "--hero-desk-grain"],
+  ["deskHighlight", "--hero-desk-highlight"],
+  ["coffeeRing", "--hero-coffee-ring"],
   ["paper", "--hero-paper"],
   ["paperBorder", "--hero-paper-border"],
   ["paperEdge", "--hero-paper-edge"],

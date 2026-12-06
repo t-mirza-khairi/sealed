@@ -134,3 +134,27 @@ test("AI chip inks, open pill ink, and Kopi Senja preview ink keep WCAG AA >= 4.
   const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);
   assert.ok(previewTitleRatio >= 4.5, `Kopi Senja preview title contrast ${previewTitleRatio.toFixed(2)} < 4.5`);
 });
+
+test("dark desk tokens stay dark while paper remains white, and coffeeRing tokens stay subtle", () => {
+  const light = HERO_THEME.light;
+  const dark = HERO_THEME.dark;
+
+  for (const key of ["deskBase", "deskGrain", "deskHighlight"] as const) {
+    const darkLum = relativeLuminance(dark[key]);
+    const lightLum = relativeLuminance(light[key]);
+    assert.ok(darkLum < 0.05, `dark.${key} luminance ${darkLum.toFixed(4)} >= 0.05`);
+    assert.ok(darkLum < lightLum, `dark.${key} must be darker than light.${key}`);
+  }
+
+  assert.equal(dark.paper.toLowerCase(), "#ffffff");
+  assert.ok(
+    relativeLuminance(dark.paper) > relativeLuminance(dark.deskBase) + 0.8,
+    "dark.paper must stay much lighter than dark.deskBase",
+  );
+
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].coffeeRing, /^#[0-9a-fA-F]{6}$/);
+    const opacity = HERO_THEME[mode].coffeeRingOpacity;
+    assert.ok(opacity > 0 && opacity <= 0.5, `${mode}.coffeeRingOpacity out of (0, 0.5]: ${opacity}`);
+  }
+});
