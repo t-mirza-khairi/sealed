@@ -30,6 +30,14 @@ test("semua rentang valid di dalam 0–1", () => {
   }
 });
 
+test("Kontrak signature ranges sit inside contract.in and finish before Terkunci stamp", () => {
+  const { in: enter, signFreelancer, signClient, stamp } = RANGES.contract;
+  assert.ok(signFreelancer[0] >= enter[0] && signFreelancer[1] <= enter[1]);
+  assert.ok(signClient[0] >= enter[0] && signClient[1] <= enter[1]);
+  assert.ok(signFreelancer[1] < signClient[0]);
+  assert.ok(signClient[1] < stamp[0]);
+});
+
 test("11 tahap dengan ambang caption sesuai brief", () => {
   assert.deepEqual(
     STEPS.map((s) => s.captionAt),

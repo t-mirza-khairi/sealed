@@ -1,16 +1,13 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import {
+  SIGNATURE_SAMPLES,
+  createSignaturePoints,
+  sampleSignaturePoint,
+  signatureDrawCount,
+} from "./signaturePath.ts";
 
-const SAMPLES = 160;
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { sampleSignaturePoint, signatureDrawCount };
 
 /**
  * Goresan tanda tangan prosedural deterministik dari `seed`: garis bersambung dengan beberapa loop
@@ -23,47 +20,18 @@ export function createSignatureGeometry(
   height: number,
   thickness: number,
 ): THREE.BufferGeometry {
-  const rand = mulberry32(seed);
-  const loops = 3 + Math.floor(rand() * 3);
-  const loopR = 0.35 + rand() * 0.25;
-  const phaseA = rand() * Math.PI * 2;
-  const phaseB = rand() * Math.PI * 2;
-  const slant = 0.25 + rand() * 0.2;
-
-  const raw: Array<[number, number]> = [];
-  for (let i = 0; i < SAMPLES; i++) {
-    const t = i / (SAMPLES - 1);
-    const a = t * loops * Math.PI * 2;
-    // Loop kursif: x maju terus tapi mundur sesaat di setiap putaran.
-    const y = Math.sin(a + phaseA) * (0.6 + 0.4 * Math.sin(t * Math.PI)) + 0.25 * Math.sin(t * 7 + phaseB);
-    const x = t * loops * 1.6 - loopR * Math.cos(a + phaseA) + y * slant;
-    raw.push([x, y]);
-  }
-
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const [x, y] of raw) {
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-  }
+  const pts = createSignaturePoints(seed, width, height, thickness);
   const half = thickness / 2;
-  const sx = (width - thickness) / Math.max(1e-6, maxX - minX);
-  const sy = (height - thickness) / Math.max(1e-6, maxY - minY);
-  const pts = raw.map(([x, y]) => [(x - minX) * sx - width / 2 + half, (y - minY) * sy - height / 2 + half] as const);
 
-  const positions = new Float32Array(SAMPLES * 2 * 3);
-  const uvs = new Float32Array(SAMPLES * 2 * 2);
-  for (let i = 0; i < SAMPLES; i++) {
+  const positions = new Float32Array(SIGNATURE_SAMPLES * 2 * 3);
+  const uvs = new Float32Array(SIGNATURE_SAMPLES * 2 * 2);
+  for (let i = 0; i < SIGNATURE_SAMPLES; i++) {
     const prev = pts[Math.max(0, i - 1)];
-    const next = pts[Math.min(SAMPLES - 1, i + 1)];
+    const next = pts[Math.min(SIGNATURE_SAMPLES - 1, i + 1)];
     const dx = next[0] - prev[0];
     const dy = next[1] - prev[1];
     const len = Math.hypot(dx, dy) || 1;
-    const t = i / (SAMPLES - 1);
+    const t = i / (SIGNATURE_SAMPLES - 1);
     // Tekanan pena: tipis di awal dan akhir goresan.
     const w = half * (0.35 + 0.65 * Math.sin(Math.PI * t));
     const nx = (-dy / len) * w;
@@ -73,7 +41,7 @@ export function createSignatureGeometry(
   }
 
   const index: number[] = [];
-  for (let i = 0; i < SAMPLES - 1; i++) {
+  for (let i = 0; i < SIGNATURE_SAMPLES - 1; i++) {
     const a = i * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
@@ -83,4 +51,39 @@ export function createSignatureGeometry(
   geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   geom.setIndex(index);
   return geom;
+}
+
+const PEN_NIB_PROFILE: readonly (readonly [number, number])[] = [
+  [0.002, 0],
+  [0.01, 0.04],
+  [0.02, 0.1],
+  [0.024, 0.13],
+  [0.024, 0.15],
+];
+
+const PEN_BARREL_PROFILE: readonly (readonly [number, number])[] = [
+  [0.024, 0.15],
+  [0.026, 0.22],
+  [0.026, 0.48],
+  [0.023, 0.53],
+  [0.015, 0.55],
+  [0, 0.56],
+];
+
+/**
+ * Pena kecil prosedural dengan ujung mata pena tepat di titik asal `(0, 0, 0)` dan badan menjulur ke `+y`.
+ * Group 0 = ujung & leher pena, group 1 = badan & tutup pena.
+ */
+export function createPenGeometry(length = 0.56, radius = 0.026): THREE.BufferGeometry {
+  const rScale = radius / 0.026;
+  const yScale = length / 0.56;
+  const toVecs = (profile: ReadonlyArray<readonly [number, number]>) =>
+    profile.map(([r, y]) => new THREE.Vector2(r * rScale, y * yScale));
+
+  const nib = new THREE.LatheGeometry(toVecs(PEN_NIB_PROFILE), 24);
+  const barrel = new THREE.LatheGeometry(toVecs(PEN_BARREL_PROFILE), 24);
+  const merged = mergeGeometries([nib, barrel], true);
+  nib.dispose();
+  barrel.dispose();
+  return merged;
 }

@@ -136,6 +136,7 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       elementToThree(s.offers[2], CARD_BOXES.offers[2]),
       elementToThree(s.contract, CARD_BOXES.contract),
       elementToThree(s.contractStamp),
+      elementToThree(s.contractSignature.pen),
       elementToThree(s.addendum, CARD_BOXES.addendum),
       elementToThree(s.preview, CARD_BOXES.preview),
       elementToThree(s.openPill),
@@ -662,6 +663,7 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ...s.offers.map((o, i) => [`offers[${i}]`, o] as const),
     ["contract", s.contract],
     ["contractStamp", s.contractStamp],
+    ["contractSignature.pen", s.contractSignature.pen],
     ["addendum", s.addendum],
     ["preview", s.preview],
     ["openPill", s.openPill],
@@ -995,3 +997,76 @@ test("picked slip never rises over the Brief on screen while both are readable",
     }
   }
 });
+
+test("Kontrak signatures draw progressively and finish before Terkunci stamp", () => {
+  for (const variant of ["desktop", "mobile"] as const) {
+    assert.equal(poseAt(0, variant).contractSignature.freelancer, 0);
+    assert.equal(poseAt(0, variant).contractSignature.client, 0);
+    assert.equal(poseAt(RANGES.contract.in[0], variant).contractSignature.freelancer, 0);
+    assert.equal(poseAt(RANGES.contract.in[0], variant).contractSignature.client, 0);
+
+    let prevF = 0;
+    let prevC = 0;
+    for (let i = 0; i <= 200; i++) {
+      const p = i / 200;
+      const sig = poseAt(p, variant).contractSignature;
+      assert.ok(sig.freelancer >= prevF, `${variant} freelancer regressed at p=${p}`);
+      assert.ok(sig.client >= prevC, `${variant} client regressed at p=${p}`);
+      prevF = sig.freelancer;
+      prevC = sig.client;
+    }
+
+    for (const p of [0.2495, RANGES.contract.stamp[0], 0.3, 1]) {
+      const sig = poseAt(p, variant).contractSignature;
+      assert.equal(sig.freelancer, 1, `${variant} freelancer not 1 at p=${p}`);
+      assert.equal(sig.client, 1, `${variant} client not 1 at p=${p}`);
+    }
+  }
+});
+
+test("Kontrak signature pen writes Freelancer then Klien, lifts on hop, disappears before stamp, and fits 375px", () => {
+  for (const p of [0, RANGES.contract.in[0], RANGES.contract.stamp[0], 0.3, 1]) {
+    assert.equal(poseAt(p).contractSignature.pen.opacity, 0, `pen must be hidden at p=${p}`);
+  }
+
+  const writingFreelancer = poseAt(0.217).contractSignature.pen;
+  const hopping = poseAt(0.2275).contractSignature.pen;
+  const writingClient = poseAt(0.237).contractSignature.pen;
+
+  assert.ok(writingFreelancer.opacity > 0.9, `pen visible while writing Freelancer: ${writingFreelancer.opacity}`);
+  assert.ok(writingFreelancer.x < 0, `Freelancer signature is on left column: ${writingFreelancer.x}`);
+  assert.ok(hopping.z > 0, `pen lifts during hop: z=${hopping.z}`);
+  assert.ok(writingClient.opacity > 0.9, `pen visible while writing Klien: ${writingClient.opacity}`);
+  assert.ok(writingClient.x > 0, `Klien signature is on right column: ${writingClient.x}`);
+
+  for (const p of [0.208, 0.217, 0.2275, 0.237, 0.246]) {
+    const s = poseAt(p, "mobile");
+    const pen = s.contractSignature.pen;
+    const tipX = projectCornerX(
+      CARD_BOXES.contract.width / 2 + pen.x,
+      CARD_BOXES.contract.height / 2 + pen.y,
+      CARD_BOXES.contract,
+      s.contract,
+      s.camera,
+    );
+    assert.ok(tipX >= 0 && tipX <= MOBILE_VIEWPORT_WIDTH, `mobile pen tip overflows 375px at p=${p}: ${tipX}`);
+  }
+});
+
+test("reverse scroll erases Kontrak signatures identically to forward scroll", () => {
+  const points = [0.18, 0.2, 0.208, 0.215, 0.226, 0.2275, 0.232, 0.246, 0.25, 0.28];
+  const recorded = points.map((p) => poseAt(p).contractSignature);
+  for (let i = points.length - 1; i >= 0; i--) {
+    assert.deepEqual(poseAt(points[i]).contractSignature, recorded[i]);
+  }
+});
+
+test("reduced variant shows full Kontrak signatures without pen", () => {
+  for (const p of SAMPLES) {
+    const sig = poseAt(p, "reduced").contractSignature;
+    assert.equal(sig.freelancer, 1, `reduced freelancer must be 1 at p=${p}`);
+    assert.equal(sig.client, 1, `reduced client must be 1 at p=${p}`);
+    assert.equal(sig.pen.opacity, 0, `reduced pen must be hidden at p=${p}`);
+  }
+});
+

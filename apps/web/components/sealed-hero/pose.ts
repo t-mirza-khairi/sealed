@@ -1,3 +1,9 @@
+import {
+  CONTRACT_SIGNATURE_LAYOUT,
+  createSignaturePoints,
+  sampleSignaturePoint,
+} from "./three/signaturePath.ts";
+import { CONTRACT_CONTENT } from "./three/stageCopy.ts";
 import { RANGES as R, STEPS, at, clamp01, lerp, sg, stepAt, type Range } from "./timeline.ts";
 
 const K = 1 / Math.sqrt(3);
@@ -104,6 +110,12 @@ export type SealPose = {
   fragments: readonly ElementPose[];
 };
 
+export type ContractSignaturePose = {
+  freelancer: number;
+  client: number;
+  pen: ElementPose;
+};
+
 export type ScenePose = {
   camera: CameraPose;
   hint: { opacity: number };
@@ -111,6 +123,7 @@ export type ScenePose = {
   offers: readonly [OfferPose, OfferPose, OfferPose];
   contract: ElementPose;
   contractStamp: ElementPose;
+  contractSignature: ContractSignaturePose;
   addendum: ElementPose & { approvedOpacity: number };
   preview: ElementPose;
   watermark: { opacity: number; blur: number };
@@ -324,12 +337,81 @@ function withoutBlur<T>(v: T): T {
   ) as T;
 }
 
+const CONTRACT_SIG_POINTS = CONTRACT_CONTENT.signatures.map((s) =>
+  createSignaturePoints(
+    s.seed,
+    CONTRACT_SIGNATURE_LAYOUT.width,
+    CONTRACT_SIGNATURE_LAYOUT.height,
+    CONTRACT_SIGNATURE_LAYOUT.stroke,
+  ),
+);
+
+function signatureTipCss(index: 0 | 1, progress: number): readonly [number, number] {
+  const [sx, sy] = sampleSignaturePoint(CONTRACT_SIG_POINTS[index], progress);
+  return [CONTRACT_SIGNATURE_LAYOUT.columns[index] + sx, CONTRACT_SIGNATURE_LAYOUT.y - sy] as const;
+}
+
+const PEN_FADE_RANGE = 0.0035;
+const PEN_LIFT_PX = 16;
+const PEN_HOP_LIFT_PX = 14;
+
+function contractSignaturePose(p: number): ContractSignaturePose {
+  const [fStart, fEnd] = R.contract.signFreelancer;
+  const [cStart, cEnd] = R.contract.signClient;
+  const freelancer = at(p, R.contract.signFreelancer);
+  const client = at(p, R.contract.signClient);
+  const penIn = sg(p, fStart - PEN_FADE_RANGE, fStart);
+  const penOut = sg(p, cEnd, cEnd + PEN_FADE_RANGE);
+  const penOpacity = penIn * (1 - penOut);
+
+  let x: number;
+  let y: number;
+  let z = 0;
+  let wobble = 0;
+
+  if (p < fStart) {
+    [x, y] = signatureTipCss(0, 0);
+    z = lerp(PEN_LIFT_PX, 0, penIn);
+  } else if (p <= fEnd || (p >= cStart && p <= cEnd)) {
+    const activeIndex: 0 | 1 = p <= fEnd ? 0 : 1;
+    const activeProgress = activeIndex === 0 ? freelancer : client;
+    [x, y] = signatureTipCss(activeIndex, activeProgress);
+    wobble = 3 * Math.sin(activeProgress * Math.PI * 6);
+  } else if (p < cStart) {
+    const hop = sg(p, fEnd, cStart);
+    const from = signatureTipCss(0, 1);
+    const to = signatureTipCss(1, 0);
+    x = lerp(from[0], to[0], hop);
+    y = lerp(from[1], to[1], hop);
+    z = PEN_HOP_LIFT_PX * Math.sin(Math.PI * hop);
+  } else {
+    [x, y] = signatureTipCss(1, 1);
+    z = lerp(0, PEN_LIFT_PX, penOut);
+  }
+
+  return {
+    freelancer,
+    client,
+    pen: element({ x, y, z, rotateX: -54, rotateZ: 26 + wobble, opacity: penOpacity }),
+  };
+}
+
 /** Pose akhir tahap i: pose gerak tepat saat tahap berikutnya dimulai, tanpa blur dan fragmen. */
 function settledPose(step: number): ScenePose {
   // shortcut: reduced selalu memakai tata letak mobile agar muat di 375px; pisahkan bila desktop terasa sempit
   const s = withoutBlur(motionPoseAt(STEPS[step].settleAt ?? STEPS[step + 1]?.captionAt ?? 1, true));
-  return { ...s, seal: { ...s.seal, fragments: s.seal.fragments.map(hidden) } };
+  return {
+    ...s,
+    contractSignature: REDUCED_SIGNATURE,
+    seal: { ...s.seal, fragments: s.seal.fragments.map(hidden) },
+  };
 }
+
+const REDUCED_SIGNATURE: ContractSignaturePose = {
+  freelancer: 1,
+  client: 1,
+  pen: hidden(element({})),
+};
 
 /** Lebar crossfade (dalam p) tepat sebelum caption tahap berikutnya, agar klik titik mendarat di tahap yang sudah utuh. */
 const CROSSFADE = 0.02;
@@ -366,6 +448,7 @@ function reducedPoseAt(p: number): ScenePose {
     offers: [fade(a.offers[0], b.offers[0], t), fade(a.offers[1], b.offers[1], t), fade(a.offers[2], b.offers[2], t)],
     contract: fade(a.contract, b.contract, t),
     contractStamp: fade(a.contractStamp, b.contractStamp, t),
+    contractSignature: REDUCED_SIGNATURE,
     addendum: fade(a.addendum, b.addendum, t),
     preview: fade(a.preview, b.preview, t),
     watermark: mix(a.watermark, b.watermark, t),
@@ -457,6 +540,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       opacity: contractStamp,
       blur: 1.5 * contractHit,
     }),
+    contractSignature: contractSignaturePose(p),
     addendum: {
       ...element({
         ...stapled,
