@@ -22,6 +22,7 @@ import {
   activeCardAt,
   applyCameraIdleOffset,
   isIdleActive,
+  stamperContactAt,
   type CameraPose,
   type CardBox,
   type ElementPose,
@@ -147,6 +148,7 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       elementToThree(s.contract, CARD_BOXES.contract),
       elementToThree(s.contractStamp),
       elementToThree(s.contractSignature.pen),
+      elementToThree(s.contractStamper),
       elementToThree(s.addendum, CARD_BOXES.addendum),
       elementToThree(s.preview, CARD_BOXES.preview),
       elementToThree(s.openPill),
@@ -156,6 +158,7 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       ...s.seal.fragments.map((f) => elementToThree(f)),
       elementToThree(s.invoice, CARD_BOXES.invoice),
       elementToThree(s.invoiceStamp),
+      elementToThree(s.invoiceStamper),
       elementToThree(s.evidence, CARD_BOXES.evidence),
     ];
     for (const tp of threePoses) {
@@ -218,8 +221,8 @@ test("wax seal stays intact before .78, cracks in .78-.81, shatters into 5-7 fra
 
 test("stamp impact dips the card 1–2px at the hit, bounces back, with motion blur only around impact", () => {
   const cases = [
-    { impact: RANGES.contract.stamp[1], card: "contract", stamp: "contractStamp" },
-    { impact: RANGES.invoice.stamp[1], card: "invoice", stamp: "invoiceStamp" },
+    { impact: stamperContactAt(RANGES.contract.stamper), card: "contract", stamp: "contractStamp" },
+    { impact: stamperContactAt(RANGES.invoice.stamper), card: "invoice", stamp: "invoiceStamp" },
   ] as const;
 
   for (const { impact, card, stamp } of cases) {
@@ -677,6 +680,7 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ["contract", s.contract],
     ["contractStamp", s.contractStamp],
     ["contractSignature.pen", s.contractSignature.pen],
+    ["contractStamper", s.contractStamper],
     ["addendum", s.addendum],
     ["preview", s.preview],
     ["openPill", s.openPill],
@@ -685,6 +689,7 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ["confirmedChip", s.confirmedChip],
     ["invoice", s.invoice],
     ["invoiceStamp", s.invoiceStamp],
+    ["invoiceStamper", s.invoiceStamper],
     ["evidence", s.evidence],
   ];
 }
@@ -967,24 +972,31 @@ test("Three.js projection matches CSS and keeps stage 2-3 offers and contract wi
 });
 
 test("elementToThree maps contractStamp landing and contract impact dip/rebound", () => {
-  const start = elementToThree(poseAt(RANGES.contract.stamp[0]).contractStamp);
-  const mid = elementToThree(poseAt(0.27).contractStamp);
-  const landed = elementToThree(poseAt(RANGES.contract.stamp[1]).contractStamp);
+  const contactAt = stamperContactAt(RANGES.contract.stamper);
+  const before = elementToThree(poseAt(RANGES.contract.stamper[0]).contractStamp);
+  const atContact = elementToThree(poseAt(contactAt).contractStamp);
+  const after = elementToThree(poseAt(RANGES.contract.stamper[1]).contractStamp);
 
-  assert.equal(start.opacity, 0);
-  assert.ok(Math.abs(start.scale - 1.8) < 1e-9);
-  assert.ok(mid.opacity > 0 && mid.opacity < 1);
-  assert.ok(mid.scale > 1 && mid.scale < 1.8);
-  assert.equal(landed.opacity, 1);
-  assert.equal(landed.scale, 1);
-  assert.ok(Math.abs(landed.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
+  assert.equal(before.opacity, 0);
+  assert.equal(before.scale, 1);
+  assert.equal(atContact.opacity, 0);
+  assert.equal(atContact.scale, 1);
+  assert.equal(after.opacity, 1);
+  assert.equal(after.scale, 1);
+  assert.ok(Math.abs(after.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
 
-  const restY = elementToThree(poseAt(0.285).contract, CARD_BOXES.contract).position[1];
-  const hitY = elementToThree(poseAt(RANGES.contract.stamp[1]).contract, CARD_BOXES.contract).position[1];
+  const stamperHit = elementToThree(poseAt(contactAt).contractStamper);
+  const stamperEnd = elementToThree(poseAt(RANGES.contract.stamper[1]).contractStamper);
+  assert.equal(stamperHit.position[2], 0);
+  assert.equal(stamperHit.opacity, 1);
+  assert.equal(stamperEnd.opacity, 0);
+
+  const restY = elementToThree(poseAt(contactAt - 0.005).contract, CARD_BOXES.contract).position[1];
+  const hitY = elementToThree(poseAt(contactAt).contract, CARD_BOXES.contract).position[1];
   assert.ok(hitY < restY, `contract must dip downward in Y-up at impact: hitY=${hitY}, restY=${restY}`);
 
   const reboundYs = Array.from({ length: 15 }, (_, i) =>
-    elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
+    elementToThree(poseAt(contactAt + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
   );
   assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
 });
@@ -1033,6 +1045,33 @@ test("Kontrak signatures draw progressively and finish before Terkunci stamp", (
       const sig = poseAt(p, variant).contractSignature;
       assert.equal(sig.freelancer, 1, `${variant} freelancer not 1 at p=${p}`);
       assert.equal(sig.client, 1, `${variant} client not 1 at p=${p}`);
+    }
+  }
+});
+
+test("ink stays hidden before rubber stamper touches paper and never scales down from oversized", () => {
+  const cases = [
+    { range: RANGES.contract.stamper, stampKey: "contractStamp" },
+    { range: RANGES.invoice.stamper, stampKey: "invoiceStamp" },
+  ] as const;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const { range, stampKey } of cases) {
+      const contactAt = stamperContactAt(range);
+      const liftAt = range[0] + (range[1] - range[0]) * 0.56;
+
+      for (const p of SAMPLES) {
+        const stamp = poseAt(p, variant)[stampKey];
+        assert.equal(stamp.scale, 1, `${variant} ${stampKey} must keep scale=1 at p=${p}`);
+        if (p < contactAt) {
+          assert.equal(stamp.opacity, 0, `${variant} ${stampKey} visible before contact at p=${p}`);
+        }
+        if (p >= liftAt) {
+          assert.equal(stamp.opacity, 1, `${variant} ${stampKey} incomplete at lift p=${p}`);
+        }
+      }
+      assert.equal(poseAt(contactAt - 0.0005, variant)[stampKey].opacity, 0);
+      assert.equal(poseAt(contactAt, variant)[stampKey].opacity, 0);
     }
   }
 });
@@ -1232,4 +1271,55 @@ test("finale on mobile orbits closer to the folder than on desktop, then fades d
   const mid = poseAt(GATHER.bundle.tuck[1], "mobile");
   assert.equal(mid.contract.opacity, 0);
   assert.ok(mid.invoice.opacity > 0, "invoice still visible after the bundle has faded");
+});
+
+test("rubber stamper descends to paper, holds contact, and lifts out of frame", () => {
+  const cases = [
+    { range: RANGES.contract.stamper, key: "contractStamper", stepEnd: 0.3 },
+    { range: RANGES.invoice.stamper, key: "invoiceStamper", stepEnd: 0.77 },
+  ] as const;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const { range, key, stepEnd } of cases) {
+      const [a, b] = range;
+      const contactAt = stamperContactAt(range);
+      const liftAt = a + (b - a) * 0.56;
+
+      for (const p of [0, a, b, stepEnd, 1, ...SAMPLES.filter((v) => v <= a || v >= b)]) {
+        assert.equal(poseAt(p, variant)[key].opacity, 0, `${variant} ${key} visible outside range at p=${p}`);
+      }
+
+      const descent = Array.from({ length: 10 }, (_, i) => a + ((contactAt - a) * (i + 1)) / 10).map(
+        (p) => poseAt(p, variant)[key].z,
+      );
+      for (let i = 1; i < descent.length; i++) {
+        assert.ok(descent[i] <= descent[i - 1], `${variant} ${key} must descend monotonically`);
+      }
+      assert.equal(descent[descent.length - 1], 0);
+
+      for (const p of [contactAt, (contactAt + liftAt) / 2, liftAt]) {
+        const s = poseAt(p, variant)[key];
+        assert.equal(s.z, 0, `${key} must stay on paper during press at p=${p}`);
+        assert.equal(s.opacity, 1, `${key} must stay opaque during press at p=${p}`);
+      }
+
+      const midLift = poseAt((liftAt + b) / 2, variant)[key];
+      assert.ok(midLift.z > 0, `${key} must lift off paper`);
+      assert.equal(poseAt(b, variant)[key].opacity, 0);
+    }
+  }
+});
+
+test("reduced variant omits rubber stamper and shows final ink stamps", () => {
+  for (const p of SAMPLES) {
+    const s = poseAt(p, "reduced");
+    assert.equal(s.contractStamper.opacity, 0, `reduced contractStamper visible at p=${p}`);
+    assert.equal(s.invoiceStamper.opacity, 0, `reduced invoiceStamper visible at p=${p}`);
+  }
+  const contractStep = poseAt(STEPS[2].captionAt, "reduced");
+  assert.equal(contractStep.contractStamp.opacity, 1);
+  assert.equal(contractStep.contractStamp.scale, 1);
+  const paidStep = poseAt(STEPS[8].captionAt, "reduced");
+  assert.equal(paidStep.invoiceStamp.opacity, 1);
+  assert.equal(paidStep.invoiceStamp.scale, 1);
 });

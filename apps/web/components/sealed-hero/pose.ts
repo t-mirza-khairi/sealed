@@ -125,6 +125,7 @@ export type ScenePose = {
   contract: ElementPose;
   contractStamp: ElementPose;
   contractSignature: ContractSignaturePose;
+  contractStamper: ElementPose;
   addendum: ElementPose & { approvedOpacity: number };
   preview: ElementPose;
   watermark: { opacity: number; blur: number };
@@ -136,6 +137,7 @@ export type ScenePose = {
   /** Shading per sisi: >0 lebih gelap, <0 lebih terang dari kartu yang menghadap lurus ke depan. */
   invoice: ElementPose & { frontShade: number; backShade: number };
   invoiceStamp: ElementPose;
+  invoiceStamper: ElementPose;
   evidence: ElementPose;
 };
 
@@ -252,8 +254,16 @@ function sealFragments(shattered: boolean, u: number): readonly ElementPose[] {
 /** Lebar jendela hantaman stempel (dalam p) di kedua sisi momen hantaman. */
 const IMPACT_WINDOW = 0.012;
 
-/** 1 tepat saat stempel menghantam (akhir rentangnya), turun halus ke 0 di tepi jendela. */
-const impactAt = (p: number, [, hitAt]: Range) => 1 - sg(Math.abs(p - hitAt), 0, IMPACT_WINDOW);
+/** Fraksi rentang karet stempel: 0→CONTACT turun, CONTACT→LIFT menekan, LIFT→1 terangkat keluar. */
+const STAMPER_CONTACT = 0.4;
+const STAMPER_LIFT = 0.56;
+const STAMPER_INK_TRANSFER = 0.08;
+
+/** Titik progress p tepat saat karet stempel menyentuh kertas. */
+export const stamperContactAt = ([a, b]: Range): number => a + (b - a) * STAMPER_CONTACT;
+
+/** 1 tepat saat stempel menghantam, turun halus ke 0 di tepi jendela. */
+const impactAt = (p: number, hitAt: number) => 1 - sg(Math.abs(p - hitAt), 0, IMPACT_WINDOW);
 
 const OVERSHOOT = 7.5; // puncak ~1.05 di u = 0.8, turunan 0 di u = 0 dan u = 1
 
@@ -269,10 +279,95 @@ function tiltAt(p: number, [a, b]: Range, maxDeg: number): number {
 }
 
 /** Turunnya kartu (px) akibat hantaman: 2px tepat saat stempel mendarat, memantul sedikit ke atas, lalu diam. */
-function dipAt(p: number, [, hitAt]: Range): number {
+function dipAt(p: number, hitAt: number): number {
   const u = (p - hitAt) / IMPACT_WINDOW;
   if (u < 0 || u >= 1) return 0;
   return 2 * Math.cos(1.5 * Math.PI * u) * (1 - u);
+}
+
+/** Pose karet stempel 3D: turun dari kanan atas ke kertas (z=0), menekan, lalu terangkat keluar bingkai. */
+function stamperPose(p: number, [a, b]: Range, restRotateZ: number): ElementPose {
+  if (p <= a) {
+    return element({
+      x: 24,
+      y: -48,
+      z: 170,
+      rotateX: -12,
+      rotateY: 8,
+      rotateZ: restRotateZ + 10,
+      opacity: 0,
+      shadow: shadowFromZ(170, 0),
+    });
+  }
+  if (p >= b) {
+    return element({
+      x: 36,
+      y: -72,
+      z: 210,
+      rotateX: -16,
+      rotateY: 12,
+      rotateZ: restRotateZ + 14,
+      opacity: 0,
+      shadow: shadowFromZ(210, 0),
+    });
+  }
+  const contactAt = stamperContactAt([a, b]);
+  const liftAt = a + (b - a) * STAMPER_LIFT;
+  const u = (p - a) / (b - a);
+  if (p < contactAt) {
+    const d = (p - a) / (contactAt - a);
+    const e = d * d;
+    const z = lerp(170, 0, e);
+    const opacity = sg(u, 0, 0.12);
+    return element({
+      x: lerp(24, 0, e),
+      y: lerp(-48, 0, e),
+      z,
+      rotateX: lerp(-12, 0, e),
+      rotateY: lerp(8, 0, e),
+      rotateZ: lerp(restRotateZ + 10, restRotateZ, e),
+      opacity,
+      shadow: shadowFromZ(z, opacity),
+    });
+  }
+  if (p <= liftAt) {
+    return element({
+      rotateZ: restRotateZ,
+      opacity: 1,
+      shadow: shadowFromZ(0, 1),
+    });
+  }
+  const liftT = (p - liftAt) / (b - liftAt);
+  const e = liftT * liftT * (3 - 2 * liftT);
+  const z = lerp(0, 210, e);
+  const opacity = 1 - sg(u, 0.84, 1);
+  return element({
+    x: lerp(0, 36, e),
+    y: lerp(0, -72, e),
+    z,
+    rotateX: lerp(0, -16, e),
+    rotateY: lerp(0, 12, e),
+    rotateZ: lerp(restRotateZ, restRotateZ + 14, e),
+    opacity,
+    shadow: shadowFromZ(z, opacity),
+  });
+}
+
+/** Hitung pose tinta, karet stempel, dan dip kartu yang tersinkron saat karet menyentuh kertas. */
+function stampPairPose(p: number, range: Range, restRotateZ: number) {
+  const contactAt = stamperContactAt(range);
+  const inkEnd = contactAt + (range[1] - range[0]) * STAMPER_INK_TRANSFER;
+  const hit = impactAt(p, contactAt);
+  return {
+    dip: dipAt(p, contactAt),
+    stamp: element({
+      rotateZ: restRotateZ,
+      scale: 1,
+      opacity: sg(p, contactAt, inkEnd),
+      blur: 1.5 * hit,
+    }),
+    stamper: stamperPose(p, range, restRotateZ),
+  };
 }
 
 const PIN_REST_Z = 6;
@@ -497,13 +592,15 @@ function contractSignaturePose(p: number): ContractSignaturePose {
   };
 }
 
-/** Pose akhir tahap i: pose gerak tepat saat tahap berikutnya dimulai, tanpa blur dan fragmen. */
+/** Pose akhir tahap i: pose gerak tepat saat tahap berikutnya dimulai, tanpa blur, fragmen, tanda tangan berjalan, dan karet stempel. */
 function settledPose(step: number): ScenePose {
   // shortcut: reduced selalu memakai tata letak mobile agar muat di 375px; pisahkan bila desktop terasa sempit
   const s = withoutBlur(motionPoseAt(STEPS[step].settleAt ?? STEPS[step + 1]?.captionAt ?? 1, true));
   return {
     ...s,
     contractSignature: REDUCED_SIGNATURE,
+    contractStamper: hidden(s.contractStamper),
+    invoiceStamper: hidden(s.invoiceStamper),
     seal: { ...s.seal, fragments: s.seal.fragments.map(hidden) },
   };
 }
@@ -550,6 +647,7 @@ function reducedPoseAt(p: number): ScenePose {
     contract: fade(a.contract, b.contract, t),
     contractStamp: fade(a.contractStamp, b.contractStamp, t),
     contractSignature: REDUCED_SIGNATURE,
+    contractStamper: fade(a.contractStamper, b.contractStamper, t),
     addendum: fade(a.addendum, b.addendum, t),
     preview: fade(a.preview, b.preview, t),
     watermark: mix(a.watermark, b.watermark, t),
@@ -560,6 +658,7 @@ function reducedPoseAt(p: number): ScenePose {
     seal: mix(a.seal, b.seal, t),
     invoice: fade(a.invoice, b.invoice, t),
     invoiceStamp: fade(a.invoiceStamp, b.invoiceStamp, t),
+    invoiceStamper: fade(a.invoiceStamper, b.invoiceStamper, t),
     evidence: fade(a.evidence, b.evidence, t),
   };
 }
@@ -572,9 +671,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const contractInMove = overshootAt(p, R.contract.in);
   const contractBack = at(p, R.contract.aside);
   const contractAsideMove = overshootAt(p, R.contract.aside);
-  const contractStamp = at(p, R.contract.stamp);
-  const contractHit = impactAt(p, R.contract.stamp);
-  const contractDip = dipAt(p, R.contract.stamp);
+  const contractSeal = stampPairPose(p, R.contract.stamper, -6);
 
   const addendumIn = at(p, R.addendum.in);
   const addendumMove = overshootAt(p, R.addendum.in);
@@ -585,7 +682,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const contract = tuckIntoFolder(element({
     x: lerp(0, mobile ? -140 : -190, contractAsideMove) + (mobile ? 20 : -90) * bundleOut,
     // Di layar sempit bundel yang maju juga naik, agar tidak memotong nama file di bawah Preview.
-    y: contractDip - (mobile ? 22 : 0) * bundleOut,
+    y: contractSeal.dip - (mobile ? 22 : 0) * bundleOut,
     z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 140 : 60) * bundleOut,
     rotateY: lerp(0, 14, contractAsideMove),
     rotateZ: tiltAt(p, R.contract.aside, -1.8),
@@ -610,9 +707,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
 
   const invoiceFlip = at(p, R.invoice.flip);
   const invoiceRotateY = lerp(180, 0, overshootAt(p, R.invoice.flip));
-  const invoiceStamp = at(p, R.invoice.stamp);
-  const invoiceHit = impactAt(p, R.invoice.stamp);
-  const invoiceDip = dipAt(p, R.invoice.stamp);
+  const invoiceSeal = stampPairPose(p, R.invoice.stamper, -12);
   // Tagihan menyingkir ke kanan sebelum segel retak, agar retakan tidak tertutup kartu.
   const invoiceAside = at(p, R.invoice.aside);
   const evidenceIn = at(p, R.evidence.in);
@@ -636,13 +731,9 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
     }),
     offers: [offerPose(p, false, mobile ? 62 : 0), offerPose(p, true), offerPose(p, false, mobile ? -62 : 0)],
     contract,
-    contractStamp: element({
-      rotateZ: -6,
-      scale: lerp(1.8, 1, contractStamp),
-      opacity: contractStamp,
-      blur: 1.5 * contractHit,
-    }),
+    contractStamp: contractSeal.stamp,
     contractSignature: contractSignaturePose(p),
+    contractStamper: contractSeal.stamper,
     addendum: {
       ...element({
         ...stapled,
@@ -695,7 +786,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       ...tuckIntoFolder(element({
         x: mobile ? lerp(-85, -62, invoiceAside) : lerp(0, 70, invoiceAside),
         // Layar 375px: struk diperkecil dan diangkat agar muat di antara chip label dan headline.
-        y: invoiceDip - (mobile ? 33 : 0),
+        y: invoiceSeal.dip - (mobile ? 33 : 0),
         z: lerp(90, 60, invoiceAside),
         rotateY: invoiceRotateY,
         scale: mobile ? 0.81 : lerp(1, 0.88, invoiceAside),
@@ -704,12 +795,8 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       frontShade: faceShade(invoiceRotateY, 1),
       backShade: faceShade(invoiceRotateY, -1),
     },
-    invoiceStamp: element({
-      rotateZ: -12,
-      scale: lerp(2, 1, invoiceStamp),
-      opacity: invoiceStamp,
-      blur: 1.5 * invoiceHit,
-    }),
+    invoiceStamp: invoiceSeal.stamp,
+    invoiceStamper: invoiceSeal.stamper,
     evidence: element({
       // Layar 375px: map diperkecil dan diangkat agar muat di antara nama file Preview dan headline.
       y: lerp(60, 0, evidenceMove) - (mobile ? 18 : 0),
