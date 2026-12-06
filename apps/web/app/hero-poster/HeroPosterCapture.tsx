@@ -14,9 +14,11 @@ declare global {
 
 export default function HeroPosterCapture({
   step,
+  variant,
   qrDataUrl,
 }: {
   step: number;
+  variant: "desktop" | "mobile";
   qrDataUrl: string;
 }) {
   const p = useMotionValue(posterProgressForStep(step));
@@ -32,7 +34,7 @@ export default function HeroPosterCapture({
     <div className={`relative h-screen w-screen overflow-hidden ${styles.hero}`}>
       <HeroCanvas
         progress={p}
-        variant="mobile"
+        variant={variant}
         inView
         qrDataUrl={qrDataUrl}
         preserveDrawingBuffer

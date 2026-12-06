@@ -19,6 +19,11 @@ export function posterPath(step: number, theme: PosterTheme): string {
   return `/hero-posters/step-${index}-${theme}.webp`;
 }
 
+/** Poster tahap 1 untuk viewport desktop: kamera desktop berbeda dari poster mobile, jadi serah-terima ke canvas tanpa lompatan. */
+export function desktopPosterPath(theme: PosterTheme): string {
+  return `/hero-posters/step-01-desktop-${theme}.webp`;
+}
+
 /** Progress p yang dipakai untuk merender poster akhir tahap ke-i (tahap 1 tepat di p=0 agar seragam dengan canvas awal). */
 export function posterProgressForStep(step: number): number {
   if (step <= 0) return 0;

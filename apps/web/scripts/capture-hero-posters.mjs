@@ -139,8 +139,19 @@ async function main() {
         features: [{ name: "prefers-color-scheme", value: theme }],
       });
 
-      for (let step = 0; step < 11; step++) {
-        await send("Page.navigate", { url: `${BASE_URL}/hero-poster?step=${step}` });
+      // Poster tahap 1 untuk desktop memakai kamera desktop agar serah-terima ke canvas tanpa lompatan.
+      const jobs = [
+        ...Array.from({ length: 11 }, (_, step) => ({
+          step,
+          variant: "mobile",
+          filename: `step-${String(step + 1).padStart(2, "0")}-${theme}.webp`,
+        })),
+        { step: 0, variant: "desktop", filename: `step-01-desktop-${theme}.webp` },
+      ];
+
+      // POSTER_VARIANT=desktop menangkap ulang hanya poster desktop tanpa menyentuh 22 poster mobile.
+      for (const { step, variant, filename } of jobs.filter((j) => !process.env.POSTER_VARIANT || j.variant === process.env.POSTER_VARIANT)) {
+        await send("Page.navigate", { url: `${BASE_URL}/hero-poster?step=${step}&variant=${variant}` });
         await send("Runtime.evaluate", {
           expression: `new Promise((resolve, reject) => {
             const deadline = Date.now() + 15000;
@@ -170,15 +181,14 @@ async function main() {
         const header = buf.subarray(0, 4).toString("ascii");
         const format = buf.subarray(8, 12).toString("ascii");
         if (header !== "RIFF" || format !== "WEBP") {
-          throw new Error(`Invalid WebP output for step=${step}, theme=${theme}`);
+          throw new Error(`Invalid WebP output for ${filename}`);
         }
-        const filename = `step-${String(step + 1).padStart(2, "0")}-${theme}.webp`;
         writeFileSync(join(OUT_DIR, filename), buf);
         totalBytes += buf.length;
         console.log(`${filename}: ${(buf.length / 1024).toFixed(1)} kB`);
       }
     }
-    console.log(`Total 22 poster: ${(totalBytes / 1024).toFixed(1)} kB`);
+    console.log(`Total poster: ${(totalBytes / 1024).toFixed(1)} kB`);
     ws.close();
   } finally {
     chromeProc.kill();

@@ -9,6 +9,7 @@ import {
   POSTER_STAGE_HEIGHT,
   POSTER_STAGE_WIDTH,
   POSTER_THEMES,
+  desktopPosterPath,
   detectWebGLSupport,
   posterPath,
   posterProgressForStep,
@@ -121,4 +122,16 @@ test("posters from the contract stage on show full signatures and no pen or stam
     assert.equal(pose.invoiceStamper.opacity, 0, `step ${i} poster must not show the Lunas stamper`);
   }
   assert.deepEqual(poseAt(posterProgressForStep(STEPS.length - 1), "mobile").hashChain, [1, 1]);
+});
+
+test("desktopPosterPath points at the stage-1 desktop poster per theme and the asset has an alpha channel", () => {
+  assert.equal(desktopPosterPath("light"), "/hero-posters/step-01-desktop-light.webp");
+  assert.equal(desktopPosterPath("dark"), "/hero-posters/step-01-desktop-dark.webp");
+  for (const theme of POSTER_THEMES) {
+    const buf = readFileSync(join(PUBLIC_DIR, desktopPosterPath(theme).replace(/^\//, "")));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF");
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP");
+    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8X");
+    assert.ok((buf[20] & 0x10) !== 0, `${theme} desktop poster missing alpha flag`);
+  }
 });
