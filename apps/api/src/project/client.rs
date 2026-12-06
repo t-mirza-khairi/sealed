@@ -36,9 +36,14 @@ pub async fn get(
             "Kontrak sedang disiapkan Freelancer.",
         ));
     }
+    view(&s, id).await
+}
+
+/// Proyek seperti yang dilihat Klien: Kontrak dan Milestone beserta Tagihannya.
+async fn view(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
     let project = load(&mut *s.db.acquire().await?, id).await?;
     let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    body["milestones"] = json!(milestone::list(&s, id).await?);
+    body["milestones"] = json!(milestone::list(s, id).await?);
     Ok(Json(body))
 }
 
@@ -101,4 +106,90 @@ pub async fn approve(
     .await?;
     tx.commit().await?;
     Ok(Json(project))
+}
+
+#[derive(Deserialize)]
+pub struct ApproveMilestoneBody {
+    /// Wajib untuk Milestone konsep, dilarang untuk Milestone lain.
+    selected_file_id: Option<i64>,
+}
+
+/// Klien menyetujui Milestone `submitted`: Milestone terkunci dan Tagihannya terbit. Milestone
+/// konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) sekaligus memilih gambar.
+pub async fn approve_milestone(
+    State(s): State<AppState>,
+    Path((token, milestone_id)): Path<(String, i64)>,
+    JsonBody(b): JsonBody<ApproveMilestoneBody>,
+) -> Result<Json<Value>, ApiError> {
+    let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+    let mut tx = s.db.begin().await?;
+    let project_id: i64 =
+        sqlx::query_scalar("SELECT id FROM projects WHERE client_token_hash = $1")
+            .bind(token::hash(&token))
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(not_found)?;
+    // Kunci baris ini satu-satunya penjaga Tagihan ganda: `invoices` sengaja tanpa UNIQUE
+    // (milestone_id) karena Tagihan Addendum nanti menempel ke Milestone yang sama.
+    let (status, is_concept): (String, bool) = sqlx::query_as(
+        "SELECT status,
+                position = 0 AND position <> (SELECT max(position) FROM milestones
+                                              WHERE project_id = $2) AS is_concept
+         FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+    )
+    .bind(milestone_id)
+    .bind(project_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))?;
+    if status != "submitted" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Milestone hanya bisa disetujui setelah dikirim Freelancer dan belum disetujui.",
+        ));
+    }
+    match (is_concept, b.selected_file_id) {
+        (true, None) => return Err(bad("Pilih satu gambar konsep sebelum menyetujui.")),
+        (false, Some(_)) => return Err(bad("Hanya Milestone konsep yang memilih gambar.")),
+        (true, Some(file_id)) => {
+            let ok: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM files
+                                WHERE id = $1 AND milestone_id = $2 AND kind = 'image')",
+            )
+            .bind(file_id)
+            .bind(milestone_id)
+            .fetch_one(&mut *tx)
+            .await?;
+            if !ok {
+                return Err(bad("Gambar yang dipilih bukan bagian dari Milestone ini."));
+            }
+        }
+        (false, None) => {}
+    }
+    sqlx::query("UPDATE milestones SET status = 'approved', selected_file_id = $2 WHERE id = $1")
+        .bind(milestone_id)
+        .bind(b.selected_file_id)
+        .execute(&mut *tx)
+        .await?;
+    // Nominal = selisih harga kumulatif sampai Milestone ini dan sebelumnya, agar pembulatan
+    // ke bawah tidak menghilangkan rupiah: jumlah semua Tagihan Milestone tepat sama dengan harga.
+    sqlx::query(
+        "WITH c AS (
+             SELECT m.id,
+                    p.price * sum(m.percent) OVER w / 100
+                      - p.price * (sum(m.percent) OVER w - m.percent) / 100 AS amount
+             FROM milestones m JOIN projects p ON p.id = m.project_id
+             WHERE m.project_id = $2
+             WINDOW w AS (ORDER BY m.position))
+         INSERT INTO invoices (milestone_id, amount) SELECT id, amount FROM c WHERE id = $1",
+    )
+    .bind(milestone_id)
+    .bind(project_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    view(&s, project_id).await
 }
