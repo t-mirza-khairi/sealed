@@ -14,7 +14,7 @@ import {
   SEAL_SPOT,
   createWaxBasinGeometry,
   createWaxCracksGeometry,
-  createWaxPadlockGeometry,
+  createWaxEmblemGeometry,
   createWaxResidueGeometries,
   createWaxRimGeometry,
   createWaxShardGeometries,
@@ -22,7 +22,7 @@ import {
   sealToThree,
 } from "./waxSealGeometry";
 
-/** Segel lilin 3D di atas kartu Preview: lilin mengilap, emboss gembok, retak, 6 keping pecah, dan residu lilin. */
+/** Segel lilin 3D di atas kartu Preview: lilin mengilap, emboss logo sealed, retak, 6 keping pecah, dan residu lilin. */
 export default function WaxSeal3D({
   progress,
   variant,
@@ -36,7 +36,7 @@ export default function WaxSeal3D({
   const shadowRef = useRef<THREE.Mesh>(null);
   const residueGroupRef = useRef<THREE.Group>(null);
   const bodyGroupRef = useRef<THREE.Group>(null);
-  const padlockRef = useRef<THREE.Mesh>(null);
+  const emblemRef = useRef<THREE.Mesh>(null);
   const crackGroupRef = useRef<THREE.Group>(null);
   const shardRefs = useRef<(THREE.Mesh | null)[]>([]);
 
@@ -55,7 +55,7 @@ export default function WaxSeal3D({
 
     const rimGeo = createWaxRimGeometry();
     const basinGeo = createWaxBasinGeometry();
-    const padlockGeo = createWaxPadlockGeometry();
+    const emblemGeo = createWaxEmblemGeometry();
     const cracksGeo = createWaxCracksGeometry();
     const shards = createWaxShardGeometries();
     const residue = createWaxResidueGeometries();
@@ -81,7 +81,7 @@ export default function WaxSeal3D({
       bumpMap: waxBump,
       bumpScale: 0.003,
     });
-    const padlockMat = new THREE.MeshPhysicalMaterial({
+    const emblemMat = new THREE.MeshPhysicalMaterial({
       color: "#dc5d33",
       roughness: 0.22,
       metalness: 0.02,
@@ -152,13 +152,13 @@ export default function WaxSeal3D({
       shadowMat,
       rimGeo,
       basinGeo,
-      padlockGeo,
+      emblemGeo,
       cracksGeo,
       shards,
       residue,
       rimMat,
       basinMat,
-      padlockMat,
+      emblemMat,
       crackDarkMat,
       crackHighlightMat,
       shardFaceMat,
@@ -174,14 +174,14 @@ export default function WaxSeal3D({
       assets.shadowMat.dispose();
       assets.rimGeo.dispose();
       assets.basinGeo.dispose();
-      assets.padlockGeo.dispose();
+      assets.emblemGeo.dispose();
       assets.cracksGeo.dispose();
       for (const s of assets.shards) s.geometry.dispose();
       assets.residue.stainRing.dispose();
       for (const c of assets.residue.crumbs) c.geometry.dispose();
       assets.rimMat.dispose();
       assets.basinMat.dispose();
-      assets.padlockMat.dispose();
+      assets.emblemMat.dispose();
       assets.crackDarkMat.dispose();
       assets.crackHighlightMat.dispose();
       assets.shardFaceMat.dispose();
@@ -216,10 +216,10 @@ export default function WaxSeal3D({
       syncSolidOpacity(assets.basinMat, mapped.bodyOpacity);
     }
 
-    const padlock = padlockRef.current;
-    if (padlock) {
-      padlock.visible = mapped.lockVisible;
-      syncSolidOpacity(assets.padlockMat, mapped.lockOpacity);
+    const emblem = emblemRef.current;
+    if (emblem) {
+      emblem.visible = mapped.lockVisible;
+      syncSolidOpacity(assets.emblemMat, mapped.lockOpacity);
     }
 
     const crackGroup = crackGroupRef.current;
@@ -281,7 +281,7 @@ export default function WaxSeal3D({
       <group ref={bodyGroupRef} position={[0, 0, SEAL_BASE_Z]}>
         <mesh geometry={assets.rimGeo} material={assets.rimMat} receiveShadow />
         <mesh geometry={assets.basinGeo} material={assets.basinMat} receiveShadow />
-        <mesh ref={padlockRef} geometry={assets.padlockGeo} material={assets.padlockMat} position={[0, 0, 0.044]} />
+        <mesh ref={emblemRef} geometry={assets.emblemGeo} material={assets.emblemMat} position={[0, 0, 0.044]} />
         <group ref={crackGroupRef} position={[CRACK_ORIGIN[0], CRACK_ORIGIN[1], 0.074]}>
           <mesh
             geometry={assets.cracksGeo}

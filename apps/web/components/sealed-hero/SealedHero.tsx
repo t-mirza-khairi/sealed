@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Component, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { motion, type MotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { motion, type MotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import HeroPosters from "./HeroPosters";
 import StepCaption, { useActiveStep } from "./StepCaption";
@@ -36,6 +36,14 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
+// Satu warna per babak cerita: Brief (gabus), Kontrak & preview (biru), Revisi & Addendum (amber), Tagihan sampai Paket Bukti (hijau).
+const WASH_STOPS = [0, 0.15, 0.2, 0.36, 0.4, 0.62, 0.68, 1];
+const CORK = "rgb(196, 147, 92)";
+const BLUE = "rgb(0, 122, 255)";
+const AMBER = "rgb(255, 159, 10)";
+const GREEN = "rgb(52, 199, 89)";
+const WASH_COLORS = [CORK, CORK, BLUE, BLUE, AMBER, AMBER, GREEN, GREEN];
+
 const DESKTOP_QUERY = "(min-width: 768px)";
 
 function subscribeDesktop(onChange: () => void) {
@@ -64,11 +72,10 @@ export default function SealedHero({
     return () => observer.disconnect();
   }, []);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
-  const spring = useSpring(scrollYProgress, { stiffness: 120, damping: 30, mass: 0.4 });
   const reduce = useReducedMotion();
   const layout = useSyncExternalStore(subscribeDesktop, getPoseVariant, getServerPoseVariant);
-  // Reduced-motion: progress langsung dari scroll tanpa spring.
-  const p = reduce ? scrollYProgress : spring;
+  // Progress langsung dari scroll: Lenis sudah menghaluskannya, spring kedua hanya membuat adegan tertinggal.
+  const p = scrollYProgress;
   const variant: PoseVariant = reduce ? "reduced" : layout;
   return (
     <ProgressContext value={p}>
@@ -147,6 +154,8 @@ function Stage({
 }) {
   const step = useActiveStep();
   const hint = useTransform(p, (v) => 1 - at(v, RANGES.hint.out));
+  const washColor = useTransform(p, WASH_STOPS, WASH_COLORS);
+  const wash = useTransform(washColor, (c) => `radial-gradient(ellipse 60% 55% at 58% 48%, ${c} 0%, transparent 72%)`);
   const [webglSupported, setWebglSupported] = useState<boolean | null>(null);
   const [canvasReady, setCanvasReady] = useState(false);
 
@@ -164,6 +173,7 @@ function Stage({
     <>
       <div aria-hidden className={`absolute inset-0 ${styles.desk}`}>
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
+        <motion.div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.wash}`} style={{ background: wash }} />
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />
         {showPosters && <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} />}
         {mountCanvas && (
@@ -184,9 +194,14 @@ function Stage({
           </CanvasErrorBoundary>
         )}
       </div>
+      <Logo className="absolute left-4 top-4 z-10 text-xl text-[var(--hero-ink)] md:left-8 md:top-6 md:text-2xl" />
       <StepCaption step={step} />
-      <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
-        <Logo className="mb-4 text-2xl text-[var(--hero-ink)] md:mb-5 md:text-3xl" />
+      {/* Desktop: headline hanya di layar pertama; setelah cerita jalan ia memudar agar tidak menutupi adegan. */}
+      <div
+        className={`absolute bottom-6 left-4 right-4 z-10 max-w-md transition-opacity duration-500 motion-reduce:transition-none md:bottom-10 md:left-8 md:right-auto md:max-w-xl ${
+          step === 0 ? "" : "md:pointer-events-none md:opacity-0"
+        }`}
+      >
         <h1
           id="hero-title"
           className="text-balance text-[2rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--hero-ink)] md:text-5xl"

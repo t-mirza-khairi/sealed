@@ -139,7 +139,8 @@ test("receipt copy lists Tagihan that add up to the Pembayaran total and stays n
 test("on 375px layouts the receipt stays above the headline", () => {
   const box = CARD_BOXES.invoice;
   for (const variant of ["mobile", "reduced"] as const) {
-    for (let i = 0; i <= 280; i++) {
+    // Sampai finale: sesudah p=0.9 struk sengaja menukik ke map Paket Bukti (dites di pose.test.ts).
+    for (let i = 0; i <= 180; i++) {
       const p = 0.72 + i * 0.001;
       const el = poseAt(p, variant).invoice;
       if (el.opacity <= 0) continue;

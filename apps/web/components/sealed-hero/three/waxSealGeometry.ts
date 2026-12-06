@@ -211,70 +211,27 @@ export function createWaxBasinGeometry(): THREE.ExtrudeGeometry {
   return geom;
 }
 
-/** Emboss gembok 3D (shackle + badan membulat dengan lubang kunci tembus) di atas cekungan segel. */
-export function createWaxPadlockGeometry(): THREE.ExtrudeGeometry {
-  const [, shackleCy] = svgToSeal(50, 40.5);
-  const [, legBottomY] = svgToSeal(50, 47);
-  const rOut = 8.6 * SEAL_SCALE;
-  const rIn = 5.4 * SEAL_SCALE;
-
-  const shacklePath = new THREE.Path();
-  shacklePath.moveTo(-rOut, legBottomY);
-  shacklePath.lineTo(-rOut, shackleCy);
-  shacklePath.absarc(0, shackleCy, rOut, Math.PI, 0, true);
-  shacklePath.lineTo(rOut, legBottomY);
-  shacklePath.lineTo(rIn, legBottomY);
-  shacklePath.lineTo(rIn, shackleCy);
-  shacklePath.absarc(0, shackleCy, rIn, 0, Math.PI, false);
-  shacklePath.lineTo(-rIn, legBottomY);
-  const shackle = new THREE.Shape(ensureWinding(shacklePath.getPoints(12).slice(0, -1), false));
-  shackle.closePath();
-
-  const [bx0, byBottom] = svgToSeal(37.4, 63);
-  const [bx1, byTop] = svgToSeal(62.6, 46);
-  const br = 2.6 * SEAL_SCALE;
-  const body = new THREE.Shape();
-  body.moveTo(bx0 + br, byBottom);
-  body.lineTo(bx1 - br, byBottom);
-  body.quadraticCurveTo(bx1, byBottom, bx1, byBottom + br);
-  body.lineTo(bx1, byTop - br);
-  body.quadraticCurveTo(bx1, byTop, bx1 - br, byTop);
-  body.lineTo(bx0 + br, byTop);
-  body.quadraticCurveTo(bx0, byTop, bx0, byTop - br);
-  body.lineTo(bx0, byBottom + br);
-  body.quadraticCurveTo(bx0, byBottom, bx0 + br, byBottom);
-
-  // Lubang kunci (CW) dari SVG cx=50, cy=52, r=2 + batang trapesium sampai y=58.2
-  const [, keyCy] = svgToSeal(50, 52);
-  const [, keyStemTopY] = svgToSeal(50, 53.5);
-  const [, keyStemBottomY] = svgToSeal(50, 58.2);
-  const keyR = 2 * SEAL_SCALE;
-  const stemTopHalf = 1.2 * SEAL_SCALE;
-  const stemBotHalf = 1.8 * SEAL_SCALE;
-  const keyPts: THREE.Vector2[] = [];
-  const arcSteps = 10;
-  const startAngle = -Math.asin((keyCy - keyStemTopY) / keyR);
-  const endAngle = Math.PI - startAngle;
-  for (let i = 0; i <= arcSteps; i++) {
-    const theta = startAngle + ((endAngle - startAngle) * i) / arcSteps;
-    keyPts.push(new THREE.Vector2(Math.cos(theta) * keyR, keyCy + Math.sin(theta) * keyR));
-  }
-  keyPts.push(new THREE.Vector2(-stemTopHalf, keyStemTopY));
-  keyPts.push(new THREE.Vector2(-stemBotHalf, keyStemBottomY));
-  keyPts.push(new THREE.Vector2(stemBotHalf, keyStemBottomY));
-  keyPts.push(new THREE.Vector2(stemTopHalf, keyStemTopY));
-  const keyhole = new THREE.Path(ensureWinding(keyPts, true));
-  keyhole.closePath();
-  body.holes.push(keyhole);
-
+/** Emboss logo sealed di lilin: dua setengah lingkaran berselisih seperti tanda di logo. */
+export function createWaxEmblemGeometry(): THREE.ExtrudeGeometry {
+  // Logo 57×93 (r=25) diskalakan ke r=9 satuan SVG segel, sepusat dengan segel di (50, 50).
+  const r = 9 * SEAL_SCALE;
+  const [ax, ay] = svgToSeal(48.74, 42.26);
+  const [bx, by] = svgToSeal(51.26, 57.74);
+  const half = (cx: number, cy: number, from: number) => {
+    const path = new THREE.Path();
+    path.absarc(cx, cy, r, from, from + Math.PI, false);
+    const shape = new THREE.Shape(ensureWinding(path.getPoints(16), false));
+    shape.closePath();
+    return shape;
+  };
   const bevelThickness = 0.004;
-  const geom = new THREE.ExtrudeGeometry([shackle, body], {
+  const geom = new THREE.ExtrudeGeometry([half(ax, ay, Math.PI / 2), half(bx, by, -Math.PI / 2)], {
     depth: 0.012,
     bevelEnabled: true,
     bevelThickness,
     bevelSize: 0.0035,
     bevelSegments: 2,
-    curveSegments: 10,
+    curveSegments: 16,
   });
   geom.translate(0, 0, bevelThickness);
   return geom;

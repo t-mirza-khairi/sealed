@@ -69,7 +69,7 @@ export default function InkStamp3D({
         <planeGeometry args={[width, height]} />
         <meshBasicMaterial
           map={frameTexture}
-          color={theme.successBorder}
+          color={theme.stampInk}
           transparent
           depthWrite={false}
           toneMapped={false}
@@ -79,7 +79,7 @@ export default function InkStamp3D({
       <CardText
         font={FONT_MEDIUM}
         fontSize={fontSize}
-        color={theme.success}
+        color={theme.stampInk}
         anchorX="center"
         anchorY="middle"
         position={[0, 0, 0.002]}

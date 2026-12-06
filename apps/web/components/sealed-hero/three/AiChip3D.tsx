@@ -8,79 +8,10 @@ import * as THREE from "three";
 import { boxSizeToThree, elementToThree, poseAt, type CardBox, type ElementPose, type PoseVariant } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
 import { PAPER_FRONT_Z } from "./paperMaterial";
+import { createPillTexture, pillTextInsetPx } from "./pillTexture";
 import { AI_CHIP_BOX, CONFIRMED_CHIP_BOX, HERO_FONTS, prepareSdfText, setTroikaFillOpacity } from "./previewLayout";
 
 type TroikaTextMesh = THREE.Mesh & { fillOpacity: number };
-
-const SPARKLE_STAR =
-  "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z";
-
-function createChipTexture({
-  widthPx,
-  heightPx,
-  bg,
-  border,
-  ink,
-  dashed,
-  icon,
-}: {
-  widthPx: number;
-  heightPx: number;
-  bg: string;
-  border: string;
-  ink: string;
-  dashed: boolean;
-  icon: "sparkles" | "check";
-}): THREE.CanvasTexture {
-  const scale = 4;
-  const canvas = document.createElement("canvas");
-  canvas.width = widthPx * scale;
-  canvas.height = heightPx * scale;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const pad = 1 * scale;
-    const w = (widthPx - 2) * scale;
-    const h = (heightPx - 2) * scale;
-    const r = h / 2;
-
-    ctx.beginPath();
-    ctx.roundRect(pad, pad, w, h, r);
-    ctx.fillStyle = bg;
-    ctx.fill();
-
-    ctx.lineWidth = 1.4 * scale;
-    ctx.strokeStyle = border;
-    ctx.setLineDash(dashed ? [4.5 * scale, 3 * scale] : []);
-    ctx.stroke();
-
-    ctx.save();
-    ctx.setLineDash([]);
-    ctx.translate(10 * scale, ((heightPx - 13) / 2) * scale);
-    const iconScale = (13 * scale) / 24;
-    ctx.scale(iconScale, iconScale);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    if (icon === "sparkles") {
-      ctx.stroke(new Path2D(SPARKLE_STAR));
-      ctx.stroke(new Path2D("M20 2v4M22 4h-4"));
-      ctx.beginPath();
-      ctx.arc(4, 20, 2, 0, Math.PI * 2);
-      ctx.stroke();
-    } else {
-      ctx.stroke(new Path2D("M20 6 9 17l-5-5"));
-    }
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
 
 function syncChip(
   group: THREE.Group | null,
@@ -106,8 +37,10 @@ function syncChip(
 
 const [AI_W, AI_H] = boxSizeToThree(AI_CHIP_BOX);
 const [CONF_W, CONF_H] = boxSizeToThree(CONFIRMED_CHIP_BOX);
+const AI_TEXT_X = (pillTextInsetPx(AI_CHIP_BOX.height) * AI_W) / AI_CHIP_BOX.width;
+const CONF_TEXT_X = (pillTextInsetPx(CONFIRMED_CHIP_BOX.height) * CONF_W) / CONFIRMED_CHIP_BOX.width;
 
-/** Chip saran label AI (putus-putus) lalu chip label terkonfirmasi Freelancer (solid). */
+/** Chip saran label AI (garis putus-putus, masih saran) lalu chip label terkonfirmasi Freelancer (isi solid, sudah diputuskan). */
 export default function AiChip3D({
   progress,
   variant,
@@ -133,22 +66,24 @@ export default function AiChip3D({
 
   const textures = useMemo(
     () => ({
-      ai: createChipTexture({
+      ai: createPillTexture({
         widthPx: AI_CHIP_BOX.width,
         heightPx: AI_CHIP_BOX.height,
         bg: theme.aiBg,
         border: theme.aiBorder,
-        ink: theme.aiInk,
-        dashed: true,
+        discBg: theme.aiBorder,
+        discInk: "#ffffff",
         icon: "sparkles",
+        dashed: true,
+        gloss: 0.12,
       }),
-      confirmed: createChipTexture({
+      confirmed: createPillTexture({
         widthPx: CONFIRMED_CHIP_BOX.width,
         heightPx: CONFIRMED_CHIP_BOX.height,
         bg: theme.aiConfirmedBg,
         border: theme.aiConfirmedBorder,
-        ink: theme.aiConfirmedInk,
-        dashed: false,
+        discBg: theme.aiConfirmedInk,
+        discInk: theme.aiConfirmedBg,
         icon: "check",
       }),
     }),
@@ -232,12 +167,12 @@ export default function AiChip3D({
         <mesh geometry={geometries.ai} material={materials.ai} renderOrder={4} castShadow={false} />
         <Text
           ref={aiTextRef}
-          font={HERO_FONTS.regular}
+          font={HERO_FONTS.medium}
           fontSize={0.112}
           color={theme.aiInk}
           anchorX="left"
           anchorY="middle"
-          position={[-AI_W / 2 + 0.27, 0, 0.002]}
+          position={[-AI_W / 2 + AI_TEXT_X, 0, 0.002]}
           renderOrder={5}
           onSync={onTextSync}
         >
@@ -253,7 +188,7 @@ export default function AiChip3D({
           color={theme.aiConfirmedInk}
           anchorX="left"
           anchorY="middle"
-          position={[-CONF_W / 2 + 0.27, 0, 0.002]}
+          position={[-CONF_W / 2 + CONF_TEXT_X, 0, 0.002]}
           renderOrder={5}
           onSync={onTextSync}
         >

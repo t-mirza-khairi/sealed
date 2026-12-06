@@ -20,7 +20,7 @@ import {
   SEAL_BOX,
   createWaxBasinGeometry,
   createWaxCracksGeometry,
-  createWaxPadlockGeometry,
+  createWaxEmblemGeometry,
   createWaxResidueGeometries,
   createWaxRimGeometry,
   createWaxShardGeometries,
@@ -169,10 +169,10 @@ test("stage 10 wax seal and File asli terbuka pill stay inside 375px viewport on
   }
 });
 
-test("wax rim, recessed basin, embossed padlock, and cracks build finite bounded 3D geometries", () => {
+test("wax rim, recessed basin, embossed logo, and cracks build finite bounded 3D geometries", () => {
   const rim = createWaxRimGeometry();
   const basin = createWaxBasinGeometry();
-  const lock = createWaxPadlockGeometry();
+  const lock = createWaxEmblemGeometry();
   const cracks = createWaxCracksGeometry();
 
   for (const [name, geom] of [

@@ -51,8 +51,16 @@ export const PREVIEW_ART = {
   height: 2.3,
   centerY: 0.17,
   bg: "#FAECE7",
+  bgBottom: "#F4CFB8",
   accent: "#993C1D",
   ink: "#712B13",
+  /** Badge logo di bawah segel; lebih kecil dari SEAL_SIZE/2 agar tertutup penuh sebelum segel pecah. */
+  badgeRadius: 0.34,
+  tagBg: "#F0EEEA",
+  sun: "#F2A65A",
+  /** y dunia deret swatch palet di bawah tagline. */
+  swatchY: -0.82,
+  palette: ["#712B13", "#993C1D", "#E07A3F", "#F2A65A", "#FAECE7"],
 } as const;
 
 /** Cetakan foto: tinggi lengkung tepi bawah dan posisi keterangan di margin bawah (tepi kanan teks kanan). */
@@ -74,8 +82,8 @@ export const PIN_SPOT = {
 export const PIN_BOX: CardBox = { left: 186, top: 90, width: 0, height: 0 };
 
 // Setinggi mungkin di atas pin: struk Pembayaran lebih dekat ke kamera, jadi di layar ia naik melewati posisi datarnya.
-export const AI_CHIP_BOX: CardBox = { left: 200, top: 20, width: 184, height: 26 };
-export const CONFIRMED_CHIP_BOX: CardBox = { left: 200, top: 20, width: 122, height: 26 };
+export const AI_CHIP_BOX: CardBox = { left: 200, top: 20, width: 190, height: 26 };
+export const CONFIRMED_CHIP_BOX: CardBox = { left: 200, top: 20, width: 128, height: 26 };
 
 export type WatermarkThree = {
   visible: boolean;
