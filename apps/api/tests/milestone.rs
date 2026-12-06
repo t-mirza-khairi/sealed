@@ -36,6 +36,10 @@ struct Project {
 
 /// Proyek jalur pintas dengan Kontrak yang sudah disetujui Klien.
 async fn approved_project(app: &TestApp) -> Project {
+    approved_project_priced(app, 1_000_000).await
+}
+
+async fn approved_project_priced(app: &TestApp, price: i64) -> Project {
     let cookie = account(app, "freelancer").await;
     let res = app
         .send(
@@ -45,7 +49,7 @@ async fn approved_project(app: &TestApp) -> Project {
                 "name": "Logo Kopi Senja",
                 "category": "graphic_design",
                 "client_name": "Kopi Senja",
-                "price": 1_000_000,
+                "price": price,
             })),
             Some(&cookie),
         )
@@ -405,4 +409,202 @@ async fn upload_stores_file_before_locking_milestone_and_rechecks_status() {
     assert!(body["message"].is_string());
     let (_, body) = app.get(&format!("/api/p/{}", p.token)).await;
     assert_eq!(body["milestones"][0]["files"].as_array().unwrap().len(), 0);
+}
+
+/// Unggah satu gambar lalu "Kirim milestone"; kembalikan id file-nya.
+async fn submit_with_image(app: &TestApp, p: &Project, milestone: i64) -> i64 {
+    let (status, body) = upload(
+        app,
+        &p.cookie,
+        p.id,
+        milestone,
+        "c.png",
+        fixture("concept-1.png"),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let submit = format!("/api/projects/{}/milestones/{milestone}/submit", p.id);
+    assert_eq!(
+        app.send("POST", &submit, None, Some(&p.cookie))
+            .await
+            .status,
+        200
+    );
+    body["id"].as_i64().unwrap()
+}
+
+fn approve_path(p: &Project, milestone: i64) -> String {
+    format!("/api/p/{}/milestones/{milestone}/approve", p.token)
+}
+
+#[tokio::test]
+async fn approving_concept_with_chosen_image_issues_one_invoice_for_both_sides() {
+    let app = common::app().await;
+    let p = approved_project(&app).await;
+    let concept = p.milestones[0];
+    let file = submit_with_image(&app, &p, concept).await;
+
+    let res = app
+        .send(
+            "POST",
+            &approve_path(&p, concept),
+            Some(json!({ "selected_file_id": file })),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+    let m = &res.body["milestones"][0];
+    assert_eq!(m["status"], "approved");
+    assert_eq!(m["selected_file_id"], file);
+    // Harga 1.000.000, Konsep 50%.
+    assert_eq!(
+        m["invoices"],
+        json!([{ "id": m["invoices"][0]["id"], "amount": 500_000, "status": "unpaid" }])
+    );
+    assert_eq!(res.body["milestones"][1]["invoices"], json!([]));
+
+    let freelancer = app
+        .send(
+            "GET",
+            &format!("/api/projects/{}", p.id),
+            None,
+            Some(&p.cookie),
+        )
+        .await;
+    assert_eq!(freelancer.body["milestones"][0]["invoices"], m["invoices"]);
+    let (_, client) = app.get(&format!("/api/p/{}", p.token)).await;
+    assert_eq!(client["milestones"][0]["invoices"], m["invoices"]);
+
+    // Persetujuan kedua ditolak dan tidak menerbitkan Tagihan lagi.
+    let again = app
+        .send(
+            "POST",
+            &approve_path(&p, concept),
+            Some(json!({ "selected_file_id": file })),
+            None,
+        )
+        .await;
+    assert_eq!(again.status, 409);
+    let (_, client) = app.get(&format!("/api/p/{}", p.token)).await;
+    assert_eq!(
+        client["milestones"][0]["invoices"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn approval_is_rejected_outside_submitted_or_without_valid_concept_choice() {
+    let app = common::app().await;
+    let p = approved_project(&app).await;
+    let (concept, final_) = (p.milestones[0], p.milestones[1]);
+    let none = json!({ "selected_file_id": null });
+
+    // Masih `in_progress`.
+    let res = app
+        .send("POST", &approve_path(&p, final_), Some(none.clone()), None)
+        .await;
+    assert_eq!(res.status, 409, "{}", res.body);
+
+    let file = submit_with_image(&app, &p, concept).await;
+    let other = submit_with_image(&app, &p, final_).await;
+    let cases = [
+        (concept, none.clone()),                         // konsep tanpa pilihan
+        (concept, json!({ "selected_file_id": other })), // gambar Milestone lain
+        (final_, json!({ "selected_file_id": other })),  // bukan Milestone konsep
+    ];
+    for (m, body) in cases {
+        let res = app
+            .send("POST", &approve_path(&p, m), Some(body.clone()), None)
+            .await;
+        assert_eq!(res.status, 400, "{body}: {}", res.body);
+    }
+    let (_, client) = app.get(&format!("/api/p/{}", p.token)).await;
+    assert_eq!(client["milestones"][0]["status"], "submitted");
+    assert_eq!(client["milestones"][0]["invoices"], json!([]));
+
+    // Token salah atau Milestone proyek lain.
+    let res = app
+        .send(
+            "POST",
+            &format!("/api/p/salah/milestones/{concept}/approve"),
+            Some(none.clone()),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 404);
+    let q = approved_project(&app).await;
+    let res = app
+        .send(
+            "POST",
+            &approve_path(&q, concept),
+            Some(json!({ "selected_file_id": file })),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 404);
+}
+
+#[tokio::test]
+async fn approved_milestone_is_locked_and_next_one_proceeds_while_invoice_unpaid() {
+    let app = common::app().await;
+    // Harga ganjil: 50% dibulatkan ke bawah, sisanya masuk Tagihan final.
+    let p = approved_project_priced(&app, 1_000_001).await;
+    let (concept, final_) = (p.milestones[0], p.milestones[1]);
+    let file = submit_with_image(&app, &p, concept).await;
+    let res = app
+        .send(
+            "POST",
+            &approve_path(&p, concept),
+            Some(json!({ "selected_file_id": file })),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+
+    let (status, _) = upload(
+        &app,
+        &p.cookie,
+        p.id,
+        concept,
+        "x.png",
+        fixture("concept-2.png"),
+    )
+    .await;
+    assert_eq!(status, 409);
+    let submit = format!("/api/projects/{}/milestones/{concept}/submit", p.id);
+    assert_eq!(
+        app.send("POST", &submit, None, Some(&p.cookie))
+            .await
+            .status,
+        409
+    );
+
+    // Tagihan konsep masih `unpaid`, Milestone final tetap bisa dikerjakan dan disetujui.
+    submit_with_image(&app, &p, final_).await;
+    let res = app
+        .send("POST", &approve_path(&p, final_), Some(json!({})), None)
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+    let amounts: Vec<_> = res.body["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["invoices"][0]["amount"].clone(),
+                m["invoices"][0]["status"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        amounts,
+        [
+            (json!(500_000), json!("unpaid")),
+            (json!(500_001), json!("unpaid"))
+        ]
+    );
+    assert_eq!(res.body["milestones"][1]["selected_file_id"], Value::Null);
 }

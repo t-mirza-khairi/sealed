@@ -28,6 +28,20 @@ pub struct MilestoneView {
     /// `in_progress`, `submitted`, atau `approved`.
     status: String,
     files: Vec<FileView>,
+    /// Gambar yang dipilih Klien saat menyetujui Milestone konsep.
+    selected_file_id: Option<i64>,
+    invoices: Vec<InvoiceView>,
+}
+
+/// Tagihan; Sealed tidak memegang dana, Tagihan hanya `unpaid` atau `paid`.
+#[derive(Serialize, sqlx::FromRow)]
+pub struct InvoiceView {
+    id: i64,
+    #[serde(skip)]
+    milestone_id: i64,
+    amount: i64,
+    /// `unpaid` atau `paid`.
+    status: String,
 }
 
 #[derive(Serialize)]
@@ -84,8 +98,9 @@ async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
 
 /// Milestone proyek beserta file-nya, sama untuk Freelancer dan Klien.
 pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, ApiError> {
-    let milestones: Vec<(i64, String, i32, String)> = sqlx::query_as(
-        "SELECT id, title, percent, status FROM milestones WHERE project_id = $1 ORDER BY position",
+    let milestones: Vec<(i64, String, i32, String, Option<i64>)> = sqlx::query_as(
+        "SELECT id, title, percent, status, selected_file_id
+         FROM milestones WHERE project_id = $1 ORDER BY position",
     )
     .bind(project_id)
     .fetch_all(&s.db)
@@ -98,20 +113,32 @@ pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, A
     .bind(project_id)
     .fetch_all(&s.db)
     .await?;
+    let mut invoices: Vec<InvoiceView> = sqlx::query_as(
+        "SELECT i.id, i.milestone_id, i.amount, i.status
+         FROM invoices i JOIN milestones m ON m.id = i.milestone_id
+         WHERE m.project_id = $1 ORDER BY i.id",
+    )
+    .bind(project_id)
+    .fetch_all(&s.db)
+    .await?;
     let mut out = Vec::with_capacity(milestones.len());
-    for (id, title, percent, status) in milestones {
+    for (id, title, percent, status, selected_file_id) in milestones {
         let mut views = Vec::new();
         let (mine, rest) = files.into_iter().partition(|f| f.milestone_id == id);
         files = rest;
         for f in mine {
             views.push(file_view(s, f).await?);
         }
+        let (mine, rest) = invoices.into_iter().partition(|i| i.milestone_id == id);
+        invoices = rest;
         out.push(MilestoneView {
             id,
             title,
             percent,
             status,
             files: views,
+            selected_file_id,
+            invoices: mine,
         });
     }
     Ok(out)
