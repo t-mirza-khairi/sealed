@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import LogoutButton from "../LogoutButton";
+import { Logo } from "@/components/Logo";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function Home() {
   const [health, me] = await Promise.all([fetchHealth(), fetchMe(cookie)]);
   return (
     <main className="mx-auto max-w-md p-8">
-      <h1 className="text-2xl font-semibold">Sealed</h1>
+      <h1 className="text-2xl"><Logo /></h1>
       {me ? (
         <div className="mt-4 flex items-center justify-between">
           <p data-testid="me">

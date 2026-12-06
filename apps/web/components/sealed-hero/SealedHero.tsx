@@ -8,6 +8,7 @@ import { ArrowDown } from "lucide-react";
 import HeroPosters from "./HeroPosters";
 import StepCaption, { useActiveStep } from "./StepCaption";
 import ProgressRail from "./ProgressRail";
+import { Logo } from "../Logo";
 import styles from "./hero.module.css";
 import { type PoseVariant } from "./pose";
 import { detectWebGLSupport, resolveHeroDisplayMode } from "./posters";
@@ -185,6 +186,7 @@ function Stage({
       </div>
       <StepCaption step={step} />
       <div className="absolute bottom-6 left-4 right-4 z-10 max-w-md md:bottom-10 md:left-8 md:right-auto md:max-w-xl">
+        <Logo className="mb-4 text-2xl text-[var(--hero-ink)] md:mb-5 md:text-3xl" />
         <h1
           id="hero-title"
           className="text-balance text-[2rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--hero-ink)] md:text-5xl"

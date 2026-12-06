@@ -4,14 +4,14 @@
    scrollbar, dan halaman lain tidak jatuh ke putih bawaan browser. */
 :root {
   color-scheme: light dark;
-  --page-bg: #e8e2d8;
-  --page-ink: #1c1917;
+  --page-bg: #f5f5f7;
+  --page-ink: #1d1d1f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page-bg: #141210;
-    --page-ink: #f5f0e8;
+    --page-bg: #1d1d1f;
+    --page-ink: #f5f5f7;
   }
 }
 
