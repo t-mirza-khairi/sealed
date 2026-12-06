@@ -171,3 +171,9 @@ test("HERO_THEME defines positive environmentIntensity that is lower in dark mod
   assert.equal(readHeroTheme(null, false).environmentIntensity, light);
   assert.equal(readHeroTheme(null, true).environmentIntensity, dark);
 });
+
+test("hashThread tokens are valid hex colors in light and dark modes", () => {
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].hashThread, /^#[0-9a-f]{6}$/);
+  }
+});

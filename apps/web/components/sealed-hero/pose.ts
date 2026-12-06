@@ -122,6 +122,7 @@ export type InvoicePhonePose = {
   scanProgress: number;
   scanLineOpacity: number;
 };
+export type HashChainPose = readonly [contractToAddendum: number, addendumToReceipt: number];
 
 export type ScenePose = {
   camera: CameraPose;
@@ -146,6 +147,7 @@ export type ScenePose = {
   invoiceStamp: ElementPose;
   invoiceStamper: ElementPose;
   evidence: ElementPose;
+  hashChain: HashChainPose;
 };
 
 /** Bayangan berlapis kartu yang dihitung dari z dan arah KEY_LIGHT, plus contact shadow saat menyentuh meja (z ≈ 0). */
@@ -463,7 +465,7 @@ function desktopCamera(p: number): CameraPose {
 }
 
 /** Preview mundur memberi panggung ke map Paket Bukti. */
-const TUCK: Range = [0.92, 0.985];
+const TUCK: Range = R.evidence.tuck;
 
 /**
  * Finale ala kartu melayang: dokumen dulu menyebar mengorbit map di kedalaman berbeda (ORBIT),
@@ -765,6 +767,7 @@ function reducedPoseAt(p: number): ScenePose {
     invoiceStamp: fade(a.invoiceStamp, b.invoiceStamp, t),
     invoiceStamper: fade(a.invoiceStamper, b.invoiceStamper, t),
     evidence: fade(a.evidence, b.evidence, t),
+    hashChain: a.evidence.opacity === 0 ? b.hashChain : b.evidence.opacity === 0 ? a.hashChain : mix(a.hashChain, b.hashChain, t),
   };
 }
 
@@ -910,6 +913,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       scale: mobile ? 0.84 : 1,
       opacity: evidenceIn,
     }),
+    hashChain: [at(p, R.hashChain.contractToAddendum), at(p, R.hashChain.addendumToReceipt)],
   };
 }
 

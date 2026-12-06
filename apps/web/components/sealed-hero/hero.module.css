@@ -53,6 +53,7 @@
   --hero-ai-confirmed-bg: #0062cc;
   --hero-ai-confirmed-border: #004c99;
   --hero-ai-confirmed-ink: #ffffff;
+  --hero-hash-thread: #007aff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -111,6 +112,7 @@
     --hero-ai-confirmed-bg: #0062cc;
     --hero-ai-confirmed-border: #004c99;
     --hero-ai-confirmed-ink: #ffffff;
+    --hero-hash-thread: #0a84ff;
   }
 }
 

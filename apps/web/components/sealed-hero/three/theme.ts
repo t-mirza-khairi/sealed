@@ -28,6 +28,7 @@ export type HeroTheme = {
   phoneBody: string;
   phoneScreen: string;
   phoneScanAccent: string;
+  hashThread: string;
   thermalPaper: string;
   thermalEdge: string;
   thermalInk: string;
@@ -87,6 +88,7 @@ export const HERO_THEME = {
     phoneBody: "#2c2c2e",
     phoneScreen: "#141820",
     phoneScanAccent: "#30d158",
+    hashThread: "#007aff",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",
@@ -142,6 +144,7 @@ export const HERO_THEME = {
     phoneBody: "#2c2c2e",
     phoneScreen: "#141820",
     phoneScanAccent: "#30d158",
+    hashThread: "#0a84ff",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",
@@ -201,6 +204,7 @@ export const HERO_CSS_COLOR_VARS = [
   ["aiConfirmedBg", "--hero-ai-confirmed-bg"],
   ["aiConfirmedBorder", "--hero-ai-confirmed-border"],
   ["aiConfirmedInk", "--hero-ai-confirmed-ink"],
+  ["hashThread", "--hero-hash-thread"],
 ] as const;
 
 function parseCssColorToHex(value: string): string | null {

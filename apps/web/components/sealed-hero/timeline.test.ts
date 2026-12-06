@@ -68,3 +68,14 @@ test("invoice.scan sits between end of flip and start of Lunas stamper", () => {
   assert.ok(scan[0] >= flip[1], `scan starts at ${scan[0]} before flip ends at ${flip[1]}`);
   assert.ok(scan[1] < stamper[0], `scan ends at ${scan[1]} not strictly before stamper ${stamper[0]}`);
 });
+
+test("hashChain ranges stay sequential inside Paket Bukti tuck range", () => {
+  const tuck = RANGES.evidence.tuck;
+  const first = RANGES.hashChain.contractToAddendum;
+  const second = RANGES.hashChain.addendumToReceipt;
+
+  assert.ok(tuck[0] >= 0 && tuck[1] <= 1 && tuck[0] < tuck[1]);
+  assert.ok(first[0] >= tuck[0] && first[1] <= tuck[1]);
+  assert.ok(second[0] >= tuck[0] && second[1] <= tuck[1]);
+  assert.ok(first[0] < second[0] && first[1] < second[1]);
+});

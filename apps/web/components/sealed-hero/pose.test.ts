@@ -1314,6 +1314,33 @@ test("rubber stamper descends to paper, holds contact, and lifts out of frame", 
   }
 });
 
+test("hashChain threads appear sequentially matching document tuck order and finish intact at p = 1", () => {
+  for (const variant of ["desktop", "mobile"] as const) {
+    assert.deepEqual(poseAt(0.9, variant).hashChain, [0, 0]);
+    assert.deepEqual(poseAt(RANGES.hashChain.contractToAddendum[0], variant).hashChain, [0, 0]);
+
+    const midFirst = poseAt(0.955, variant).hashChain;
+    assert.ok(midFirst[0] > 0 && midFirst[0] < 1, `${variant} segment 1 mid=${midFirst[0]}`);
+    assert.equal(midFirst[1], 0, `${variant} segment 2 must wait until segment 1 advances`);
+
+    const midSecond = poseAt(0.97, variant).hashChain;
+    assert.equal(midSecond[0], 1, `${variant} segment 1 must be complete during segment 2`);
+    assert.ok(midSecond[1] > 0 && midSecond[1] < 1, `${variant} segment 2 mid=${midSecond[1]}`);
+
+    assert.deepEqual(poseAt(1, variant).hashChain, [1, 1]);
+
+    let prev0 = 0;
+    let prev1 = 0;
+    for (let i = 0; i <= 40; i++) {
+      const p = RANGES.evidence.tuck[0] + ((1 - RANGES.evidence.tuck[0]) * i) / 40;
+      const [contractToAddendum, addendumToReceipt] = poseAt(p, variant).hashChain;
+      assert.ok(contractToAddendum >= prev0 && addendumToReceipt >= prev1, `${variant} hashChain regressed at p=${p}`);
+      prev0 = contractToAddendum;
+      prev1 = addendumToReceipt;
+    }
+  }
+});
+
 test("reduced variant omits rubber stamper and shows final ink stamps", () => {
   for (const p of SAMPLES) {
     const s = poseAt(p, "reduced");
@@ -1460,5 +1487,12 @@ test("QRIS phone never covers receipt Total (Rp750.000) on desktop or mobile and
         }
       }
     }
+  }
+});
+
+test("reduced variant shows full hashChain at Paket Bukti end pose with no growth animation", () => {
+  assert.deepEqual(poseAt(0.85, "reduced").hashChain, [0, 0]);
+  for (const p of [0.89, 0.9, 0.95, 1]) {
+    assert.deepEqual(poseAt(p, "reduced").hashChain, [1, 1], `reduced hashChain must be full at p=${p}`);
   }
 });
