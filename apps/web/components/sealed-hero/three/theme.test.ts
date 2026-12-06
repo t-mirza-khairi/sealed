@@ -177,3 +177,27 @@ test("hashThread tokens are valid hex colors in light and dark modes", () => {
     assert.match(HERO_THEME[mode].hashThread, /^#[0-9a-f]{6}$/);
   }
 });
+
+test("dark desk tokens stay dark while paper remains white, and coffeeRing tokens stay subtle", () => {
+  const light = HERO_THEME.light;
+  const dark = HERO_THEME.dark;
+
+  for (const key of ["deskBase", "deskGrain", "deskHighlight"] as const) {
+    const darkLum = relativeLuminance(dark[key]);
+    const lightLum = relativeLuminance(light[key]);
+    assert.ok(darkLum < 0.05, `dark.${key} luminance ${darkLum.toFixed(4)} >= 0.05`);
+    assert.ok(darkLum < lightLum, `dark.${key} must be darker than light.${key}`);
+  }
+
+  assert.equal(dark.paper.toLowerCase(), "#ffffff");
+  assert.ok(
+    relativeLuminance(dark.paper) > relativeLuminance(dark.deskBase) + 0.8,
+    "dark.paper must stay much lighter than dark.deskBase",
+  );
+
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].coffeeRing, /^#[0-9a-fA-F]{6}$/);
+    const opacity = HERO_THEME[mode].coffeeRingOpacity;
+    assert.ok(opacity > 0 && opacity <= 0.5, `${mode}.coffeeRingOpacity out of (0, 0.5]: ${opacity}`);
+  }
+});
