@@ -9,8 +9,10 @@ import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import InkStamp3D from "./InkStamp3D";
 import PaperCard3D from "./PaperCard3D";
+import QrisPhone3D from "./QrisPhone3D";
 import Stamper3D from "./Stamper3D";
 import { PAPER_FRONT_Z, createPaperBackGeometry, paperCurlZ } from "./paperMaterial";
+import { PHONE_ANCHOR_Y } from "./qrisPhoneGeometry";
 import { INVOICE_CONTENT } from "./stageCopy";
 
 const [CARD_W, CARD_H] = boxSizeToThree(CARD_BOXES.invoice);
@@ -30,6 +32,7 @@ const STAMP_Y = TOP - ROW.stamp;
 /** Batas atas lengkung struk di bawah stempel; satu tinggi stempel ke bawah mencakup sudut yang turun karena miring. */
 const STAMP_Z = PAPER_FRONT_Z + 0.006 + paperCurlZ(CARD_W / 2, STAMP_Y - STAMP_H, CARD_W, CARD_H, CURL);
 const STAMP_POS: Vec3 = [0, STAMP_Y, STAMP_Z];
+const PHONE_POS: Vec3 = [0, PHONE_ANCHOR_Y, PAPER_FRONT_Z + 0.004];
 
 const selectInvoice = (s: ScenePose) => s.invoice;
 const selectInvoiceStamp = (s: ScenePose) => s.invoiceStamp;
@@ -158,6 +161,7 @@ export default function InvoiceCard3D({
         progress={progress}
         variant={variant}
       />
+      <QrisPhone3D position={PHONE_POS} progress={progress} variant={variant} />
     </PaperCard3D>
   );
 }

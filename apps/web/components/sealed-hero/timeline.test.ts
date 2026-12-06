@@ -62,3 +62,9 @@ test("stamper ranges wrap stamp ranges and finish before the next stage", () => 
   assert.ok(invoice.stamper[0] >= invoice.flip[1]);
   assert.ok(invoice.stamper[1] <= STEPS[9].captionAt);
 });
+
+test("invoice.scan sits between end of flip and start of Lunas stamper", () => {
+  const { flip, scan, stamper } = RANGES.invoice;
+  assert.ok(scan[0] >= flip[1], `scan starts at ${scan[0]} before flip ends at ${flip[1]}`);
+  assert.ok(scan[1] < stamper[0], `scan ends at ${scan[1]} not strictly before stamper ${stamper[0]}`);
+});

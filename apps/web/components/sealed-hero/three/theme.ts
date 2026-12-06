@@ -25,6 +25,9 @@ export type HeroTheme = {
   folderBack: string;
   stampHandle: string;
   stampRubber: string;
+  phoneBody: string;
+  phoneScreen: string;
+  phoneScanAccent: string;
   thermalPaper: string;
   thermalEdge: string;
   thermalInk: string;
@@ -80,6 +83,9 @@ export const HERO_THEME = {
     folderBack: "#a7bbd6",
     stampHandle: "#6e472b",
     stampRubber: "#7a2e2e",
+    phoneBody: "#2c2c2e",
+    phoneScreen: "#141820",
+    phoneScanAccent: "#30d158",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",
@@ -131,6 +137,9 @@ export const HERO_THEME = {
     folderBack: "#a7bbd6",
     stampHandle: "#6e472b",
     stampRubber: "#7a2e2e",
+    phoneBody: "#2c2c2e",
+    phoneScreen: "#141820",
+    phoneScanAccent: "#30d158",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",

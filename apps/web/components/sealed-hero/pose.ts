@@ -117,6 +117,12 @@ export type ContractSignaturePose = {
   pen: ElementPose;
 };
 
+export type InvoicePhonePose = {
+  pose: ElementPose;
+  scanProgress: number;
+  scanLineOpacity: number;
+};
+
 export type ScenePose = {
   camera: CameraPose;
   hint: { opacity: number };
@@ -136,6 +142,7 @@ export type ScenePose = {
   seal: SealPose;
   /** Shading per sisi: >0 lebih gelap, <0 lebih terang dari kartu yang menghadap lurus ke depan. */
   invoice: ElementPose & { frontShade: number; backShade: number };
+  invoicePhone: InvoicePhonePose;
   invoiceStamp: ElementPose;
   invoiceStamper: ElementPose;
   evidence: ElementPose;
@@ -592,6 +599,96 @@ function contractSignaturePose(p: number): ContractSignaturePose {
   };
 }
 
+/** Pose ponsel memindai QRIS: meluncur ke depan struk, menyapu QR, lalu mundur sebelum karet stempel Lunas turun. */
+function invoicePhonePose(p: number): InvoicePhonePose {
+  const [a, b] = R.invoice.scan;
+  if (p <= a) {
+    return {
+      pose: element({
+        x: -44,
+        y: 24,
+        z: 82,
+        rotateX: 16,
+        rotateY: 14,
+        rotateZ: -10,
+        opacity: 0,
+        shadow: shadowFromZ(82, 0),
+      }),
+      scanProgress: 0,
+      scanLineOpacity: 0,
+    };
+  }
+  if (p >= b) {
+    return {
+      pose: element({
+        x: -52,
+        y: 28,
+        z: 96,
+        rotateX: 18,
+        rotateY: 16,
+        rotateZ: -12,
+        opacity: 0,
+        shadow: shadowFromZ(96, 0),
+      }),
+      scanProgress: 1,
+      scanLineOpacity: 0,
+    };
+  }
+  const u = (p - a) / (b - a);
+  if (u < 0.3) {
+    const e = sg(u, 0, 0.3);
+    const z = lerp(82, 24, e);
+    const opacity = sg(u, 0, 0.16);
+    return {
+      pose: element({
+        x: lerp(-44, 0, e),
+        y: lerp(24, 0, e),
+        z,
+        rotateX: lerp(16, 8, e),
+        rotateY: lerp(14, -4, e),
+        rotateZ: lerp(-10, -4, e),
+        opacity,
+        shadow: shadowFromZ(z, opacity),
+      }),
+      scanProgress: 0,
+      scanLineOpacity: 0,
+    };
+  }
+  if (u <= 0.72) {
+    return {
+      pose: element({
+        x: 0,
+        y: 0,
+        z: 24,
+        rotateX: 8,
+        rotateY: -4,
+        rotateZ: -4,
+        opacity: 1,
+        shadow: shadowFromZ(24, 1),
+      }),
+      scanProgress: sg(u, 0.3, 0.72),
+      scanLineOpacity: sg(u, 0.3, 0.38) * (1 - sg(u, 0.64, 0.72)),
+    };
+  }
+  const e = sg(u, 0.72, 1);
+  const z = lerp(24, 96, e);
+  const opacity = 1 - sg(u, 0.8, 1);
+  return {
+    pose: element({
+      x: lerp(0, -52, e),
+      y: lerp(0, 28, e),
+      z,
+      rotateX: lerp(8, 18, e),
+      rotateY: lerp(-4, 16, e),
+      rotateZ: lerp(-4, -12, e),
+      opacity,
+      shadow: shadowFromZ(z, opacity),
+    }),
+    scanProgress: 1,
+    scanLineOpacity: 0,
+  };
+}
+
 /** Pose akhir tahap i: pose gerak tepat saat tahap berikutnya dimulai, tanpa blur, fragmen, tanda tangan berjalan, dan karet stempel. */
 function settledPose(step: number): ScenePose {
   // shortcut: reduced selalu memakai tata letak mobile agar muat di 375px; pisahkan bila desktop terasa sempit
@@ -600,6 +697,7 @@ function settledPose(step: number): ScenePose {
     ...s,
     contractSignature: REDUCED_SIGNATURE,
     contractStamper: hidden(s.contractStamper),
+    invoicePhone: REDUCED_PHONE,
     invoiceStamper: hidden(s.invoiceStamper),
     seal: { ...s.seal, fragments: s.seal.fragments.map(hidden) },
   };
@@ -609,6 +707,12 @@ const REDUCED_SIGNATURE: ContractSignaturePose = {
   freelancer: 1,
   client: 1,
   pen: hidden(element({})),
+};
+
+const REDUCED_PHONE: InvoicePhonePose = {
+  pose: hidden(element({})),
+  scanProgress: 0,
+  scanLineOpacity: 0,
 };
 
 /** Lebar crossfade (dalam p) tepat sebelum caption tahap berikutnya, agar klik titik mendarat di tahap yang sudah utuh. */
@@ -657,6 +761,7 @@ function reducedPoseAt(p: number): ScenePose {
     confirmedChip: fade(a.confirmedChip, b.confirmedChip, t),
     seal: mix(a.seal, b.seal, t),
     invoice: fade(a.invoice, b.invoice, t),
+    invoicePhone: REDUCED_PHONE,
     invoiceStamp: fade(a.invoiceStamp, b.invoiceStamp, t),
     invoiceStamper: fade(a.invoiceStamper, b.invoiceStamper, t),
     evidence: fade(a.evidence, b.evidence, t),
@@ -796,6 +901,7 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       backShade: faceShade(invoiceRotateY, -1),
     },
     invoiceStamp: invoiceSeal.stamp,
+    invoicePhone: invoicePhonePose(p),
     invoiceStamper: invoiceSeal.stamper,
     evidence: element({
       // Layar 375px: map diperkecil dan diangkat agar muat di antara nama file Preview dan headline.

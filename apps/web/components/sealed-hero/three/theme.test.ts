@@ -146,3 +146,17 @@ test("stamper handle and rubber tokens are valid hex colors distinct from each o
     assert.notEqual(theme.stampHandle.toLowerCase(), theme.stampRubber.toLowerCase());
   }
 });
+
+test("QRIS phone body, screen, and scan accent tokens are valid distinct hex colors with high scan contrast", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const theme = HERO_THEME[mode];
+    for (const key of ["phoneBody", "phoneScreen", "phoneScanAccent"] as const) {
+      assert.match(theme[key], /^#[0-9a-f]{6}$/i, `${mode}.${key} must be a 6-digit hex color`);
+      assert.notEqual(theme[key].toLowerCase(), theme.thermalPaper.toLowerCase());
+    }
+    assert.notEqual(theme.phoneBody.toLowerCase(), theme.phoneScreen.toLowerCase());
+    assert.notEqual(theme.phoneScreen.toLowerCase(), theme.phoneScanAccent.toLowerCase());
+    const scanContrast = contrastRatio(theme.phoneScanAccent, theme.phoneScreen);
+    assert.ok(scanContrast >= 4.5, `${mode} phoneScanAccent contrast ${scanContrast.toFixed(2)} < 4.5`);
+  }
+});

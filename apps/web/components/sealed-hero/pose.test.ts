@@ -30,6 +30,8 @@ import {
   type ScenePose,
 } from "./pose.ts";
 import { ENVELOPE, slipTopY } from "./three/envelope.ts";
+import { PAPER_FRONT_Z } from "./three/paperMaterial.ts";
+import { PHONE_ANCHOR_Y, PHONE_DIMS } from "./three/qrisPhoneGeometry.ts";
 import { RANGES, STEPS, stepAt } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
@@ -157,6 +159,7 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       elementToThree(s.confirmedChip),
       ...s.seal.fragments.map((f) => elementToThree(f)),
       elementToThree(s.invoice, CARD_BOXES.invoice),
+      elementToThree(s.invoicePhone.pose),
       elementToThree(s.invoiceStamp),
       elementToThree(s.invoiceStamper),
       elementToThree(s.evidence, CARD_BOXES.evidence),
@@ -688,6 +691,7 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ["aiChip", s.aiChip],
     ["confirmedChip", s.confirmedChip],
     ["invoice", s.invoice],
+    ["invoicePhone.pose", s.invoicePhone.pose],
     ["invoiceStamp", s.invoiceStamp],
     ["invoiceStamper", s.invoiceStamper],
     ["evidence", s.evidence],
@@ -1322,4 +1326,139 @@ test("reduced variant omits rubber stamper and shows final ink stamps", () => {
   const paidStep = poseAt(STEPS[8].captionAt, "reduced");
   assert.equal(paidStep.invoiceStamp.opacity, 1);
   assert.equal(paidStep.invoiceStamp.scale, 1);
+});
+
+function projectReceiptLocalToViewport(
+  rx: number,
+  ry: number,
+  rz: number,
+  invoice: ElementPose,
+  cam: CameraPose,
+  viewportW: number,
+  viewportH: number,
+  scale: number,
+): readonly [number, number] {
+  const pose = elementToThree(invoice, CARD_BOXES.invoice);
+  const c = cameraToThree(cam);
+  let x = rx * pose.scale;
+  let y = ry * pose.scale;
+  let z = rz * pose.scale;
+
+  const [irx, iry, irz] = pose.rotation;
+  [x, y] = [x * Math.cos(irz) - y * Math.sin(irz), x * Math.sin(irz) + y * Math.cos(irz)];
+  [x, z] = [x * Math.cos(iry) + z * Math.sin(iry), -x * Math.sin(iry) + z * Math.cos(iry)];
+  [y, z] = [y * Math.cos(irx) - z * Math.sin(irx), y * Math.sin(irx) + z * Math.cos(irx)];
+
+  x += pose.position[0] - c.position[0];
+  y += pose.position[1] - c.position[1];
+  z += pose.position[2] - c.position[2];
+
+  const [crx, cry] = c.rotation;
+  [x, z] = [x * Math.cos(-cry) + z * Math.sin(-cry), -x * Math.sin(-cry) + z * Math.cos(-cry)];
+  [y, z] = [y * Math.cos(-crx) - z * Math.sin(-crx), y * Math.sin(-crx) + z * Math.cos(-crx)];
+
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oyDown = (c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const screenWorldX = ox + (x * d) / -z;
+  const screenWorldYDown = oyDown + (-y * d) / -z;
+  return [
+    viewportW / 2 + scale * (screenWorldX / WORLD_UNIT),
+    viewportH / 2 + scale * (screenWorldYDown / WORLD_UNIT),
+  ];
+}
+
+function phoneLocalCorners(phone: ElementPose): ReadonlyArray<readonly [number, number, number]> {
+  const pt = elementToThree(phone);
+  const [prx, pry, prz] = pt.rotation;
+  const hw = PHONE_DIMS.width / 2;
+  const hh = PHONE_DIMS.height / 2;
+  const out: Array<readonly [number, number, number]> = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const pz of [0, PHONE_DIMS.depth + 0.006]) {
+        let x = sx * hw * pt.scale;
+        let y = sy * hh * pt.scale;
+        let z = pz * pt.scale;
+        [x, y] = [x * Math.cos(prz) - y * Math.sin(prz), x * Math.sin(prz) + y * Math.cos(prz)];
+        [x, z] = [x * Math.cos(pry) + z * Math.sin(pry), -x * Math.sin(pry) + z * Math.cos(pry)];
+        [y, z] = [y * Math.cos(prx) - z * Math.sin(prx), y * Math.sin(prx) + z * Math.cos(prx)];
+        out.push([pt.position[0] + x, PHONE_ANCHOR_Y + pt.position[1] + y, PAPER_FRONT_Z + 0.004 + pt.position[2] + z]);
+      }
+    }
+  }
+  return out;
+}
+
+test("QRIS phone enters, sweeps scan line across QR, and disappears completely before Lunas stamper starts", () => {
+  const [scanA, scanB] = RANGES.invoice.scan;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const p of [0, scanA, RANGES.invoice.stamper[0], RANGES.invoice.stamper[1], 1]) {
+      const ph = poseAt(p, variant).invoicePhone;
+      assert.equal(ph.pose.opacity, 0, `${variant} phone must be hidden at p=${p}`);
+      assert.equal(ph.scanLineOpacity, 0, `${variant} scan line must be hidden at p=${p}`);
+    }
+
+    const samples = Array.from({ length: 49 }, (_, i) => scanA + ((scanB - scanA) * i) / 48);
+    let maxOpacity = 0;
+    let maxScanLineOpacity = 0;
+    let prevScan = 0;
+    for (const p of samples) {
+      const ph = poseAt(p, variant).invoicePhone;
+      maxOpacity = Math.max(maxOpacity, ph.pose.opacity);
+      maxScanLineOpacity = Math.max(maxScanLineOpacity, ph.scanLineOpacity);
+      assert.ok(ph.scanProgress >= prevScan, `${variant} scanProgress regressed at p=${p}`);
+      prevScan = ph.scanProgress;
+    }
+    assert.equal(maxOpacity, 1, `${variant} phone never reaches full opacity`);
+    assert.ok(maxScanLineOpacity > 0.9, `${variant} scan line never lights up`);
+    assert.equal(poseAt(scanB - 0.0001, variant).invoicePhone.scanProgress, 1);
+
+    const recorded = samples.map((p) => poseAt(p, variant).invoicePhone);
+    for (let i = samples.length - 1; i >= 0; i--) {
+      assert.deepEqual(poseAt(samples[i], variant).invoicePhone, recorded[i]);
+    }
+  }
+});
+
+test("reduced variant omits QRIS phone", () => {
+  for (const p of SAMPLES) {
+    const ph = poseAt(p, "reduced").invoicePhone;
+    assert.equal(ph.pose.opacity, 0, `reduced phone visible at p=${p}`);
+    assert.equal(ph.scanLineOpacity, 0, `reduced scan line visible at p=${p}`);
+  }
+});
+
+test("QRIS phone never covers receipt Total (Rp750.000) on desktop or mobile and fits 375px viewport", () => {
+  const [scanA, scanB] = RANGES.invoice.scan;
+  const totalBottomWorldY = CARD_BOXES.invoice.height * WORLD_UNIT * 0.5 - 1.17 + 0.02 - 0.17;
+  const scanCheckpoints = Array.from({ length: 41 }, (_, i) => scanA + ((scanB - scanA) * i) / 40);
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    const vw = variant === "desktop" ? 1440 : MOBILE_VIEWPORT_WIDTH;
+    const vh = variant === "desktop" ? 900 : MOBILE_VIEWPORT_HEIGHT;
+    const scale = variant === "desktop" ? stageScaleForViewport(vw, vh) : MOBILE_SCALE;
+
+    for (const p of scanCheckpoints) {
+      const s = poseAt(p, variant);
+      if (s.invoicePhone.pose.opacity <= 0) continue;
+
+      const totalBottomScreenY = Math.max(
+        ...[-0.82, 0.82].map((rx) => projectReceiptLocalToViewport(rx, totalBottomWorldY, PAPER_FRONT_Z, s.invoice, s.camera, vw, vh, scale)[1]),
+      );
+
+      for (const [rx, ry, rz] of phoneLocalCorners(s.invoicePhone.pose)) {
+        const [sx, sy] = projectReceiptLocalToViewport(rx, ry, rz, s.invoice, s.camera, vw, vh, scale);
+        assert.ok(
+          sy > totalBottomScreenY,
+          `${variant} phone covers receipt Total at p=${p.toFixed(4)}: phoneTopY=${sy.toFixed(1)} <= totalBottomY=${totalBottomScreenY.toFixed(1)}`,
+        );
+        if (variant === "mobile") {
+          assert.ok(sx >= 0 && sx <= MOBILE_VIEWPORT_WIDTH, `mobile phone overflows 375px at p=${p.toFixed(4)}: x=${sx.toFixed(1)}`);
+          assert.ok(sy >= 0 && sy <= MOBILE_VIEWPORT_HEIGHT, `mobile phone overflows 667px at p=${p.toFixed(4)}: y=${sy.toFixed(1)}`);
+        }
+      }
+    }
+  }
 });
