@@ -134,3 +134,9 @@ test("AI chip inks, open pill ink, and Kopi Senja preview ink keep WCAG AA >= 4.
   const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);
   assert.ok(previewTitleRatio >= 4.5, `Kopi Senja preview title contrast ${previewTitleRatio.toFixed(2)} < 4.5`);
 });
+
+test("hashThread tokens are valid hex colors in light and dark modes", () => {
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].hashThread, /^#[0-9a-f]{6}$/);
+  }
+});

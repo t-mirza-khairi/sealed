@@ -7,11 +7,11 @@ import { normalizeUvToBox } from "./stage2to3Geometry.ts";
 export const FOLDER = {
   tab: { width: 0.96, height: 0.22, slant: 0.1 },
   pocket: { height: 0.62, drop: 0.09 },
-  /** Dokumen terselip, dari belakang ke depan: `x` pusat, `top` jarak dari tepi atas map, `tilt` radian. */
+  /** Dokumen terselip, dari belakang ke depan: `x` pusat, `top` jarak dari tepi atas map, `z` dari muka belakang, `tilt` radian. */
   sheets: {
-    contract: { width: 1.72, height: 0.72, x: -0.06, top: 0.25, tilt: 0 },
-    addendum: { width: 0.76, height: 0.8, x: 0.44, top: 0.13, tilt: -0.035 },
-    receipt: { width: 0.42, height: 0.84, x: 0.62, top: 0.035, tilt: 0.05 },
+    contract: { width: 1.72, height: 0.72, x: -0.06, top: 0.25, z: 0.008, tilt: 0 },
+    addendum: { width: 0.76, height: 0.8, x: 0.44, top: 0.13, z: 0.018, tilt: -0.035 },
+    receipt: { width: 0.42, height: 0.84, x: 0.62, top: 0.035, z: 0.028, tilt: 0.05 },
   },
 } as const;
 

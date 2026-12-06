@@ -27,7 +27,8 @@ export const RANGES = {
   seal: { crack: [0.78, 0.81], lockOut: [0.78, 0.82], open: [0.78, 0.88] },
   watermark: { fade: [0.8, 0.9] },
   openPill: { in: [0.82, 0.86], out: [0.9, 0.93] },
-  evidence: { in: [0.91, 0.98] },
+  evidence: { in: [0.91, 0.98], tuck: [0.92, 0.985] },
+  hashChain: { contractToAddendum: [0.945, 0.965], addendumToReceipt: [0.962, 0.982] },
   camera: { lift: [0.9, 1] },
   hint: { out: [0, 0.03] },
 } as const satisfies Record<string, Record<string, Range>>;

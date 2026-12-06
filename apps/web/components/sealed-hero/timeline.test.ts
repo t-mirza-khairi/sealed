@@ -44,3 +44,14 @@ test("stepAt berganti tepat di ambang", () => {
   });
   assert.equal(stepAt(1), 10);
 });
+
+test("hashChain ranges stay sequential inside Paket Bukti tuck range", () => {
+  const tuck = RANGES.evidence.tuck;
+  const first = RANGES.hashChain.contractToAddendum;
+  const second = RANGES.hashChain.addendumToReceipt;
+
+  assert.ok(tuck[0] >= 0 && tuck[1] <= 1 && tuck[0] < tuck[1]);
+  assert.ok(first[0] >= tuck[0] && first[1] <= tuck[1]);
+  assert.ok(second[0] >= tuck[0] && second[1] <= tuck[1]);
+  assert.ok(first[0] < second[0] && first[1] < second[1]);
+});
