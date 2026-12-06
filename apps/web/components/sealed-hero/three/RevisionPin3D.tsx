@@ -42,13 +42,13 @@ export default function RevisionPin3D({
     });
     const headGeo = new THREE.SphereGeometry(0.09, 28, 20);
     const headMat = new THREE.MeshPhysicalMaterial({
-      color: "#6358c8",
+      color: "#007aff",
       roughness: 0.16,
       metalness: 0.05,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
       sheen: 0.35,
-      sheenColor: "#c9c4f5",
+      sheenColor: "#99c9ff",
     });
     return { shadowGeo, shadowMat, needleGeo, needleMat, headGeo, headMat };
     // Tema shadow disinkronkan di useLayoutEffect agar material tidak dibuat ulang.

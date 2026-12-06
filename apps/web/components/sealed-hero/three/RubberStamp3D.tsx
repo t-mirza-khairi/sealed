@@ -58,21 +58,21 @@ export default function RubberStamp3D({
 
   const materials = useMemo(() => {
     const border = new THREE.MeshBasicMaterial({
-      color: theme.successBorder,
+      color: theme.stampInk,
       alphaMap,
       transparent: true,
       depthWrite: false,
       toneMapped: false,
     });
     const ink = new THREE.MeshBasicMaterial({
-      color: theme.success,
+      color: theme.stampInk,
       alphaMap,
       transparent: true,
       depthWrite: false,
       toneMapped: false,
     });
     const textBase = new THREE.MeshBasicMaterial({
-      color: theme.success,
+      color: theme.stampInk,
       alphaMap,
       transparent: true,
       depthWrite: false,
@@ -104,12 +104,12 @@ export default function RubberStamp3D({
   }, [materials]);
 
   useLayoutEffect(() => {
-    materials.border.color.set(theme.successBorder);
-    materials.ink.color.set(theme.success);
-    materials.textBase.color.set(theme.success);
+    materials.border.color.set(theme.stampInk);
+    materials.ink.color.set(theme.stampInk);
+    materials.textBase.color.set(theme.stampInk);
     const tMat = textRef.current?.material;
     if (tMat && !Array.isArray(tMat) && "color" in tMat && tMat.color instanceof THREE.Color) {
-      tMat.color.set(theme.success);
+      tMat.color.set(theme.stampInk);
     }
     invalidate();
   }, [materials, theme, invalidate]);
@@ -162,7 +162,7 @@ export default function RubberStamp3D({
         ref={textRef}
         font={FONT_MEDIUM}
         fontSize={fontSize}
-        color={theme.success}
+        color={theme.stampInk}
         material={materials.textBase}
         anchorX={hasIcon ? "left" : "center"}
         anchorY="middle"

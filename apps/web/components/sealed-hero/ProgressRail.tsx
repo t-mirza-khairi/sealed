@@ -10,24 +10,26 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
   const p = useProgress();
   const lenis = useLenis();
 
-  function goTo(captionAt: number) {
+  function goTo(captionAt: number, restAt: number) {
     const section = sectionRef.current;
     if (!section) return;
+    // Dengan gerak: mendarat saat gerak tahap selesai, bukan saat mulai. Reduced-motion: pose tahap sudah utuh sejak captionAt.
     // +2px agar p pasti melewati ambang caption setelah pembulatan scroll.
-    const top = section.offsetTop + captionAt * (section.offsetHeight - window.innerHeight) + 2;
+    const at = lenis ? restAt : captionAt;
+    const top = section.offsetTop + at * (section.offsetHeight - window.innerHeight) + 2;
     if (lenis) lenis.scrollTo(top);
     else window.scrollTo({ top }); // tanpa Lenis berarti reduced-motion: lompat langsung, tanpa smooth scroll
   }
 
   return (
-    <div className="absolute left-4 right-4 top-[5.25rem] z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-20 md:flex-row md:items-center md:gap-3">
+    <div className="absolute left-4 right-4 top-[7.75rem] z-10 flex flex-col-reverse gap-1.5 md:bottom-6 md:left-auto md:right-6 md:top-20 md:flex-row md:items-center md:gap-3">
       <nav aria-label="Tahap cerita">
         <ol className="flex justify-between md:flex-col md:justify-start md:gap-1">
           {STEPS.map((s, i) => (
             <li key={s.captionAt}>
               <button
                 type="button"
-                onClick={() => goTo(s.captionAt)}
+                onClick={() => goTo(s.captionAt, s.restAt)}
                 aria-label={`Tahap ${i + 1}: ${s.caption}`}
                 aria-current={i === step ? "step" : undefined}
                 className="group relative flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--hero-ink)]"

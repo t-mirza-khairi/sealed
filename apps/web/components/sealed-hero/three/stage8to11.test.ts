@@ -14,7 +14,9 @@ import {
   type CardBox,
   type ElementPose,
 } from "../pose.ts";
+import { RANGES } from "../timeline.ts";
 import { ADDENDUM_CONTENT, DEMO_QR_PAYLOAD, EVIDENCE_CONTENT, INVOICE_CONTENT } from "./stageCopy.ts";
+import { CONFIRMED_CHIP_BOX, PREVIEW_PRINT } from "./previewLayout.ts";
 import { generateStampFrameTextureData } from "./stampMaterial.ts";
 import { HERO_THEME, litPaperLuminance } from "./theme.ts";
 
@@ -174,4 +176,80 @@ test("mobile three.js projection keeps stage 8-9 and 11 cards within 375x667 vie
     }
   }
   assert.equal(poseAt(1, "mobile").camera.y, -40);
+});
+
+/** Tinggi tepi atas (0) atau bawah (box.height) sebuah kartu di layar, sebagai garis lurus antar dua sudutnya. */
+function screenEdge(cy: number, box: CardBox, el: ElementPose, cam: CameraPose) {
+  const [a, b] = [0, box.width].map((cx) => projectCornerThree(cx, cy, box, el, cam)).sort((m, n) => m[0] - n[0]);
+  return { left: a[0], right: b[0], y: (x: number) => a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]) };
+}
+
+type Edge = ReturnType<typeof screenEdge>;
+
+/** Pastikan `lower` tidak naik melewati `upper` di rentang x tempat keduanya bertemu. */
+function assertStacked(upper: Edge, lower: Edge, message: string) {
+  const left = Math.max(upper.left, lower.left);
+  const right = Math.min(upper.right, lower.right);
+  if (left >= right) return;
+  for (const x of [left, right]) assert.ok(lower.y(x) >= upper.y(x), `${message}: ${lower.y(x).toFixed(1)} < ${upper.y(x).toFixed(1)}`);
+}
+
+// Perbandingan tinggi di layar tidak bergantung ukuran viewport, jadi proyeksi 375px juga berlaku untuk desktop.
+test("on screen the landed receipt stays below the confirmed label chip", () => {
+  for (const variant of ["desktop", "mobile", "reduced"] as const) {
+    // shortcut: selama berputar masuk (.64–.72) struk boleh sesaat melintasi chip; hanya posisi mendarat yang dijaga.
+    for (let i = 0; i <= 160; i++) {
+      const p = RANGES.invoice.flip[1] + i * 0.001;
+      const s = poseAt(p, variant);
+      if (s.invoice.opacity <= 0 || s.confirmedChip.opacity <= 0.05) continue;
+      const chip = { ...s.confirmedChip, z: s.preview.z + s.confirmedChip.z };
+      assertStacked(
+        screenEdge(CONFIRMED_CHIP_BOX.height, CONFIRMED_CHIP_BOX, chip, s.camera),
+        screenEdge(0, CARD_BOXES.invoice, s.invoice, s.camera),
+        `${variant} receipt covers the chip at p=${p.toFixed(3)}`,
+      );
+    }
+  }
+});
+
+test("on narrow screens the landed Addendum stays above the Preview file name", () => {
+  // Tepi atas teks keterangan: dasar teks di captionY, setinggi ±0.145 unit (fontSize 0.12).
+  const captionTop = SCENE_SIZE / 2 - (PREVIEW_PRINT.captionY + 0.145) / WORLD_UNIT;
+  // Tahap Addendum: reduced menampilkan pose akhirnya sejak caption .54.
+  for (const [variant, from, to] of [["mobile", 0.6, 0.64], ["reduced", 0.54, 0.62]] as const) {
+    for (let i = 0; i <= 20; i++) {
+      const p = from + ((to - from) * i) / 20;
+      const s = poseAt(p, variant);
+      assert.ok(s.addendum.z > s.preview.z, `${variant} Addendum is not in front at p=${p}`);
+      assertStacked(
+        screenEdge(CARD_BOXES.addendum.height, CARD_BOXES.addendum, s.addendum, s.camera),
+        screenEdge(captionTop, CARD_BOXES.preview, s.preview, s.camera),
+        `${variant} Addendum covers the file name at p=${p.toFixed(3)}`,
+      );
+    }
+  }
+});
+
+/** Tepi atas headline di layar 375×667, diukur dari halaman asli. */
+const HEADLINE_TOP_375 = 480;
+
+test("on 375px layouts the landed Paket Bukti folder sits between the Preview file name and the headline", () => {
+  // Nama file berlabuh di dasarnya (anchorY bottom) pada captionY, dan selebar kira-kira x 18–115 di cetakan.
+  const captionBottom = SCENE_SIZE / 2 - PREVIEW_PRINT.captionY / WORLD_UNIT;
+  const box = CARD_BOXES.evidence;
+  // Mobile diperiksa saat kamera penutup hampir selesai naik; reduced menampilkan pose akhir sejak caption .9.
+  for (const [variant, from] of [["mobile", 0.99], ["reduced", 0.9]] as const) {
+    for (let i = 0; i <= 20; i++) {
+      const p = from + ((1 - from) * i) / 20;
+      const s = poseAt(p, variant);
+      assert.equal(s.evidence.opacity, 1);
+      const nameY = Math.max(...[18, 115].map((x) => projectCornerThree(x, captionBottom, CARD_BOXES.preview, s.preview, s.camera)[1]));
+      for (const x of [0, box.width]) {
+        const top = projectCornerThree(x, 0, box, s.evidence, s.camera)[1];
+        const bottom = projectCornerThree(x, box.height, box, s.evidence, s.camera)[1];
+        assert.ok(top >= nameY, `${variant} folder covers the file name at p=${p}: ${top.toFixed(1)} < ${nameY.toFixed(1)}`);
+        assert.ok(bottom <= HEADLINE_TOP_375, `${variant} folder hits the headline at p=${p}: ${bottom.toFixed(1)}`);
+      }
+    }
+  }
 });

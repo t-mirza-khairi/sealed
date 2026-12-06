@@ -8,6 +8,15 @@ export const BRIEF_CONTENT = {
   budget: 1_200_000,
   budgetLabel: "Anggaran Rp1.200.000 · 7 hari",
   client: "Klien: UMKM, Semarang",
+  tag: "BRIEF",
+  board: "Papan Brief",
+  status: "Terbuka untuk penawaran",
+  budgetHeading: "Anggaran",
+  deadline: "Tenggat 7 hari",
+  clientName: "Kopi Senja",
+  clientInitials: "KS",
+  clientMeta: "UMKM · Semarang",
+  note: "Suka nuansa senja yang hangat",
 } as const;
 
 export const OFFERS_CONTENT = {

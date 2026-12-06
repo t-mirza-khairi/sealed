@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Logo } from "@/components/Logo";
 
 // Form bersama halaman daftar dan masuk; cookie sesi dipasang API lewat rewrite /api/*.
 export default function AuthForm({ mode }: { mode: "register" | "login" }) {
@@ -37,6 +38,7 @@ export default function AuthForm({ mode }: { mode: "register" | "login" }) {
   const isRegister = mode === "register";
   return (
     <main className="mx-auto max-w-sm p-8">
+      <Link href="/" className="mb-8 inline-block text-xl"><Logo /></Link>
       <h1 className="text-2xl font-semibold">{isRegister ? "Daftar" : "Masuk"}</h1>
       <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
         <label className="flex flex-col gap-1">

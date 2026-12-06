@@ -40,21 +40,22 @@ export const RANGES = {
 
 /** `settleAt`: titik pose akhir tahap untuk reduced-motion bila tahap berikutnya mulai masuk sebelum `captionAt`-nya. */
 /** `note`: satu kalimat yang menjelaskan istilah baru di tahap itu, tampil di bawah caption. */
-export type Step = { captionAt: number; caption: string; note: string; settleAt?: number };
+/** `restAt`: titik saat gerak utama tahap itu selesai; tujuan klik titik indikator dan titik diam kamera desktop. */
+export type Step = { captionAt: number; restAt: number; caption: string; note: string; settleAt?: number };
 
 /** 11 tahap cerita; caption berganti tepat di `captionAt`, titik indikator men-scroll ke sana. */
 export const STEPS: readonly Step[] = [
-  { captionAt: 0, caption: "Klien memposting Brief", note: "Brief: kebutuhan pekerjaan yang dibuka agar Freelancer bisa menawar.", settleAt: RANGES.offers.in[0] },
-  { captionAt: 0.08, caption: "Freelancer menawar, Klien memilih", note: "Putaran: satuan kuota revisi. Satu Paket Revisi memakai paling banyak satu Putaran." },
-  { captionAt: 0.17, caption: "Kontrak disetujui dan terkunci", note: "Kontrak memuat scope, Milestone, dan kuota Putaran. Setelah disetujui, perubahan hanya lewat Addendum." },
-  { captionAt: 0.3, caption: "Preview dikirim, file asli tersegel", note: "Klien hanya melihat preview bertanda air sampai semua Tagihan lunas." },
-  { captionAt: 0.38, caption: "Klien menaruh Permintaan di preview", note: "Permintaan: satu pin di preview atau satu catatan umum dari Klien." },
-  { captionAt: 0.43, caption: "AI menyarankan label", note: "Dalam scope berarti perbaikan atas yang sudah disepakati; di luar scope berarti pekerjaan baru." },
-  { captionAt: 0.49, caption: "Freelancer mengonfirmasi label", note: "Label dari AI hanya saran. Yang sampai ke Klien selalu sudah dicek Freelancer." },
-  { captionAt: 0.54, caption: "Addendum disetujui Klien", note: "Addendum: perubahan atas Kontrak untuk pekerjaan di luar scope, dengan Tagihan sendiri." },
-  { captionAt: 0.64, caption: "Tagihan lunas lewat QRIS", note: "Satu Pembayaran QRIS melunasi Tagihan Milestone beserta Tagihan Addendum-nya." },
-  { captionAt: 0.77, caption: "Segel terbuka, file asli bisa diunduh", note: "File asli baru bisa diunduh setelah Milestone final disetujui dan semua Tagihan lunas." },
-  { captionAt: 0.9, caption: "Paket Bukti siap diunduh", note: "Paket Bukti: linimasa proyek yang saling terkait lewat hash, jadi perubahan diam-diam ketahuan." },
+  { captionAt: 0, restAt: 0, caption: "Klien memposting Brief", note: "Brief: kebutuhan pekerjaan yang dibuka agar Freelancer bisa menawar.", settleAt: RANGES.offers.in[0] },
+  { captionAt: 0.08, restAt: 0.165, caption: "Freelancer menawar, Klien memilih", note: "Putaran: satuan kuota revisi. Satu Paket Revisi memakai paling banyak satu Putaran." },
+  { captionAt: 0.17, restAt: 0.295, caption: "Kontrak disetujui dan terkunci", note: "Kontrak memuat scope, Milestone, dan kuota Putaran. Setelah disetujui, perubahan hanya lewat Addendum." },
+  { captionAt: 0.3, restAt: 0.375, caption: "Preview dikirim, file asli tersegel", note: "Klien hanya melihat preview bertanda air sampai semua Tagihan lunas." },
+  { captionAt: 0.38, restAt: 0.428, caption: "Klien menaruh Permintaan di preview", note: "Permintaan: satu pin di preview atau satu catatan umum dari Klien." },
+  { captionAt: 0.43, restAt: 0.48, caption: "AI menyarankan label", note: "Dalam scope berarti perbaikan atas yang sudah disepakati; di luar scope berarti pekerjaan baru." },
+  { captionAt: 0.49, restAt: 0.535, caption: "Freelancer mengonfirmasi label", note: "Label dari AI hanya saran. Yang sampai ke Klien selalu sudah dicek Freelancer." },
+  { captionAt: 0.54, restAt: 0.635, caption: "Addendum disetujui Klien", note: "Addendum: perubahan atas Kontrak untuk pekerjaan di luar scope, dengan Tagihan sendiri." },
+  { captionAt: 0.64, restAt: 0.765, caption: "Tagihan lunas lewat QRIS", note: "Satu Pembayaran QRIS melunasi Tagihan Milestone beserta Tagihan Addendum-nya." },
+  { captionAt: 0.77, restAt: 0.885, caption: "Segel terbuka, file asli bisa diunduh", note: "File asli baru bisa diunduh setelah Milestone final disetujui dan semua Tagihan lunas." },
+  { captionAt: 0.9, restAt: 1, caption: "Paket Bukti siap diunduh", note: "Paket Bukti: linimasa proyek yang saling terkait lewat hash, jadi perubahan diam-diam ketahuan." },
 ];
 
 /** Indeks tahap aktif (0-based) untuk progress p. */

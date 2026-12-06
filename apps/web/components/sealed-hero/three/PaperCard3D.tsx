@@ -54,6 +54,7 @@ export default function PaperCard3D({
   finish = "matte",
   radius,
   color,
+  createBody,
   children,
 }: {
   box: CardBox;
@@ -65,6 +66,8 @@ export default function PaperCard3D({
   radius?: number;
   /** Warna muka dan tepi bila bendanya bukan kertas putih (mis. amplop). */
   color?: string;
+  /** Geometri badan bila bukan lembar persegi (mis. panel map bertab), mengalahkan `curl`, `radius`, dan `finish`; harus fungsi tingkat modul. */
+  createBody?: (width: number, height: number) => THREE.BufferGeometry;
   pose: (s: ScenePose) => ElementPose;
   progress: MotionValue<number>;
   variant: PoseVariant;
@@ -85,13 +88,12 @@ export default function PaperCard3D({
   poseRef.current = pose;
 
   const [cardW, cardH] = boxSizeToThree(box);
-  const geometry = useMemo(
-    () =>
-      thermal || curl
-        ? createCurledPaperGeometry(cardW, cardH, curl ?? 0, thermal ? TORN_EDGE : undefined)
-        : createPaperGeometry(cardW, cardH, radius),
-    [cardW, cardH, curl, radius, thermal],
-  );
+  const geometry = useMemo(() => {
+    if (createBody) return createBody(cardW, cardH);
+    return thermal || curl
+      ? createCurledPaperGeometry(cardW, cardH, curl ?? 0, thermal ? TORN_EDGE : undefined)
+      : createPaperGeometry(cardW, cardH, radius);
+  }, [cardW, cardH, curl, radius, thermal, createBody]);
   const { bumpMap } = useMemo(() => (thermal ? getThermalTextures() : getPaperTextures()), [thermal]);
 
   const materials = useMemo(() => {

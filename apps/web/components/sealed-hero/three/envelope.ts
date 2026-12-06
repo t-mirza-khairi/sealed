@@ -23,7 +23,8 @@ export const ENVELOPE = {
 export const slipCenterY = (pick: number) => ENVELOPE.slip.restY + ENVELOPE.slip.slide * pick;
 export const slipTopY = (pick: number) => slipCenterY(pick) + ENVELOPE.slip.height / 2;
 
-function flatSheet(width: number, height: number, points: ReadonlyArray<readonly [number, number]>): THREE.ShapeGeometry {
+/** Bidang datar dari titik-titik tepinya, UV dinormalisasi ke kotak `width` × `height`. */
+export function flatSheet(width: number, height: number, points: ReadonlyArray<readonly [number, number]>): THREE.ShapeGeometry {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const geom = new THREE.ShapeGeometry(shape);
   normalizeUvToBox(geom, width / 2, height / 2);

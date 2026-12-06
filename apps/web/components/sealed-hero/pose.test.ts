@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   BRIEF_BOARD_BOX,
   CARD_BOXES,
+  DESKTOP_SHOTS,
   KEY_LIGHT,
   KEY_LIGHT_THREE,
   SCENE_PERSPECTIVE,
@@ -13,6 +14,7 @@ import {
   elementToThree,
   idleOffsetAt,
   keyLightPosition,
+  GATHER,
   poseAt,
   stageFovForViewport,
   stageScaleForViewport,
@@ -70,9 +72,11 @@ test("openPill stays hidden before Lunas stamp finishes (p <= 0.76)", () => {
 
 test("story beat poses match captionAt thresholds", () => {
   const s0 = poseAt(0);
-  assert.equal(s0.camera.rotateX, 18);
-  assert.equal(s0.camera.rotateY, -26);
-  assert.equal(s0.camera.y, 0);
+  // Kamera drift lama tetap dipakai mobile dan reduced; desktop memakai DESKTOP_SHOTS (tes terpisah).
+  const m0 = poseAt(0, "mobile").camera;
+  assert.equal(m0.rotateX, 18);
+  assert.equal(m0.rotateY, -26);
+  assert.equal(m0.y, 0);
   assert.equal(s0.hint.opacity, 1);
   assert.equal(s0.seal.state, "intact");
 
@@ -120,9 +124,10 @@ test("story beat poses match captionAt thresholds", () => {
   const s100 = poseAt(1);
   assert.equal(s100.evidence.opacity, 1);
   assert.equal(s100.evidence.z, 70);
-  assert.equal(s100.camera.rotateX, 6);
-  assert.equal(s100.camera.rotateY, -6);
-  assert.equal(s100.camera.y, -40);
+  const m100 = poseAt(1, "mobile").camera;
+  assert.equal(m100.rotateX, 6);
+  assert.equal(m100.rotateY, -6);
+  assert.equal(m100.y, -40);
   assert.equal(s100.openPill.opacity, 0);
 });
 
@@ -279,10 +284,10 @@ test("PREVIEW watermark fades with a light blur, not opacity alone", () => {
   assert.equal(poseAt(0.9).watermark.opacity, 0);
 });
 
-test("camera dolly shifts perspective-origin and translateZ across p", () => {
-  const s0 = poseAt(0).camera;
-  const s50 = poseAt(0.5).camera;
-  const s100 = poseAt(1).camera;
+test("mobile camera dolly shifts perspective-origin and translateZ across p", () => {
+  const s0 = poseAt(0, "mobile").camera;
+  const s50 = poseAt(0.5, "mobile").camera;
+  const s100 = poseAt(1, "mobile").camera;
 
   assert.ok(s0.z < s50.z && s50.z < s100.z, `camera z must advance across p: ${s0.z}, ${s50.z}, ${s100.z}`);
   assert.notEqual(s0.perspectiveOriginX, s100.perspectiveOriginX);
@@ -293,11 +298,11 @@ test("camera dolly shifts perspective-origin and translateZ across p", () => {
   assert.equal(s0.rotateY, -26);
   assert.equal(s100.rotateY, -6);
   assert.equal(s0.y, 0);
-  assert.equal(poseAt(0.9).camera.y, 0);
+  assert.equal(poseAt(0.9, "mobile").camera.y, 0);
   assert.equal(s100.y, -40);
 
   for (const p of [0, 0.5, 1]) {
-    const cam = cameraToThree(poseAt(p).camera);
+    const cam = cameraToThree(poseAt(p, "mobile").camera);
     assert.ok(cam.perspectiveOriginX > 0 && cam.perspectiveOriginX < 100);
     assert.ok(cam.perspectiveOriginY > 0 && cam.perspectiveOriginY < 100);
   }
@@ -360,11 +365,12 @@ test("sideways motion tilts contract and addendum within 1–2 deg and returns t
     { key: "addendum", range: RANGES.addendum.in },
   ] as const;
 
-  const grid = Array.from({ length: 201 }, (_, i) => i * 0.005);
+  // Finale Paket Bukti (p >= 0.9) sengaja memiringkan dokumen saat mengorbit map; dites terpisah.
+  const grid = Array.from({ length: 201 }, (_, i) => i * 0.005).filter((p) => p < 0.9);
 
   for (const { key, range } of cases) {
     const [a, b] = range;
-    for (const p of [0, a, b, 1, ...grid.filter((v) => v <= a || v >= b)]) {
+    for (const p of [0, a, b, ...grid.filter((v) => v <= a || v >= b)]) {
       assert.equal(poseAt(p)[key].rotateZ, 0, `${key}.rotateZ must be 0 outside range at p=${p}`);
     }
 
@@ -626,10 +632,12 @@ test("desktop Preview never covers the Addendum text from approval onward", () =
     ].map(([cx, cy]) => projectCornerX(cx, cy, box, el, poseAt(p).camera));
   for (const p of [0.63, 0.64, 0.72, 0.77, 0.9, 1]) {
     const s = poseAt(p);
+    if (s.addendum.opacity <= 0) continue; // sudah masuk map Paket Bukti
     const addendumRight = Math.max(...corners(p, CARD_BOXES.addendum, s.addendum));
     const previewLeft = Math.min(...corners(p, CARD_BOXES.preview, s.preview));
     assert.ok(addendumRight <= previewLeft, `Preview covers Addendum at p=${p}: ${addendumRight.toFixed(1)} > ${previewLeft.toFixed(1)}`);
-    // Tetap muat di layar desktop 1440×900 (setengah lebar adegan dalam px viewport 375×0.75).
+    // Selama tahap Addendum ia tetap di dalam bingkai; sesudahnya kamera boleh berpindah ke struk.
+    if (p > 0.64) continue;
     const addendumLeft = Math.min(...corners(p, CARD_BOXES.addendum, s.addendum));
     assert.ok(375 / 2 - addendumLeft <= 0.75 * 440, `Addendum leaves the desktop stage at p=${p}`);
   }
@@ -866,8 +874,8 @@ function projectCornerCssY(cx: number, cy: number, box: CardBox, el: ElementPose
 }
 
 test("cameraToThree and stageFovForViewport match CSS camera projection and viewport scale", () => {
-  const c0 = cameraToThree(poseAt(0).camera);
-  const c1 = cameraToThree(poseAt(1).camera);
+  const c0 = cameraToThree(poseAt(0, "mobile").camera);
+  const c1 = cameraToThree(poseAt(1, "mobile").camera);
 
   assert.equal(c0.order, "YXZ");
   assert.ok(Math.abs(c0.rotation[0] - (18 * Math.PI) / 180) < 1e-9);
@@ -877,7 +885,7 @@ test("cameraToThree and stageFovForViewport match CSS camera projection and view
   // Camera dolly z increases in CSS (closer to viewer -> smaller camera-to-origin distance in three.js).
   assert.ok(Math.hypot(...c1.position) < Math.hypot(...c0.position));
   // CSS camera.y = -40 shifts the world up on screen, so the three.js camera moves down by 0.4 world units.
-  const baseCam = poseAt(0.9).camera;
+  const baseCam = poseAt(0.9, "mobile").camera;
   const liftedCam = { ...baseCam, y: -40 };
   assert.ok(Math.abs(cameraToThree(liftedCam).position[1] - cameraToThree(baseCam).position[1] - -0.4) < 1e-9);
 
@@ -1153,4 +1161,75 @@ test("activeCardAt selects the active story card via RANGES and isIdleActive gat
   assert.equal(isIdleActive({ variant: "desktop", finePointer: false, inView: true, pageVisible: true }), false);
   assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: false, pageVisible: true }), false);
   assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: true, pageVisible: false }), false);
+});
+
+test("desktop camera holds each stage's shot from restAt until the next stage, and moves only during the stage", () => {
+  STEPS.forEach((step, i) => {
+    const shot = DESKTOP_SHOTS[i];
+    const next = STEPS[i + 1]?.captionAt ?? 1.0001;
+    for (const p of [step.restAt, (step.restAt + next) / 2]) {
+      if (p > 1) continue;
+      const cam = poseAt(p, "desktop").camera;
+      assert.deepEqual(
+        [cam.x, cam.y, cam.z, cam.rotateX, cam.rotateY],
+        [-shot.fx + 0, -shot.fy + 0, shot.z, shot.rotateX, shot.rotateY],
+        `stage ${i + 1} camera is not on its shot at p=${p}`,
+      );
+    }
+    if (i > 0 && step.restAt > step.captionAt) {
+      const mid = poseAt((step.captionAt + step.restAt) / 2, "desktop").camera;
+      const prev = DESKTOP_SHOTS[i - 1];
+      assert.ok(mid.z !== prev.z || mid.x !== -prev.fx || mid.y !== -prev.fy, `stage ${i + 1} camera does not move`);
+    }
+  });
+});
+
+test("Kontrak, Addendum, and Pembayaran disappear into the Paket Bukti folder by the end", () => {
+  const end = poseAt(1, "desktop");
+  assert.equal(end.contract.opacity, 0);
+  assert.equal(end.addendum.opacity, 0);
+  assert.equal(end.invoice.opacity, 0);
+  assert.equal(end.evidence.opacity, 1);
+  const before = poseAt(0.9, "desktop");
+  assert.ok(before.contract.opacity > 0 && before.invoice.opacity > 0);
+});
+
+test("finale: documents orbit the evidence folder at different depths, then tuck in one after another along an arc", () => {
+  const bundleZ = poseAt(GATHER.bundle.tuck[0]).contract.z;
+  const invoiceZ = poseAt(GATHER.invoice.tuck[0]).invoice.z;
+  assert.ok(bundleZ < invoiceZ, `orbit layers: bundle z ${bundleZ} should sit behind invoice z ${invoiceZ}`);
+
+  // Bergiliran: saat bundel sudah separuh jalan, struk belum mulai menukik.
+  assert.ok(GATHER.invoice.tuck[0] > GATHER.bundle.tuck[0], "invoice tucks after the contract bundle");
+  assert.ok(GATHER.invoice.tuck[1] > GATHER.bundle.tuck[1]);
+
+  // Busur: di tengah lintasan dokumen lebih tinggi daripada kedua ujungnya.
+  for (const [key, { tuck }] of [["contract", GATHER.bundle], ["invoice", GATHER.invoice]] as const) {
+    const [a, b] = tuck;
+    const start = poseAt(a)[key].z;
+    const mid = poseAt((a + b) / 2)[key].z;
+    const end = poseAt(b)[key].z;
+    assert.ok(mid > start && mid > end, `${key} z arc: ${start} -> ${mid} -> ${end}`);
+  }
+
+  const end = poseAt(1);
+  for (const card of [end.contract, end.addendum, end.invoice]) assert.equal(card.opacity, 0);
+  assert.equal(end.evidence.opacity, 1);
+});
+
+test("finale on mobile orbits closer to the folder than on desktop, then fades documents in turn", () => {
+  const p = GATHER.bundle.tuck[0];
+  const desk = poseAt(p);
+  const mob = poseAt(p, "mobile");
+  const restDesk = poseAt(0.899);
+  const restMob = poseAt(0.899, "mobile");
+  const spread = (a: number, b: number) => Math.abs(a - b);
+  assert.ok(spread(mob.invoice.x, restMob.invoice.x) > 0, "mobile documents move in the finale");
+  assert.ok(
+    spread(mob.invoice.x, restMob.invoice.x) < spread(desk.invoice.x, restDesk.invoice.x),
+    "mobile orbit is tighter than desktop",
+  );
+  const mid = poseAt(GATHER.bundle.tuck[1], "mobile");
+  assert.equal(mid.contract.opacity, 0);
+  assert.ok(mid.invoice.opacity > 0, "invoice still visible after the bundle has faded");
 });

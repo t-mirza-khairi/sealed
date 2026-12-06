@@ -23,9 +23,11 @@ Dependensi hero: `three`, `@react-three/fiber`, dan `@react-three/drei` (dimuat 
 Semua waktu ada di `timeline.ts`. Komponen 3D dan `pose.ts` membaca rentang lewat nama, jadi kamu cukup mengubah angkanya di satu tempat.
 
 - **`RANGES`**: rentang gerak per elemen, berupa `[mulai, selesai]` pada progress scroll `p` (0–1). Contohnya `contract.stamp: [0.25, 0.29]`, yaitu stempel Terkunci mendarat di antara 25% dan 29% panjang section.
+- **`restAt`** di tiap `STEPS`: titik saat gerak utama tahap selesai. Titik indikator mendarat di sini, dan kamera desktop diam di bidikan tahap itu dari `restAt` sampai tahap berikutnya.
+- **`DESKTOP_SHOTS`** di `pose.ts`: satu bidikan kamera desktop per tahap (titik fokus, dorongan, sudut). Mobile dan reduced-motion tetap memakai kamera drift lama agar kartu muat di 375px.
 - **`STEPS`**: 11 tahap dengan `captionAt` (ambang ganti caption dan tujuan klik titik indikator) beserta teks caption. Ambang caption terpisah dari rentang gerak.
 - **Panjang total cerita**: diatur tinggi section di `SealedHero.tsx` (700vh di desktop, 550vh di bawah 768px). Section yang lebih tinggi membuat semua tahap lebih lambat tanpa mengubah urutannya.
-- **Rasa spring**: atur `useSpring` di `SealedHero.tsx` (stiffness 120, damping 30, mass 0.4).
+- **Rasa scroll**: progress dibaca langsung dari scroll; kehalusannya hanya dari Lenis (`lib/smooth-scroll.tsx`), tanpa spring kedua.
 
 Setelah mengubah angka, jalankan `npm test`. Beberapa tes sengaja mengunci aturan cerita:
 
@@ -46,11 +48,12 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 | Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
 | Isi QR (`DEMO_QR_PAYLOAD` / `SEALED-DEMO-INV-0001`) | `three/stageCopy.ts`, `lib/hero-qr.ts`, dan `app/page.tsx` |
 | Caption tahap | `STEPS` di `timeline.ts` |
-| Judul `<h1>`, subjudul, dan deskripsi sr-only alur | `SealedHero.tsx` |
+| Judul `<h1>` dan subjudul | `SealedHero.tsx` |
+| Deskripsi sr-only alur dan benda nyata | `srSummary.ts` (dirender di `app/page.tsx`, tampil lewat `SealedHero.tsx`) |
 
 Saat mengganti konten:
 
-- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Kalimat sr-only di `SealedHero.tsx` ikut menyebut angka ini; ubah juga.
+- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Deskripsi sr-only di `srSummary.ts` mengambil angka dari `INVOICE_CONTENT` secara otomatis.
 - **Pakai istilah GLOSSARY persis**, misalnya Permintaan (bukan "pin revisi") dan Putaran.
 - **Tetap non-escrow.** Teks hanya bicara Tagihan dan Pembayaran, tanpa saldo atau dana ditahan.
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
@@ -66,10 +69,13 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Amplop Penawaran:** `three/envelope.ts` memuat ukuran amplop (`ENVELOPE`), geometri kantong bertakik dan lidah amplop, serta `slipCenterY`. `CARD_BOXES.offers` adalah badan amplop; slip yang dipilih naik keluar mengikuti `ringOpacity` pose, jadi `RANGES` tidak berubah. Warnanya token `envelope`, `envelopeFlap`, dan `envelopeInner`.
 - **Tanda tangan:** `createSignatureGeometry(seed, ...)` di `three/signature.ts` membuat goresan tinta prosedural yang deterministik dari `seed`. Ganti `seed` di `CONTRACT_CONTENT.signatures` untuk bentuk lain.
 - **Warna:** tinta tanda tangan memakai token `signatureInk` di `three/theme.ts` (terang dan gelap, kontras ≥ 4.5:1 terhadap kertas, dijaga tes).
+- **Stempel dan segel:** stempel Terkunci dan Lunas memakai tinta biru `stampInk`; segel lilin memakai emboss dua setengah lingkaran logo sealed (`createWaxEmblemGeometry`).
+- **Mode gelap:** hanya ruangan yang gelap (meja, cahaya, bayangan, chip UI). Kertas, amplop, map, dan papan gabus tetap berwarna seperti mode terang, karena benda nyata tidak berubah warna.
 - **Ukuran:** Kontrak dan Addendum memakai rasio A4 di `CARD_BOXES`; struk Pembayaran memanjang ke bawah di `CARD_BOXES.invoice`.
 - **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 - **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.
 - **Struk thermal:** prop `finish="thermal"` di `PaperCard3D` memberi tepi atas dan bawah bergerigi, serat `generateThermalTextureData` yang lebih licin daripada kertas katun, dan token `thermal*` di `three/theme.ts` (kontras ≥ 4.5:1, dijaga `three/receipt.test.ts`).
+- **Map Paket Bukti:** `three/folder.ts` memuat ukuran map (`FOLDER`), panel belakang bertab, sampul depan, dan posisi tiga dokumen terselip (Kontrak, Addendum, struk Pembayaran). Labelnya dari `EVIDENCE_CONTENT`; warnanya token `folder` dan `folderBack` (kontras tinta ≥ 4.5:1, dijaga `three/folder.test.ts`).
 
 ## Membuat ulang poster
 
