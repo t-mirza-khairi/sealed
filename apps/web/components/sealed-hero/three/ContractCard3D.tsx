@@ -9,6 +9,7 @@ import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import PaperCard3D from "./PaperCard3D";
 import RubberStamp3D from "./RubberStamp3D";
+import Stamper3D from "./Stamper3D";
 import { PAPER_FRONT_Z, SHEET_CURL, paperCurlZ } from "./paperMaterial";
 import { createSignatureGeometry } from "./signature";
 import { CONTRACT_CONTENT } from "./stageCopy";
@@ -27,6 +28,8 @@ const PAD = 0.16;
 const TEXT_X = -CARD_W / 2 + PAD;
 const TEXT_TOP = CARD_H / 2 - PAD;
 const TEXT_W = CARD_W - PAD * 2;
+const STAMP_W = 0.92;
+const STAMP_H = 0.26;
 const STAMP_POS: readonly [number, number, number] = [0.5, TEXT_TOP - 0.3, PAPER_FRONT_Z + 0.003];
 
 const SIG_W = 0.76;
@@ -48,6 +51,7 @@ const sigZ = (cx: number, dy: number) => frontZ(cx + SIG_W / 2, SIG_Y - dy);
 
 const selectContract = (s: ScenePose) => s.contract;
 const selectContractStamp = (s: ScenePose) => s.contractStamp;
+const selectContractStamper = (s: ScenePose) => s.contractStamper;
 const selectContractOpacity = (s: ScenePose) => s.contract.opacity;
 
 export default function ContractCard3D({
@@ -157,11 +161,20 @@ export default function ContractCard3D({
       <RubberStamp3D
         label={CONTRACT_CONTENT.stampLabel}
         icon="lock"
-        width={0.92}
-        height={0.26}
+        width={STAMP_W}
+        height={STAMP_H}
         fontSize={0.12}
         position={STAMP_POS}
         pose={selectContractStamp}
+        parentOpacity={selectContractOpacity}
+        progress={progress}
+        variant={variant}
+      />
+      <Stamper3D
+        width={STAMP_W}
+        height={STAMP_H}
+        position={STAMP_POS}
+        pose={selectContractStamper}
         parentOpacity={selectContractOpacity}
         progress={progress}
         variant={variant}

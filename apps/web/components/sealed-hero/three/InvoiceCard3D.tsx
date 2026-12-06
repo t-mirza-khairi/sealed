@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
-import { CARD_BOXES, boxSizeToThree, type PoseVariant, type ScenePose } from "../pose";
+import { CARD_BOXES, boxSizeToThree, type PoseVariant, type ScenePose, type Vec3 } from "../pose";
 import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import InkStamp3D from "./InkStamp3D";
 import PaperCard3D from "./PaperCard3D";
+import Stamper3D from "./Stamper3D";
 import { PAPER_FRONT_Z, createPaperBackGeometry, paperCurlZ } from "./paperMaterial";
 import { INVOICE_CONTENT } from "./stageCopy";
 
@@ -28,9 +29,12 @@ const STAMP_H = 0.34;
 const STAMP_Y = TOP - ROW.stamp;
 /** Batas atas lengkung struk di bawah stempel; satu tinggi stempel ke bawah mencakup sudut yang turun karena miring. */
 const STAMP_Z = PAPER_FRONT_Z + 0.006 + paperCurlZ(CARD_W / 2, STAMP_Y - STAMP_H, CARD_W, CARD_H, CURL);
+const STAMP_POS: Vec3 = [0, STAMP_Y, STAMP_Z];
 
 const selectInvoice = (s: ScenePose) => s.invoice;
 const selectInvoiceStamp = (s: ScenePose) => s.invoiceStamp;
+const selectInvoiceStamper = (s: ScenePose) => s.invoiceStamper;
+const selectInvoiceOpacity = (s: ScenePose) => s.invoice.opacity;
 
 export default function InvoiceCard3D({
   qrDataUrl,
@@ -140,10 +144,19 @@ export default function InvoiceCard3D({
         pose={selectInvoiceStamp}
         progress={progress}
         variant={variant}
-        position={[0, STAMP_Y, STAMP_Z]}
+        position={STAMP_POS}
         width={STAMP_W}
         height={STAMP_H}
         fontSize={0.17}
+      />
+      <Stamper3D
+        width={STAMP_W}
+        height={STAMP_H}
+        position={STAMP_POS}
+        pose={selectInvoiceStamper}
+        parentOpacity={selectInvoiceOpacity}
+        progress={progress}
+        variant={variant}
       />
     </PaperCard3D>
   );

@@ -44,3 +44,13 @@ test("stepAt berganti tepat di ambang", () => {
   });
   assert.equal(stepAt(1), 10);
 });
+
+test("stamper ranges wrap stamp ranges and finish before the next stage", () => {
+  const { contract, invoice } = RANGES;
+  assert.ok(contract.stamper[0] <= contract.stamp[0] && contract.stamper[1] >= contract.stamp[1]);
+  assert.ok(contract.stamper[1] <= STEPS[3].captionAt);
+
+  assert.ok(invoice.stamper[0] <= invoice.stamp[0] && invoice.stamper[1] >= invoice.stamp[1]);
+  assert.ok(invoice.stamper[0] >= invoice.flip[1]);
+  assert.ok(invoice.stamper[1] <= STEPS[9].captionAt);
+});
