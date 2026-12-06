@@ -98,7 +98,7 @@ export default function PaperCard3D({
 
   const materials = useMemo(() => {
     const faceMat = createPaperFaceMaterial(finish);
-    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap });
+    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap, envMapIntensity: 0 });
     return [faceMat, edgeMat] as const;
     // Material dibuat sekali; warna tema diisi useLayoutEffect.
     // eslint-disable-next-line react-hooks/exhaustive-deps

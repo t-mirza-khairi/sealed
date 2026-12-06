@@ -97,8 +97,14 @@ function CorkBoard({ progress, variant }: { progress: MotionValue<number>; varia
       corkGeo: createCorkBoardGeometry(BOARD_W - FRAME_RAIL, BOARD_H - FRAME_RAIL),
       frameGeo: createBoardFrameGeometry(BOARD_W, BOARD_H, FRAME_RAIL),
       pinGeo: createPushPinGeometry(0.085, 0.17),
-      corkMat: new THREE.MeshStandardMaterial({ map: corkTex, bumpMap: corkTex, bumpScale: 0.6, roughness: 0.96 }),
-      woodMat: new THREE.MeshStandardMaterial({ roughness: 0.62 }),
+      corkMat: new THREE.MeshStandardMaterial({
+        map: corkTex,
+        bumpMap: corkTex,
+        bumpScale: 0.6,
+        roughness: 0.96,
+        envMapIntensity: 0,
+      }),
+      woodMat: new THREE.MeshStandardMaterial({ roughness: 0.62, envMapIntensity: 0 }),
       pinMat: new THREE.MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 }),
     };
   }, []);

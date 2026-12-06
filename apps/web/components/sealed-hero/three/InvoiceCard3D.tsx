@@ -132,12 +132,12 @@ export default function InvoiceCard3D({
 
       <group position={[0, QR_Y, PAPER_FRONT_Z + 0.001]}>
         <mesh geometry={qrBackingGeom}>
-          <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0} side={THREE.FrontSide} />
+          <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0} envMapIntensity={0} side={THREE.FrontSide} />
         </mesh>
         {qrTexture && (
           <mesh position={[0, 0, 0.002]}>
             <planeGeometry args={[1.0, 1.0]} />
-            <meshStandardMaterial map={qrTexture} color="#ffffff" roughness={0.88} metalness={0} side={THREE.FrontSide} />
+            <meshStandardMaterial map={qrTexture} color="#ffffff" roughness={0.88} metalness={0} envMapIntensity={0} side={THREE.FrontSide} />
           </mesh>
         )}
       </group>

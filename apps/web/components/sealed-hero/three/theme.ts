@@ -48,6 +48,7 @@ export type HeroTheme = {
   ambientIntensity: number;
   keyLightIntensity: number;
   keyLightColor: string;
+  environmentIntensity: number;
   shadowOpacity: number;
   /** Cahaya belakang tanpa bayangan yang memisahkan tepi kertas dari meja gelap. */
   rimLightIntensity: number;
@@ -106,6 +107,7 @@ export const HERO_THEME = {
     ambientIntensity: 2.05,
     keyLightIntensity: 2.05,
     keyLightColor: "#ffffff",
+    environmentIntensity: 0.9,
     shadowOpacity: 0.26,
     rimLightIntensity: 0,
     gridDot: "#1d1d1f",
@@ -160,6 +162,7 @@ export const HERO_THEME = {
     ambientIntensity: 2.0,
     keyLightIntensity: 2.3,
     keyLightColor: "#ffffff",
+    environmentIntensity: 0.55,
     shadowOpacity: 0.42,
     rimLightIntensity: 0.9,
     gridDot: "#f5f5f7",
