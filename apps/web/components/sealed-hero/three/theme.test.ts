@@ -11,6 +11,7 @@ import {
   contrastFromLuminance,
   contrastRatio,
   litPaperLuminance,
+  readHeroTheme,
   relativeLuminance,
 } from "./theme.ts";
 
@@ -133,4 +134,14 @@ test("AI chip inks, open pill ink, and Kopi Senja preview ink keep WCAG AA >= 4.
 
   const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);
   assert.ok(previewTitleRatio >= 4.5, `Kopi Senja preview title contrast ${previewTitleRatio.toFixed(2)} < 4.5`);
+});
+
+test("HERO_THEME defines positive environmentIntensity that is lower in dark mode", () => {
+  const light = HERO_THEME.light.environmentIntensity;
+  const dark = HERO_THEME.dark.environmentIntensity;
+  assert.ok(Number.isFinite(light) && light > 0 && light <= 1.5, `light environmentIntensity=${light}`);
+  assert.ok(Number.isFinite(dark) && dark > 0 && dark <= 1.5, `dark environmentIntensity=${dark}`);
+  assert.ok(dark < light, `dark (${dark}) must be lower than light (${light})`);
+  assert.equal(readHeroTheme(null, false).environmentIntensity, light);
+  assert.equal(readHeroTheme(null, true).environmentIntensity, dark);
 });

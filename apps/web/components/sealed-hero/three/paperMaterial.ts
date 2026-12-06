@@ -270,6 +270,7 @@ export function createPaperFaceMaterial(finish: keyof typeof PAPER_FINISH = "mat
     specularIntensity: 0.55,
     clearcoat: surface.clearcoat,
     clearcoatRoughness: surface.clearcoatRoughness,
+    envMapIntensity: 0,
   });
 }
 

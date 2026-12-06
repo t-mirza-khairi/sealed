@@ -37,6 +37,7 @@ export type HeroTheme = {
   ambientIntensity: number;
   keyLightIntensity: number;
   keyLightColor: string;
+  environmentIntensity: number;
   shadowOpacity: number;
   paperSheenIntensity: number;
   paperBumpScale: number;
@@ -80,6 +81,7 @@ export const HERO_THEME = {
     ambientIntensity: 2.05,
     keyLightIntensity: 2.05,
     keyLightColor: "#fffaf0",
+    environmentIntensity: 0.9,
     shadowOpacity: 0.26,
     paperSheenIntensity: 0.45,
     paperBumpScale: 0.008,
@@ -121,6 +123,7 @@ export const HERO_THEME = {
     ambientIntensity: 1.55,
     keyLightIntensity: 2.45,
     keyLightColor: "#ffead0",
+    environmentIntensity: 0.55,
     shadowOpacity: 0.58,
     paperSheenIntensity: 0.35,
     paperBumpScale: 0.009,

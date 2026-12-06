@@ -71,6 +71,7 @@ export default function WaxSeal3D({
       sheenColor: "#f49772",
       bumpMap: waxBump,
       bumpScale: 0.004,
+      envMapIntensity: 1.15,
     });
     const basinMat = new THREE.MeshPhysicalMaterial({
       color: "#a53514",
@@ -80,6 +81,7 @@ export default function WaxSeal3D({
       clearcoatRoughness: 0.18,
       bumpMap: waxBump,
       bumpScale: 0.003,
+      envMapIntensity: 0.95,
     });
     const padlockMat = new THREE.MeshPhysicalMaterial({
       color: "#dc5d33",
@@ -91,6 +93,7 @@ export default function WaxSeal3D({
       sheenColor: "#fbd6c6",
       bumpMap: waxBump,
       bumpScale: 0.002,
+      envMapIntensity: 1.2,
     });
 
     const crackDarkMat = new THREE.MeshBasicMaterial({
@@ -116,6 +119,7 @@ export default function WaxSeal3D({
       sheenColor: "#f49772",
       bumpMap: waxBump,
       bumpScale: 0.004,
+      envMapIntensity: 1.15,
       transparent: true,
       depthWrite: false,
     });
@@ -127,6 +131,7 @@ export default function WaxSeal3D({
       clearcoatRoughness: 0.4,
       bumpMap: waxBump,
       bumpScale: 0.006,
+      envMapIntensity: 0.35,
       transparent: true,
       depthWrite: false,
     });
@@ -143,6 +148,7 @@ export default function WaxSeal3D({
       metalness: 0.02,
       clearcoat: 0.85,
       clearcoatRoughness: 0.16,
+      envMapIntensity: 1.0,
       transparent: true,
       depthWrite: false,
     });

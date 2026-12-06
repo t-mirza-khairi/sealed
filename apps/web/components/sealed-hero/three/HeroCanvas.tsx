@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SoftShadows } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Lightformer, SoftShadows } from "@react-three/drei";
+import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
 import {
@@ -95,6 +95,50 @@ function CameraRig({
   return null;
 }
 
+/** Environment lighting prosedural dari Lightformer drei tanpa file HDR; intensitas mengikuti tema. */
+function HeroEnvironment({ intensity }: { intensity: number }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  const [virtualScene] = useState(() => {
+    const s = new THREE.Scene();
+    s.background = new THREE.Color("#1a1816");
+    return s;
+  });
+
+  useLayoutEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const envTarget = pmrem.fromScene(virtualScene, 0.04, 0.1, 100);
+    pmrem.dispose();
+    const prev = scene.environment;
+    scene.environment = envTarget.texture;
+    invalidate();
+    return () => {
+      scene.environment = prev;
+      envTarget.dispose();
+    };
+  }, [gl, scene, virtualScene, invalidate]);
+
+  useLayoutEffect(() => {
+    const prev = scene.environmentIntensity;
+    scene.environmentIntensity = intensity;
+    invalidate();
+    return () => {
+      scene.environmentIntensity = prev;
+    };
+  }, [scene, intensity, invalidate]);
+
+  return createPortal(
+    <group>
+      <Lightformer form="rect" intensity={2.8} color="#fff8ee" position={[-5, 5, 6]} scale={[5, 3, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.8} color="#eef4ff" position={[5, 4, 4]} scale={[4, 1.4, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[0.8, 2.2, 7]} scale={[3.5, 1.2, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={0.6} color="#f0e4d2" position={[0, -5, 4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+    </group>,
+    virtualScene,
+  );
+}
+
 export default function HeroCanvas({
   progress,
   variant,
@@ -169,6 +213,7 @@ export default function HeroCanvas({
       >
         <SoftShadows size={75} samples={20} focus={0} />
         <HeroThemeContext value={theme}>
+          <HeroEnvironment intensity={theme.environmentIntensity} />
           <CameraRig progress={progress} variant={variant} inView={inView} theme={theme} />
           <ambientLight intensity={theme.ambientIntensity} />
           <directionalLight
