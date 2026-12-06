@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,12 +13,15 @@ const CDP_PORT = Number(process.env.CDP_PORT || 9231);
 
 function findChrome() {
   if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
-  const macPaths = [
+  const knownPaths = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    join(process.env.LOCALAPPDATA || "", "Google", "Chrome", "Application", "chrome.exe"),
   ];
-  for (const p of macPaths) {
-    if (existsSync(p)) return p;
+  for (const p of knownPaths) {
+    if (p && existsSync(p)) return p;
   }
   for (const bin of ["google-chrome", "chromium", "chromium-browser"]) {
     const res = spawnSync("which", [bin], { encoding: "utf8" });
@@ -99,11 +103,12 @@ async function main() {
     serverProc = spawn("npx", ["next", "dev", "-p", String(PORT)], {
       cwd: WEB_ROOT,
       stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
     });
     await waitForHttp(`${BASE_URL}/hero-poster?step=0`, 45_000);
   }
 
-  const userDataDir = `/tmp/sealed-poster-chrome-${process.pid}`;
+  const userDataDir = join(tmpdir(), `sealed-poster-chrome-${process.pid}`);
   const chromeProc = spawn(
     chromePath,
     [
@@ -178,6 +183,11 @@ async function main() {
   } finally {
     chromeProc.kill();
     if (serverProc) serverProc.kill();
+    try {
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // biarkan OS membersihkan profil sementara jika proses masih menutup handle file
+    }
   }
 }
 

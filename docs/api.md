@@ -91,6 +91,15 @@ type MilestoneView = {
   percent: number;
   status: "in_progress" | "submitted" | "approved";
   files: FileView[];
+  selected_file_id: number | null; // gambar konsep pilihan Klien
+  invoices: InvoiceView[]; // kosong sampai Milestone disetujui
+};
+
+// Tagihan. Sealed tidak memegang dana: tampilkan hanya nominal dan status bayarnya.
+type InvoiceView = {
+  id: number;
+  amount: number; // rupiah
+  status: "unpaid" | "paid";
 };
 ```
 
@@ -205,6 +214,20 @@ Klien menyetujui Kontrak dengan mengetik namanya.
 
 Sukses 200: `Project` dengan `contract.status` = `approved`, `approved_name`, dan `approved_at`. 409 bila Kontrak belum dikirim atau sudah disetujui.
 
+### `POST /api/p/{token}/milestones/{milestone_id}/approve`
+
+Klien menyetujui Milestone `submitted`. Milestone konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) sekaligus memilih satu gambar lewat tombol "Pilih" di preview:
+
+```json
+{ "selected_file_id": 42 }
+```
+
+Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Milestone itu `approved` dan terkunci, dengan satu Tagihan `unpaid` di `invoices`. Nominal Tagihan = harga × persen Milestone, dibulatkan ke bawah; sisa pembulatan masuk ke Milestone berikutnya sehingga total semua Tagihan Milestone sama dengan harga. Milestone berikutnya tetap bisa dikerjakan walau Tagihan ini belum dibayar.
+
+- 400: Milestone konsep tanpa pilihan, gambar bukan milik Milestone itu, atau Milestone bukan konsep tetapi mengirim `selected_file_id`.
+- 404: token salah atau Milestone bukan milik proyek ini.
+- 409: Milestone belum dikirim atau sudah disetujui.
+
 ## Preview gambar
 
 `preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. File asli belum punya endpoint unduh: tampilkan semua file sebagai terkunci.
@@ -212,7 +235,8 @@ Sukses 200: `Project` dengan `contract.status` = `approved`, `approved_name`, da
 ## Status
 
 - `contract.status`: `draft` → `sent` (Kirim kontrak) → `approved` (Klien setuju). `sent` → `draft` lewat Tarik kembali.
-- `MilestoneView.status`: `in_progress` → `submitted` (Kirim milestone) → `approved` (belum ada endpoint persetujuan Milestone).
+- `MilestoneView.status`: `in_progress` → `submitted` (Kirim milestone) → `approved` (Klien setuju; terkunci, Tagihan terbit).
+- `InvoiceView.status`: `unpaid` → `paid` (belum ada endpoint Pembayaran).
 
 ## Lain-lain
 

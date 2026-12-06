@@ -46,11 +46,12 @@ Konten contoh ditulis langsung di modul 3D hero. Hero sengaja tidak mengambil da
 | Judul & nominal Addendum, Pembayaran & rincian Tagihan, Paket Bukti | `three/stageCopy.ts` (dirender `AddendumCard3D.tsx`, `InvoiceCard3D.tsx`, `EvidenceCard3D.tsx`) |
 | Isi QR (`DEMO_QR_PAYLOAD` / `SEALED-DEMO-INV-0001`) | `three/stageCopy.ts`, `lib/hero-qr.ts`, dan `app/page.tsx` |
 | Caption tahap | `STEPS` di `timeline.ts` |
-| Judul `<h1>`, subjudul, dan deskripsi sr-only alur | `SealedHero.tsx` |
+| Judul `<h1>` dan subjudul | `SealedHero.tsx` |
+| Deskripsi sr-only alur dan benda nyata | `srSummary.ts` (dirender di `app/page.tsx`, tampil lewat `SealedHero.tsx`) |
 
 Saat mengganti konten:
 
-- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Kalimat sr-only di `SealedHero.tsx` ikut menyebut angka ini; ubah juga.
+- **Angka harus konsisten.** Nominal Pembayaran sama dengan jumlah rincian Tagihan (sekarang Rp600.000 + Rp150.000 = Rp750.000), dan nominal Addendum sama dengan Tagihan Addendum. Deskripsi sr-only di `srSummary.ts` mengambil angka dari `INVOICE_CONTENT` secara otomatis.
 - **Pakai istilah GLOSSARY persis**, misalnya Permintaan (bukan "pin revisi") dan Putaran.
 - **Tetap non-escrow.** Teks hanya bicara Tagihan dan Pembayaran, tanpa saldo atau dana ditahan.
 - **Ukuran kartu ada di `CARD_BOXES` di `pose.ts`.** Teks yang lebih panjang mungkin butuh kotak yang lebih besar. Jalankan `npm test` sesudahnya, karena tes mobile memeriksa semua kartu tetap muat di layar 375px.
@@ -70,6 +71,7 @@ Kartu di adegan dibuat sebagai benda fisik dari geometri dan texture yang digamb
 - **Brief:** lembar memo (`CARD_BOXES.brief`) disematkan di papan gabus berbingkai (`BRIEF_BOARD_BOX` di `pose.ts`). Geometri papan, bingkai, peniti, dan butiran gabus ada di `three/briefGeometry.ts`; warnanya dari token `cork`, `boardWood`, dan `pinHead`.
 - **Addendum ter-staples:** lembar Addendum menempel di depan Kontrak; posisinya diturunkan dari pose Kontrak (`stapledOn` di `pose.ts`), jadi menggeser Kontrak ikut menggeser Addendum. Staples logam dibuat `createStapleGeometry` di `three/stapleGeometry.ts`, ditaruh di `ADDENDUM_STAPLE`, dengan warna token `stapleMetal`.
 - **Struk thermal:** prop `finish="thermal"` di `PaperCard3D` memberi tepi atas dan bawah bergerigi, serat `generateThermalTextureData` yang lebih licin daripada kertas katun, dan token `thermal*` di `three/theme.ts` (kontras ≥ 4.5:1, dijaga `three/receipt.test.ts`).
+- **Map Paket Bukti:** `three/folder.ts` memuat ukuran map (`FOLDER`), panel belakang bertab, sampul depan, dan posisi tiga dokumen terselip (Kontrak, Addendum, struk Pembayaran). Labelnya dari `EVIDENCE_CONTENT`; warnanya token `folder` dan `folderBack` (kontras tinta ≥ 4.5:1, dijaga `three/folder.test.ts`).
 
 ## Membuat ulang poster
 

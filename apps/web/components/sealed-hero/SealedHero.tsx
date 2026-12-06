@@ -11,7 +11,7 @@ import ProgressRail from "./ProgressRail";
 import styles from "./hero.module.css";
 import { type PoseVariant } from "./pose";
 import { detectWebGLSupport, resolveHeroDisplayMode } from "./posters";
-import { RANGES, STEPS, at } from "./timeline";
+import { RANGES, at } from "./timeline";
 import { ProgressContext } from "./useStageProgress";
 
 const HeroCanvas = dynamic(() => import("./three/HeroCanvas"), { ssr: false });
@@ -46,7 +46,13 @@ function subscribeDesktop(onChange: () => void) {
 const getPoseVariant = (): PoseVariant => (window.matchMedia(DESKTOP_QUERY).matches ? "desktop" : "mobile");
 const getServerPoseVariant = (): PoseVariant => "desktop";
 
-export default function SealedHero({ qrDataUrl }: { qrDataUrl: string }) {
+export default function SealedHero({
+  qrDataUrl,
+  srSummary,
+}: {
+  qrDataUrl: string;
+  srSummary: string;
+}) {
   const sectionRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(true);
   useEffect(() => {
@@ -67,6 +73,7 @@ export default function SealedHero({ qrDataUrl }: { qrDataUrl: string }) {
     <ProgressContext value={p}>
       <section ref={sectionRef} aria-labelledby="hero-title" className={`relative h-[550vh] md:h-[700vh] ${styles.hero}`}>
         <div className="sticky top-0 h-svh overflow-hidden">
+          <p className="sr-only">{srSummary}</p>
           <Stage
             p={p}
             variant={variant}
@@ -154,11 +161,6 @@ function Stage({
 
   return (
     <>
-      <p className="sr-only">
-        Alur satu proyek di Sealed: {STEPS.map((s, i) => `${i + 1}. ${s.caption}.`).join(" ")}
-        Contoh proyek logo kedai Kopi Senja: satu Pembayaran QRIS Rp750.000 melunasi Tagihan Milestone 2 Rp600.000
-        dan Tagihan Addendum #1 Rp150.000.
-      </p>
       <div aria-hidden className={`absolute inset-0 ${styles.desk}`}>
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.keyLight}`} />
         <div aria-hidden className={`pointer-events-none absolute inset-0 ${styles.vignette}`} />

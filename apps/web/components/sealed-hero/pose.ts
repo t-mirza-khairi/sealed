@@ -31,7 +31,8 @@ export const CARD_BOXES = {
   // Struk memanjang ke bawah dari tepi atas 70, di bawah chip label di preview;
   // lebar 190 masih memuat satu baris rincian Tagihan.
   invoice: { left: 260, top: 70, width: 190, height: 330 },
-  evidence: { left: 50, top: 330, width: 200, height: 64 },
+  // Map dokumen bertab, di bawah nama file Preview (lihat `three/folder.ts`).
+  evidence: { left: 50, top: 298, width: 200, height: 104 },
 } as const satisfies {
   brief: CardBox;
   offers: readonly [CardBox, CardBox, CardBox];
@@ -523,8 +524,10 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
       blur: 1.5 * invoiceHit,
     }),
     evidence: element({
-      y: lerp(60, 0, evidenceMove),
+      // Layar 375px: map diperkecil dan diangkat agar muat di antara nama file Preview dan headline.
+      y: lerp(60, 0, evidenceMove) - (mobile ? 18 : 0),
       z: lerp(-40, 70, evidenceMove),
+      scale: mobile ? 0.84 : 1,
       opacity: evidenceIn,
     }),
   };
