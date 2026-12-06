@@ -80,7 +80,14 @@ function OfferEnvelope({
   const mats = useMemo(() => {
     const { bumpMap, roughnessMap } = getPaperTextures();
     const sheet = () =>
-      new THREE.MeshStandardMaterial({ roughness: 1, roughnessMap, bumpMap, metalness: 0, transparent: true });
+      new THREE.MeshStandardMaterial({
+        roughness: 1,
+        roughnessMap,
+        bumpMap,
+        metalness: 0,
+        transparent: true,
+        envMapIntensity: 0,
+      });
     const inner = sheet();
     // Tutup hanya selembar bidang: tanpa ini ia tidak menjatuhkan bayangan.
     inner.shadowSide = THREE.DoubleSide;
@@ -139,6 +146,7 @@ function OfferEnvelope({
   return (
     <PaperCard3D
       box={CARD_BOXES.offers[index]}
+      cardId={index === 1 ? "offerPicked" : undefined}
       pose={OFFER_SELECTORS[index]}
       progress={progress}
       variant={variant}

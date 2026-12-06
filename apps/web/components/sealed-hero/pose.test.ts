@@ -12,11 +12,17 @@ import {
   boxSizeToThree,
   cameraToThree,
   elementToThree,
+  idleOffsetAt,
   keyLightPosition,
   GATHER,
   poseAt,
   stageFovForViewport,
   stageScaleForViewport,
+  ZERO_IDLE_OFFSET,
+  activeCardAt,
+  applyCameraIdleOffset,
+  isIdleActive,
+  stamperContactAt,
   type CameraPose,
   type CardBox,
   type ElementPose,
@@ -24,6 +30,8 @@ import {
   type ScenePose,
 } from "./pose.ts";
 import { ENVELOPE, slipTopY } from "./three/envelope.ts";
+import { PAPER_FRONT_Z } from "./three/paperMaterial.ts";
+import { PHONE_ANCHOR_Y, PHONE_DIMS } from "./three/qrisPhoneGeometry.ts";
 import { RANGES, STEPS, stepAt } from "./timeline.ts";
 
 const VARIANTS: readonly PoseVariant[] = ["desktop", "mobile", "reduced"];
@@ -141,6 +149,8 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       elementToThree(s.offers[2], CARD_BOXES.offers[2]),
       elementToThree(s.contract, CARD_BOXES.contract),
       elementToThree(s.contractStamp),
+      elementToThree(s.contractSignature.pen),
+      elementToThree(s.contractStamper),
       elementToThree(s.addendum, CARD_BOXES.addendum),
       elementToThree(s.preview, CARD_BOXES.preview),
       elementToThree(s.openPill),
@@ -149,7 +159,9 @@ test("elementToThree and cameraToThree never produce NaN or Infinity across all 
       elementToThree(s.confirmedChip),
       ...s.seal.fragments.map((f) => elementToThree(f)),
       elementToThree(s.invoice, CARD_BOXES.invoice),
+      elementToThree(s.invoicePhone.pose),
       elementToThree(s.invoiceStamp),
+      elementToThree(s.invoiceStamper),
       elementToThree(s.evidence, CARD_BOXES.evidence),
     ];
     for (const tp of threePoses) {
@@ -212,8 +224,8 @@ test("wax seal stays intact before .78, cracks in .78-.81, shatters into 5-7 fra
 
 test("stamp impact dips the card 1–2px at the hit, bounces back, with motion blur only around impact", () => {
   const cases = [
-    { impact: RANGES.contract.stamp[1], card: "contract", stamp: "contractStamp" },
-    { impact: RANGES.invoice.stamp[1], card: "invoice", stamp: "invoiceStamp" },
+    { impact: stamperContactAt(RANGES.contract.stamper), card: "contract", stamp: "contractStamp" },
+    { impact: stamperContactAt(RANGES.invoice.stamper), card: "invoice", stamp: "invoiceStamp" },
   ] as const;
 
   for (const { impact, card, stamp } of cases) {
@@ -670,6 +682,8 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ...s.offers.map((o, i) => [`offers[${i}]`, o] as const),
     ["contract", s.contract],
     ["contractStamp", s.contractStamp],
+    ["contractSignature.pen", s.contractSignature.pen],
+    ["contractStamper", s.contractStamper],
     ["addendum", s.addendum],
     ["preview", s.preview],
     ["openPill", s.openPill],
@@ -677,7 +691,9 @@ function elementsOf(s: ScenePose): ReadonlyArray<readonly [string, ElementPose]>
     ["aiChip", s.aiChip],
     ["confirmedChip", s.confirmedChip],
     ["invoice", s.invoice],
+    ["invoicePhone.pose", s.invoicePhone.pose],
     ["invoiceStamp", s.invoiceStamp],
+    ["invoiceStamper", s.invoiceStamper],
     ["evidence", s.evidence],
   ];
 }
@@ -960,24 +976,31 @@ test("Three.js projection matches CSS and keeps stage 2-3 offers and contract wi
 });
 
 test("elementToThree maps contractStamp landing and contract impact dip/rebound", () => {
-  const start = elementToThree(poseAt(RANGES.contract.stamp[0]).contractStamp);
-  const mid = elementToThree(poseAt(0.27).contractStamp);
-  const landed = elementToThree(poseAt(RANGES.contract.stamp[1]).contractStamp);
+  const contactAt = stamperContactAt(RANGES.contract.stamper);
+  const before = elementToThree(poseAt(RANGES.contract.stamper[0]).contractStamp);
+  const atContact = elementToThree(poseAt(contactAt).contractStamp);
+  const after = elementToThree(poseAt(RANGES.contract.stamper[1]).contractStamp);
 
-  assert.equal(start.opacity, 0);
-  assert.ok(Math.abs(start.scale - 1.8) < 1e-9);
-  assert.ok(mid.opacity > 0 && mid.opacity < 1);
-  assert.ok(mid.scale > 1 && mid.scale < 1.8);
-  assert.equal(landed.opacity, 1);
-  assert.equal(landed.scale, 1);
-  assert.ok(Math.abs(landed.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
+  assert.equal(before.opacity, 0);
+  assert.equal(before.scale, 1);
+  assert.equal(atContact.opacity, 0);
+  assert.equal(atContact.scale, 1);
+  assert.equal(after.opacity, 1);
+  assert.equal(after.scale, 1);
+  assert.ok(Math.abs(after.rotation[2] - (6 * Math.PI) / 180) < 1e-9);
 
-  const restY = elementToThree(poseAt(0.285).contract, CARD_BOXES.contract).position[1];
-  const hitY = elementToThree(poseAt(RANGES.contract.stamp[1]).contract, CARD_BOXES.contract).position[1];
+  const stamperHit = elementToThree(poseAt(contactAt).contractStamper);
+  const stamperEnd = elementToThree(poseAt(RANGES.contract.stamper[1]).contractStamper);
+  assert.equal(stamperHit.position[2], 0);
+  assert.equal(stamperHit.opacity, 1);
+  assert.equal(stamperEnd.opacity, 0);
+
+  const restY = elementToThree(poseAt(contactAt - 0.005).contract, CARD_BOXES.contract).position[1];
+  const hitY = elementToThree(poseAt(contactAt).contract, CARD_BOXES.contract).position[1];
   assert.ok(hitY < restY, `contract must dip downward in Y-up at impact: hitY=${hitY}, restY=${restY}`);
 
   const reboundYs = Array.from({ length: 15 }, (_, i) =>
-    elementToThree(poseAt(RANGES.contract.stamp[1] + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
+    elementToThree(poseAt(contactAt + (i + 1) * 0.001).contract, CARD_BOXES.contract).position[1],
   );
   assert.ok(Math.max(...reboundYs) > restY, "contract must rebound upward past rest");
 });
@@ -1002,6 +1025,185 @@ test("picked slip never rises over the Brief on screen while both are readable",
       }
     }
   }
+});
+
+test("Kontrak signatures draw progressively and finish before Terkunci stamp", () => {
+  for (const variant of ["desktop", "mobile"] as const) {
+    assert.equal(poseAt(0, variant).contractSignature.freelancer, 0);
+    assert.equal(poseAt(0, variant).contractSignature.client, 0);
+    assert.equal(poseAt(RANGES.contract.in[0], variant).contractSignature.freelancer, 0);
+    assert.equal(poseAt(RANGES.contract.in[0], variant).contractSignature.client, 0);
+
+    let prevF = 0;
+    let prevC = 0;
+    for (let i = 0; i <= 200; i++) {
+      const p = i / 200;
+      const sig = poseAt(p, variant).contractSignature;
+      assert.ok(sig.freelancer >= prevF, `${variant} freelancer regressed at p=${p}`);
+      assert.ok(sig.client >= prevC, `${variant} client regressed at p=${p}`);
+      prevF = sig.freelancer;
+      prevC = sig.client;
+    }
+
+    for (const p of [0.2495, RANGES.contract.stamp[0], 0.3, 1]) {
+      const sig = poseAt(p, variant).contractSignature;
+      assert.equal(sig.freelancer, 1, `${variant} freelancer not 1 at p=${p}`);
+      assert.equal(sig.client, 1, `${variant} client not 1 at p=${p}`);
+    }
+  }
+});
+
+test("ink stays hidden before rubber stamper touches paper and never scales down from oversized", () => {
+  const cases = [
+    { range: RANGES.contract.stamper, stampKey: "contractStamp" },
+    { range: RANGES.invoice.stamper, stampKey: "invoiceStamp" },
+  ] as const;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const { range, stampKey } of cases) {
+      const contactAt = stamperContactAt(range);
+      const liftAt = range[0] + (range[1] - range[0]) * 0.56;
+
+      for (const p of SAMPLES) {
+        const stamp = poseAt(p, variant)[stampKey];
+        assert.equal(stamp.scale, 1, `${variant} ${stampKey} must keep scale=1 at p=${p}`);
+        if (p < contactAt) {
+          assert.equal(stamp.opacity, 0, `${variant} ${stampKey} visible before contact at p=${p}`);
+        }
+        if (p >= liftAt) {
+          assert.equal(stamp.opacity, 1, `${variant} ${stampKey} incomplete at lift p=${p}`);
+        }
+      }
+      assert.equal(poseAt(contactAt - 0.0005, variant)[stampKey].opacity, 0);
+      assert.equal(poseAt(contactAt, variant)[stampKey].opacity, 0);
+    }
+  }
+});
+
+test("Kontrak signature pen writes Freelancer then Klien, lifts on hop, disappears before stamp, and fits 375px", () => {
+  for (const p of [0, RANGES.contract.in[0], RANGES.contract.stamp[0], 0.3, 1]) {
+    assert.equal(poseAt(p).contractSignature.pen.opacity, 0, `pen must be hidden at p=${p}`);
+  }
+
+  const writingFreelancer = poseAt(0.217).contractSignature.pen;
+  const hopping = poseAt(0.2275).contractSignature.pen;
+  const writingClient = poseAt(0.237).contractSignature.pen;
+
+  assert.ok(writingFreelancer.opacity > 0.9, `pen visible while writing Freelancer: ${writingFreelancer.opacity}`);
+  assert.ok(writingFreelancer.x < 0, `Freelancer signature is on left column: ${writingFreelancer.x}`);
+  assert.ok(hopping.z > 0, `pen lifts during hop: z=${hopping.z}`);
+  assert.ok(writingClient.opacity > 0.9, `pen visible while writing Klien: ${writingClient.opacity}`);
+  assert.ok(writingClient.x > 0, `Klien signature is on right column: ${writingClient.x}`);
+
+  for (const p of [0.208, 0.217, 0.2275, 0.237, 0.246]) {
+    const s = poseAt(p, "mobile");
+    const pen = s.contractSignature.pen;
+    const tipX = projectCornerX(
+      CARD_BOXES.contract.width / 2 + pen.x,
+      CARD_BOXES.contract.height / 2 + pen.y,
+      CARD_BOXES.contract,
+      s.contract,
+      s.camera,
+    );
+    assert.ok(tipX >= 0 && tipX <= MOBILE_VIEWPORT_WIDTH, `mobile pen tip overflows 375px at p=${p}: ${tipX}`);
+  }
+});
+
+test("reverse scroll erases Kontrak signatures identically to forward scroll", () => {
+  const points = [0.18, 0.2, 0.208, 0.215, 0.226, 0.2275, 0.232, 0.246, 0.25, 0.28];
+  const recorded = points.map((p) => poseAt(p).contractSignature);
+  for (let i = points.length - 1; i >= 0; i--) {
+    assert.deepEqual(poseAt(points[i]).contractSignature, recorded[i]);
+  }
+});
+
+test("reduced variant shows full Kontrak signatures without pen", () => {
+  for (const p of SAMPLES) {
+    const sig = poseAt(p, "reduced").contractSignature;
+    assert.equal(sig.freelancer, 1, `reduced freelancer must be 1 at p=${p}`);
+    assert.equal(sig.client, 1, `reduced client must be 1 at p=${p}`);
+    assert.equal(sig.pen.opacity, 0, `reduced pen must be hidden at p=${p}`);
+  }
+});
+
+test("idleOffsetAt clamps camera offsets to +-2 deg, breathes periodically, and is zero for mobile, reduced, or coarse pointer", () => {
+  const topLeft = idleOffsetAt({ x: -1, y: -1 }, 0, "desktop", true);
+  assert.equal(topLeft.cameraRotateX, -2);
+  assert.equal(topLeft.cameraRotateY, 2);
+  assert.equal(topLeft.activeCardY, 0);
+
+  const clamped = idleOffsetAt({ x: 3.5, y: -4.2 }, 1, "desktop", true);
+  assert.equal(clamped.cameraRotateX, -2);
+  assert.equal(clamped.cameraRotateY, -2);
+  assert.ok(Math.abs(clamped.activeCardY - 3) < 1e-9, `expected +3px peak at quarter period, got ${clamped.activeCardY}`);
+
+  const halfPeriod = idleOffsetAt({ x: 0, y: 0 }, 2, "desktop", true);
+  assert.ok(Math.abs(halfPeriod.activeCardY) < 1e-9);
+
+  const threeQuarter = idleOffsetAt({ x: 0, y: 0 }, 3, "desktop", true);
+  assert.ok(Math.abs(threeQuarter.activeCardY - -3) < 1e-9);
+
+  const fullPeriod = idleOffsetAt({ x: 0, y: 0 }, 4, "desktop", true);
+  assert.ok(Math.abs(fullPeriod.activeCardY) < 1e-9);
+
+  const nonFinite = idleOffsetAt({ x: Number.NaN, y: Number.POSITIVE_INFINITY }, Number.NaN, "desktop", true);
+  assert.deepEqual(nonFinite, ZERO_IDLE_OFFSET);
+
+  for (const variant of ["mobile", "reduced"] as const) {
+    assert.deepEqual(idleOffsetAt({ x: 1, y: -1 }, 1, variant, true), ZERO_IDLE_OFFSET);
+  }
+  assert.deepEqual(idleOffsetAt({ x: 1, y: -1 }, 1, "desktop", false), ZERO_IDLE_OFFSET);
+});
+
+test("applyCameraIdleOffset and keyLightPosition compose offsets without mutating poseAt", () => {
+  const before = poseAt(0.49, "desktop");
+  const baseCam = before.camera;
+  assert.equal(applyCameraIdleOffset(baseCam, ZERO_IDLE_OFFSET), baseCam);
+
+  const offset = idleOffsetAt({ x: 1, y: -1 }, 1, "desktop", true);
+  const shiftedCam = applyCameraIdleOffset(baseCam, offset);
+  assert.equal(shiftedCam.rotateX, baseCam.rotateX - 2);
+  assert.equal(shiftedCam.rotateY, baseCam.rotateY - 2);
+  assert.equal(shiftedCam.x, baseCam.x);
+  assert.equal(shiftedCam.y, baseCam.y);
+  assert.equal(shiftedCam.z, baseCam.z);
+
+  const threeCam = cameraToThree(shiftedCam);
+  for (const v of [...threeCam.position, ...threeCam.rotation]) {
+    assert.ok(Number.isFinite(v));
+  }
+
+  const baseLight = keyLightPosition(10);
+  assert.deepEqual(keyLightPosition(10, ZERO_IDLE_OFFSET), baseLight);
+  const shiftedLight = keyLightPosition(10, offset);
+  assert.ok(Math.abs(Math.hypot(...shiftedLight) - 10) < 1e-9, "light distance remains constant");
+  assert.ok(shiftedLight[0] > baseLight[0], "light X shifts with pointer X");
+  assert.ok(shiftedLight[1] > baseLight[1], "light Y shifts up when pointer Y is up");
+
+  assert.deepEqual(poseAt(0.49, "desktop"), before);
+});
+
+test("activeCardAt selects the active story card via RANGES and isIdleActive gates desktop fine-pointer visible in-view", () => {
+  assert.equal(activeCardAt(0), "brief");
+  assert.equal(activeCardAt(0.08), "offerPicked");
+  assert.equal(activeCardAt(0.17), "offerPicked");
+  assert.equal(activeCardAt(0.25), "contract");
+  assert.equal(activeCardAt(0.3), "preview");
+  assert.equal(activeCardAt(0.38), "preview");
+  assert.equal(activeCardAt(0.49), "preview");
+  assert.equal(activeCardAt(0.54), "addendum");
+  assert.equal(activeCardAt(0.64), "invoice");
+  assert.equal(activeCardAt(0.77), "invoice");
+  assert.equal(activeCardAt(0.8), "preview");
+  assert.equal(activeCardAt(0.9), "preview");
+  assert.equal(activeCardAt(1), "evidence");
+
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: true, pageVisible: true }), true);
+  assert.equal(isIdleActive({ variant: "mobile", finePointer: true, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "reduced", finePointer: true, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: false, inView: true, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: false, pageVisible: true }), false);
+  assert.equal(isIdleActive({ variant: "desktop", finePointer: true, inView: true, pageVisible: false }), false);
 });
 
 test("desktop camera holds each stage's shot from restAt until the next stage, and moves only during the stage", () => {
@@ -1073,4 +1275,224 @@ test("finale on mobile orbits closer to the folder than on desktop, then fades d
   const mid = poseAt(GATHER.bundle.tuck[1], "mobile");
   assert.equal(mid.contract.opacity, 0);
   assert.ok(mid.invoice.opacity > 0, "invoice still visible after the bundle has faded");
+});
+
+test("rubber stamper descends to paper, holds contact, and lifts out of frame", () => {
+  const cases = [
+    { range: RANGES.contract.stamper, key: "contractStamper", stepEnd: 0.3 },
+    { range: RANGES.invoice.stamper, key: "invoiceStamper", stepEnd: 0.77 },
+  ] as const;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const { range, key, stepEnd } of cases) {
+      const [a, b] = range;
+      const contactAt = stamperContactAt(range);
+      const liftAt = a + (b - a) * 0.56;
+
+      for (const p of [0, a, b, stepEnd, 1, ...SAMPLES.filter((v) => v <= a || v >= b)]) {
+        assert.equal(poseAt(p, variant)[key].opacity, 0, `${variant} ${key} visible outside range at p=${p}`);
+      }
+
+      const descent = Array.from({ length: 10 }, (_, i) => a + ((contactAt - a) * (i + 1)) / 10).map(
+        (p) => poseAt(p, variant)[key].z,
+      );
+      for (let i = 1; i < descent.length; i++) {
+        assert.ok(descent[i] <= descent[i - 1], `${variant} ${key} must descend monotonically`);
+      }
+      assert.equal(descent[descent.length - 1], 0);
+
+      for (const p of [contactAt, (contactAt + liftAt) / 2, liftAt]) {
+        const s = poseAt(p, variant)[key];
+        assert.equal(s.z, 0, `${key} must stay on paper during press at p=${p}`);
+        assert.equal(s.opacity, 1, `${key} must stay opaque during press at p=${p}`);
+      }
+
+      const midLift = poseAt((liftAt + b) / 2, variant)[key];
+      assert.ok(midLift.z > 0, `${key} must lift off paper`);
+      assert.equal(poseAt(b, variant)[key].opacity, 0);
+    }
+  }
+});
+
+test("hashChain threads appear sequentially matching document tuck order and finish intact at p = 1", () => {
+  for (const variant of ["desktop", "mobile"] as const) {
+    assert.deepEqual(poseAt(0.9, variant).hashChain, [0, 0]);
+    assert.deepEqual(poseAt(RANGES.hashChain.contractToAddendum[0], variant).hashChain, [0, 0]);
+
+    const midFirst = poseAt(0.955, variant).hashChain;
+    assert.ok(midFirst[0] > 0 && midFirst[0] < 1, `${variant} segment 1 mid=${midFirst[0]}`);
+    assert.equal(midFirst[1], 0, `${variant} segment 2 must wait until segment 1 advances`);
+
+    const midSecond = poseAt(0.97, variant).hashChain;
+    assert.equal(midSecond[0], 1, `${variant} segment 1 must be complete during segment 2`);
+    assert.ok(midSecond[1] > 0 && midSecond[1] < 1, `${variant} segment 2 mid=${midSecond[1]}`);
+
+    assert.deepEqual(poseAt(1, variant).hashChain, [1, 1]);
+
+    let prev0 = 0;
+    let prev1 = 0;
+    for (let i = 0; i <= 40; i++) {
+      const p = RANGES.evidence.tuck[0] + ((1 - RANGES.evidence.tuck[0]) * i) / 40;
+      const [contractToAddendum, addendumToReceipt] = poseAt(p, variant).hashChain;
+      assert.ok(contractToAddendum >= prev0 && addendumToReceipt >= prev1, `${variant} hashChain regressed at p=${p}`);
+      prev0 = contractToAddendum;
+      prev1 = addendumToReceipt;
+    }
+  }
+});
+
+test("reduced variant omits rubber stamper and shows final ink stamps", () => {
+  for (const p of SAMPLES) {
+    const s = poseAt(p, "reduced");
+    assert.equal(s.contractStamper.opacity, 0, `reduced contractStamper visible at p=${p}`);
+    assert.equal(s.invoiceStamper.opacity, 0, `reduced invoiceStamper visible at p=${p}`);
+  }
+  const contractStep = poseAt(STEPS[2].captionAt, "reduced");
+  assert.equal(contractStep.contractStamp.opacity, 1);
+  assert.equal(contractStep.contractStamp.scale, 1);
+  const paidStep = poseAt(STEPS[8].captionAt, "reduced");
+  assert.equal(paidStep.invoiceStamp.opacity, 1);
+  assert.equal(paidStep.invoiceStamp.scale, 1);
+});
+
+function projectReceiptLocalToViewport(
+  rx: number,
+  ry: number,
+  rz: number,
+  invoice: ElementPose,
+  cam: CameraPose,
+  viewportW: number,
+  viewportH: number,
+  scale: number,
+): readonly [number, number] {
+  const pose = elementToThree(invoice, CARD_BOXES.invoice);
+  const c = cameraToThree(cam);
+  let x = rx * pose.scale;
+  let y = ry * pose.scale;
+  let z = rz * pose.scale;
+
+  const [irx, iry, irz] = pose.rotation;
+  [x, y] = [x * Math.cos(irz) - y * Math.sin(irz), x * Math.sin(irz) + y * Math.cos(irz)];
+  [x, z] = [x * Math.cos(iry) + z * Math.sin(iry), -x * Math.sin(iry) + z * Math.cos(iry)];
+  [y, z] = [y * Math.cos(irx) - z * Math.sin(irx), y * Math.sin(irx) + z * Math.cos(irx)];
+
+  x += pose.position[0] - c.position[0];
+  y += pose.position[1] - c.position[1];
+  z += pose.position[2] - c.position[2];
+
+  const [crx, cry] = c.rotation;
+  [x, z] = [x * Math.cos(-cry) + z * Math.sin(-cry), -x * Math.sin(-cry) + z * Math.cos(-cry)];
+  [y, z] = [y * Math.cos(-crx) - z * Math.sin(-crx), y * Math.sin(-crx) + z * Math.cos(-crx)];
+
+  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
+  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const oyDown = (c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
+  const screenWorldX = ox + (x * d) / -z;
+  const screenWorldYDown = oyDown + (-y * d) / -z;
+  return [
+    viewportW / 2 + scale * (screenWorldX / WORLD_UNIT),
+    viewportH / 2 + scale * (screenWorldYDown / WORLD_UNIT),
+  ];
+}
+
+function phoneLocalCorners(phone: ElementPose): ReadonlyArray<readonly [number, number, number]> {
+  const pt = elementToThree(phone);
+  const [prx, pry, prz] = pt.rotation;
+  const hw = PHONE_DIMS.width / 2;
+  const hh = PHONE_DIMS.height / 2;
+  const out: Array<readonly [number, number, number]> = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const pz of [0, PHONE_DIMS.depth + 0.006]) {
+        let x = sx * hw * pt.scale;
+        let y = sy * hh * pt.scale;
+        let z = pz * pt.scale;
+        [x, y] = [x * Math.cos(prz) - y * Math.sin(prz), x * Math.sin(prz) + y * Math.cos(prz)];
+        [x, z] = [x * Math.cos(pry) + z * Math.sin(pry), -x * Math.sin(pry) + z * Math.cos(pry)];
+        [y, z] = [y * Math.cos(prx) - z * Math.sin(prx), y * Math.sin(prx) + z * Math.cos(prx)];
+        out.push([pt.position[0] + x, PHONE_ANCHOR_Y + pt.position[1] + y, PAPER_FRONT_Z + 0.004 + pt.position[2] + z]);
+      }
+    }
+  }
+  return out;
+}
+
+test("QRIS phone enters, sweeps scan line across QR, and disappears completely before Lunas stamper starts", () => {
+  const [scanA, scanB] = RANGES.invoice.scan;
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    for (const p of [0, scanA, RANGES.invoice.stamper[0], RANGES.invoice.stamper[1], 1]) {
+      const ph = poseAt(p, variant).invoicePhone;
+      assert.equal(ph.pose.opacity, 0, `${variant} phone must be hidden at p=${p}`);
+      assert.equal(ph.scanLineOpacity, 0, `${variant} scan line must be hidden at p=${p}`);
+    }
+
+    const samples = Array.from({ length: 49 }, (_, i) => scanA + ((scanB - scanA) * i) / 48);
+    let maxOpacity = 0;
+    let maxScanLineOpacity = 0;
+    let prevScan = 0;
+    for (const p of samples) {
+      const ph = poseAt(p, variant).invoicePhone;
+      maxOpacity = Math.max(maxOpacity, ph.pose.opacity);
+      maxScanLineOpacity = Math.max(maxScanLineOpacity, ph.scanLineOpacity);
+      assert.ok(ph.scanProgress >= prevScan, `${variant} scanProgress regressed at p=${p}`);
+      prevScan = ph.scanProgress;
+    }
+    assert.equal(maxOpacity, 1, `${variant} phone never reaches full opacity`);
+    assert.ok(maxScanLineOpacity > 0.9, `${variant} scan line never lights up`);
+    assert.equal(poseAt(scanB - 0.0001, variant).invoicePhone.scanProgress, 1);
+
+    const recorded = samples.map((p) => poseAt(p, variant).invoicePhone);
+    for (let i = samples.length - 1; i >= 0; i--) {
+      assert.deepEqual(poseAt(samples[i], variant).invoicePhone, recorded[i]);
+    }
+  }
+});
+
+test("reduced variant omits QRIS phone", () => {
+  for (const p of SAMPLES) {
+    const ph = poseAt(p, "reduced").invoicePhone;
+    assert.equal(ph.pose.opacity, 0, `reduced phone visible at p=${p}`);
+    assert.equal(ph.scanLineOpacity, 0, `reduced scan line visible at p=${p}`);
+  }
+});
+
+test("QRIS phone never covers receipt Total (Rp750.000) on desktop or mobile and fits 375px viewport", () => {
+  const [scanA, scanB] = RANGES.invoice.scan;
+  const totalBottomWorldY = CARD_BOXES.invoice.height * WORLD_UNIT * 0.5 - 1.17 + 0.02 - 0.17;
+  const scanCheckpoints = Array.from({ length: 41 }, (_, i) => scanA + ((scanB - scanA) * i) / 40);
+
+  for (const variant of ["desktop", "mobile"] as const) {
+    const vw = variant === "desktop" ? 1440 : MOBILE_VIEWPORT_WIDTH;
+    const vh = variant === "desktop" ? 900 : MOBILE_VIEWPORT_HEIGHT;
+    const scale = variant === "desktop" ? stageScaleForViewport(vw, vh) : MOBILE_SCALE;
+
+    for (const p of scanCheckpoints) {
+      const s = poseAt(p, variant);
+      if (s.invoicePhone.pose.opacity <= 0) continue;
+
+      const totalBottomScreenY = Math.max(
+        ...[-0.82, 0.82].map((rx) => projectReceiptLocalToViewport(rx, totalBottomWorldY, PAPER_FRONT_Z, s.invoice, s.camera, vw, vh, scale)[1]),
+      );
+
+      for (const [rx, ry, rz] of phoneLocalCorners(s.invoicePhone.pose)) {
+        const [sx, sy] = projectReceiptLocalToViewport(rx, ry, rz, s.invoice, s.camera, vw, vh, scale);
+        assert.ok(
+          sy > totalBottomScreenY,
+          `${variant} phone covers receipt Total at p=${p.toFixed(4)}: phoneTopY=${sy.toFixed(1)} <= totalBottomY=${totalBottomScreenY.toFixed(1)}`,
+        );
+        if (variant === "mobile") {
+          assert.ok(sx >= 0 && sx <= MOBILE_VIEWPORT_WIDTH, `mobile phone overflows 375px at p=${p.toFixed(4)}: x=${sx.toFixed(1)}`);
+          assert.ok(sy >= 0 && sy <= MOBILE_VIEWPORT_HEIGHT, `mobile phone overflows 667px at p=${p.toFixed(4)}: y=${sy.toFixed(1)}`);
+        }
+      }
+    }
+  }
+});
+
+test("reduced variant shows full hashChain at Paket Bukti end pose with no growth animation", () => {
+  assert.deepEqual(poseAt(0.85, "reduced").hashChain, [0, 0]);
+  for (const p of [0.89, 0.9, 0.95, 1]) {
+    assert.deepEqual(poseAt(p, "reduced").hashChain, [1, 1], `reduced hashChain must be full at p=${p}`);
+  }
 });

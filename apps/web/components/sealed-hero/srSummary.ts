@@ -9,8 +9,8 @@ export function formatHeroSrSummary(): string {
     `Alur satu proyek di Sealed: ${steps} ` +
     `Adegan di meja kerja menampilkan memo Brief di papan gabus, tiga slip Penawaran di amplop, ` +
     `lembar Kontrak A4 bertanda tangan dengan stempel Terkunci, cetakan foto Preview bersegel lilin ` +
-    `dengan pin Permintaan, lembar Addendum yang di-staples ke Kontrak, struk kertas thermal Pembayaran QRIS ` +
-    `dengan stempel Lunas, dan map Paket Bukti. ` +
+    `dengan pin Permintaan, lembar Addendum yang di-staples ke Kontrak, struk kertas thermal Pembayaran yang dipindai ponsel lewat QRIS sebelum stempel Lunas, ` +
+    `dan map Paket Bukti. ` +
     `Contoh proyek ${BRIEF_CONTENT.title}: satu Pembayaran QRIS ${INVOICE_CONTENT.totalLabel} melunasi ${items}.`
   );
 }

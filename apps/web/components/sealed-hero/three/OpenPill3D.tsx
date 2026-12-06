@@ -8,10 +8,13 @@ import * as THREE from "three";
 import { boxSizeToThree, poseAt, type PoseVariant } from "../pose";
 import { useHeroTheme } from "./HeroThemeContext";
 import { createPillTexture, pillTextInsetPx } from "./pillTexture";
+import { PAPER_BEVEL, createPaperBackGeometry } from "./paperMaterial";
 import { HERO_FONTS, prepareSdfText, setTroikaFillOpacity, type TroikaTextMesh } from "./previewLayout";
 import { OPEN_PILL_BOX, OPEN_PILL_LABEL, openPillToThree } from "./waxSealGeometry";
 
 const [PILL_W, PILL_H] = boxSizeToThree(OPEN_PILL_BOX);
+const PILL_CLEARCOAT = 0.85;
+const PILL_ENV_INTENSITY = 0.9;
 
 /** Pill "File asli terbuka" di bawah kartu Preview yang muncul hanya setelah segel pecah dan tagihan lunas. */
 export default function OpenPill3D({
@@ -28,7 +31,10 @@ export default function OpenPill3D({
   const variantRef = useRef(variant);
   variantRef.current = variant;
 
-  const geometry = useMemo(() => new THREE.PlaneGeometry(PILL_W, PILL_H), []);
+  const geometry = useMemo(
+    () => createPaperBackGeometry(PILL_W + PAPER_BEVEL * 2, PILL_H + PAPER_BEVEL * 2, PILL_H / 2 + PAPER_BEVEL),
+    [],
+  );
   const texture = useMemo(
     () =>
       createPillTexture({
@@ -44,11 +50,15 @@ export default function OpenPill3D({
   );
   const material = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: texture,
         transparent: true,
         depthWrite: false,
-        toneMapped: false,
+        roughness: 0.28,
+        metalness: 0.05,
+        clearcoat: PILL_CLEARCOAT,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: PILL_ENV_INTENSITY,
       }),
     // Map disinkronkan di useLayoutEffect saat tema berganti.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +93,8 @@ export default function OpenPill3D({
     group.position.set(pill.position[0], pill.position[1], pill.position[2]);
     group.scale.setScalar(pill.scale);
     material.opacity = pill.opacity;
+    material.clearcoat = PILL_CLEARCOAT * pill.opacity;
+    material.envMapIntensity = PILL_ENV_INTENSITY * pill.opacity;
     if (textRef.current) {
       setTroikaFillOpacity(textRef.current, pill.opacity);
     }

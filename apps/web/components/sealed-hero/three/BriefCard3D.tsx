@@ -97,8 +97,14 @@ function CorkBoard({ progress, variant }: { progress: MotionValue<number>; varia
       corkGeo: createCorkBoardGeometry(BOARD_W - FRAME_RAIL, BOARD_H - FRAME_RAIL),
       frameGeo: createBoardFrameGeometry(BOARD_W, BOARD_H, FRAME_RAIL),
       pinGeo: createPushPinGeometry(0.085, 0.17),
-      corkMat: new THREE.MeshStandardMaterial({ map: corkTex, bumpMap: corkTex, bumpScale: 0.6, roughness: 0.96 }),
-      woodMat: new THREE.MeshStandardMaterial({ roughness: 0.62 }),
+      corkMat: new THREE.MeshStandardMaterial({
+        map: corkTex,
+        bumpMap: corkTex,
+        bumpScale: 0.6,
+        roughness: 0.96,
+        envMapIntensity: 0,
+      }),
+      woodMat: new THREE.MeshStandardMaterial({ roughness: 0.62, envMapIntensity: 0 }),
       pinMat: new THREE.MeshPhysicalMaterial({ roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1 }),
     };
   }, []);
@@ -204,7 +210,7 @@ export default function BriefCard3D({
   const statusTextW = 0.93;
 
   return (
-    <PaperCard3D box={CARD_BOXES.brief} pose={selectBrief} progress={progress} variant={variant} curl={CURL}>
+    <PaperCard3D box={CARD_BOXES.brief} cardId="brief" pose={selectBrief} progress={progress} variant={variant} curl={CURL}>
       <CorkBoard progress={progress} variant={variant} />
       <mesh geometry={shapes.ruleGeom} material={shapes.ruleMat} position={[0, TEXT_TOP - RULE_DY, PAPER_FRONT_Z]} renderOrder={1} />
       <mesh geometry={shapes.tagGeo} material={shapes.tagMat} position={[TEXT_X + TAG.w / 2, tagY, faceZ(TEXT_X, tagY)]} renderOrder={1} />

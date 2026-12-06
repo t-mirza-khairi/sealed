@@ -8,11 +8,13 @@ import {
   boxSizeToThree,
   elementToThree,
   poseAt,
+  type ActiveCard,
   type CardBox,
   type ElementPose,
   type PoseVariant,
   type ScenePose,
 } from "../pose";
+import { useHeroMotion } from "./HeroMotionContext";
 import { useHeroTheme } from "./HeroThemeContext";
 import {
   PAPER_FINISH,
@@ -44,6 +46,7 @@ const TORN_EDGE = { teeth: 14, depth: 0.05 } as const;
  */
 export default function PaperCard3D({
   box,
+  cardId,
   pose,
   progress,
   variant,
@@ -55,6 +58,7 @@ export default function PaperCard3D({
   children,
 }: {
   box: CardBox;
+  cardId?: ActiveCard;
   /** Bila diisi, kartu jadi lembar bersudut tajam yang tepi bawahnya melengkung setinggi `curl`. */
   curl?: number;
   /** Rupa muka lembar; dibaca saat material dibuat. "thermal" = struk bertepi atas dan bawah bergerigi. */
@@ -70,6 +74,7 @@ export default function PaperCard3D({
   children?: ReactNode;
 }) {
   const theme = useHeroTheme();
+  const motionRef = useHeroMotion();
   const thermal = finish === "thermal";
   const face = color ?? (thermal ? theme.thermalPaper : theme.paper);
   const edge = color ?? (thermal ? theme.thermalEdge : theme.paperBorder);
@@ -93,7 +98,7 @@ export default function PaperCard3D({
 
   const materials = useMemo(() => {
     const faceMat = createPaperFaceMaterial(finish);
-    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap });
+    const edgeMat = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, bumpMap, envMapIntensity: 0 });
     return [faceMat, edgeMat] as const;
     // Material dibuat sekali; warna tema diisi useLayoutEffect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,10 +128,10 @@ export default function PaperCard3D({
   const applyPose = useCallback(() => {
     const group = groupRef.current;
     if (!group) return;
-    const { position, rotation, scale, opacity } = elementToThree(
-      poseRef.current(poseAt(progress.get(), variantRef.current)),
-      box,
-    );
+    const basePose = poseRef.current(poseAt(progress.get(), variantRef.current));
+    const breathY = cardId && motionRef?.current.activeCard === cardId ? motionRef.current.offset.activeCardY : 0;
+    const elPose = breathY ? { ...basePose, y: basePose.y + breathY } : basePose;
+    const { position, rotation, scale, opacity } = elementToThree(elPose, box);
     group.position.set(position[0], position[1], position[2]);
     group.rotation.set(rotation[0], rotation[1], rotation[2], "XYZ");
     group.scale.setScalar(scale);
@@ -143,7 +148,7 @@ export default function PaperCard3D({
       // Konten kartu (teks SDF, stempel) tetap transparent; kalikan opacityScale agar animasi anak tidak tertimpa.
       applyOpacityTree(content, opacity);
     }
-  }, [box, materials, progress]);
+  }, [box, cardId, materials, motionRef, progress]);
 
   useLayoutEffect(() => {
     applyPose();

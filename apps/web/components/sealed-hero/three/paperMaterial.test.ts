@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
   PAPER_BEVEL,
+  PAPER_FINISH,
   PAPER_THICKNESS,
   applyOpacityTree,
   createPaperBackGeometry,
+  createPaperFaceMaterial,
   createPaperGeometry,
   generatePaperTextureData,
 } from "./paperMaterial.ts";
@@ -150,4 +152,12 @@ test("applyOpacityTree multiplies parent opacity with nested userData.opacitySca
   (nestedMesh.material as THREE.Material).dispose();
   ownMesh.geometry.dispose();
   ownMat.dispose();
+});
+
+test("createPaperFaceMaterial keeps envMapIntensity at 0 across matte, photo, and thermal finishes", () => {
+  for (const finish of Object.keys(PAPER_FINISH) as Array<keyof typeof PAPER_FINISH>) {
+    const mat = createPaperFaceMaterial(finish);
+    assert.equal(mat.envMapIntensity, 0, `${finish} envMapIntensity=${mat.envMapIntensity}`);
+    mat.dispose();
+  }
 });

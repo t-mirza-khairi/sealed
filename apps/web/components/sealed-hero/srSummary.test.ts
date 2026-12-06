@@ -23,6 +23,7 @@ test("formatHeroSrSummary includes all 11 step captions, all 7 real objects, con
     "Addendum",
     "staples",
     "struk",
+    "dipindai ponsel lewat QRIS",
     "stempel Lunas",
     "map Paket Bukti",
   ]) {
@@ -36,6 +37,7 @@ test("formatHeroSrSummary includes all 11 step captions, all 7 real objects, con
   const lower = summary.toLowerCase();
   for (const forbidden of [
     "saldo",
+    "dompet",
     "dana ditahan",
     "escrow",
     "invoice",

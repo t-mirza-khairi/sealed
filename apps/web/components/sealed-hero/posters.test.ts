@@ -9,6 +9,7 @@ import {
   POSTER_STAGE_HEIGHT,
   POSTER_STAGE_WIDTH,
   POSTER_THEMES,
+  desktopPosterPath,
   detectWebGLSupport,
   posterPath,
   posterProgressForStep,
@@ -106,5 +107,31 @@ test("all 22 static WebP poster assets exist and have valid RIFF/WEBP headers", 
       assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8X", `${rel} missing VP8X alpha header`);
       assert.ok((buf[20] & 0x10) !== 0, `${rel} missing WebP alpha channel flag`);
     }
+  }
+});
+
+test("posters from the contract stage on show full signatures and no pen or stamper; last poster has full hashChain", () => {
+  const contractStep = STEPS.findIndex((s) => s.caption.startsWith("Kontrak"));
+  assert.ok(contractStep > 0, "contract step not found in STEPS");
+  for (let i = contractStep; i < STEPS.length; i++) {
+    const pose = poseAt(posterProgressForStep(i), "mobile");
+    assert.equal(pose.contractSignature.freelancer, 1, `step ${i} freelancer signature incomplete`);
+    assert.equal(pose.contractSignature.client, 1, `step ${i} client signature incomplete`);
+    assert.equal(pose.contractSignature.pen.opacity, 0, `step ${i} poster must not show the pen`);
+    assert.equal(pose.contractStamper.opacity, 0, `step ${i} poster must not show the contract stamper`);
+    assert.equal(pose.invoiceStamper.opacity, 0, `step ${i} poster must not show the Lunas stamper`);
+  }
+  assert.deepEqual(poseAt(posterProgressForStep(STEPS.length - 1), "mobile").hashChain, [1, 1]);
+});
+
+test("desktopPosterPath points at the stage-1 desktop poster per theme and the asset has an alpha channel", () => {
+  assert.equal(desktopPosterPath("light"), "/hero-posters/step-01-desktop-light.webp");
+  assert.equal(desktopPosterPath("dark"), "/hero-posters/step-01-desktop-dark.webp");
+  for (const theme of POSTER_THEMES) {
+    const buf = readFileSync(join(PUBLIC_DIR, desktopPosterPath(theme).replace(/^\//, "")));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF");
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP");
+    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8X");
+    assert.ok((buf[20] & 0x10) !== 0, `${theme} desktop poster missing alpha flag`);
   }
 });

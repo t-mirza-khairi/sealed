@@ -187,6 +187,7 @@ export default function PreviewCard3D({
       clearcoat: PAPER_FINISH.photo.clearcoat,
       clearcoatRoughness: PAPER_FINISH.photo.clearcoatRoughness,
       metalness: 0,
+      envMapIntensity: 0,
       depthWrite: false,
     });
     const wmTex = createWatermarkTexture();
@@ -228,6 +229,7 @@ export default function PreviewCard3D({
   return (
     <PaperCard3D
       box={CARD_BOXES.preview}
+      cardId="preview"
       pose={selectPreview}
       progress={progress}
       variant={variant}

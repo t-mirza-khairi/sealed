@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
 import * as THREE from "three";
-import { CARD_BOXES, boxSizeToThree, type PoseVariant, type ScenePose } from "../pose";
+import { CARD_BOXES, boxSizeToThree, type PoseVariant, type ScenePose, type Vec3 } from "../pose";
 import CardText from "./CardText";
 import { useHeroTheme } from "./HeroThemeContext";
 import InkStamp3D from "./InkStamp3D";
 import PaperCard3D from "./PaperCard3D";
+import QrisPhone3D from "./QrisPhone3D";
+import Stamper3D from "./Stamper3D";
 import { PAPER_FRONT_Z, createPaperBackGeometry, paperCurlZ } from "./paperMaterial";
+import { PHONE_ANCHOR_Y } from "./qrisPhoneGeometry";
 import { INVOICE_CONTENT } from "./stageCopy";
 
 const [CARD_W, CARD_H] = boxSizeToThree(CARD_BOXES.invoice);
@@ -28,9 +31,13 @@ const STAMP_H = 0.34;
 const STAMP_Y = TOP - ROW.stamp;
 /** Batas atas lengkung struk di bawah stempel; satu tinggi stempel ke bawah mencakup sudut yang turun karena miring. */
 const STAMP_Z = PAPER_FRONT_Z + 0.006 + paperCurlZ(CARD_W / 2, STAMP_Y - STAMP_H, CARD_W, CARD_H, CURL);
+const STAMP_POS: Vec3 = [0, STAMP_Y, STAMP_Z];
+const PHONE_POS: Vec3 = [0, PHONE_ANCHOR_Y, PAPER_FRONT_Z + 0.004];
 
 const selectInvoice = (s: ScenePose) => s.invoice;
 const selectInvoiceStamp = (s: ScenePose) => s.invoiceStamp;
+const selectInvoiceStamper = (s: ScenePose) => s.invoiceStamper;
+const selectInvoiceOpacity = (s: ScenePose) => s.invoice.opacity;
 
 export default function InvoiceCard3D({
   qrDataUrl,
@@ -84,7 +91,7 @@ export default function InvoiceCard3D({
   const muted = theme.thermalMuted;
 
   return (
-    <PaperCard3D box={CARD_BOXES.invoice} pose={selectInvoice} progress={progress} variant={variant} curl={CURL} finish="thermal">
+    <PaperCard3D box={CARD_BOXES.invoice} cardId="invoice" pose={selectInvoice} progress={progress} variant={variant} curl={CURL} finish="thermal">
       {/* Kepala struk */}
       <CardText weight="medium" fontSize={0.15} color={ink} anchorX="center" position={[0, TOP - ROW.merchant, PAPER_FRONT_Z]}>
         {INVOICE_CONTENT.merchant}
@@ -125,12 +132,12 @@ export default function InvoiceCard3D({
 
       <group position={[0, QR_Y, PAPER_FRONT_Z + 0.001]}>
         <mesh geometry={qrBackingGeom}>
-          <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0} side={THREE.FrontSide} />
+          <meshStandardMaterial color="#ffffff" roughness={0.9} metalness={0} envMapIntensity={0} side={THREE.FrontSide} />
         </mesh>
         {qrTexture && (
           <mesh position={[0, 0, 0.002]}>
             <planeGeometry args={[1.0, 1.0]} />
-            <meshStandardMaterial map={qrTexture} color="#ffffff" roughness={0.88} metalness={0} side={THREE.FrontSide} />
+            <meshStandardMaterial map={qrTexture} color="#ffffff" roughness={0.88} metalness={0} envMapIntensity={0} side={THREE.FrontSide} />
           </mesh>
         )}
       </group>
@@ -140,11 +147,21 @@ export default function InvoiceCard3D({
         pose={selectInvoiceStamp}
         progress={progress}
         variant={variant}
-        position={[0, STAMP_Y, STAMP_Z]}
+        position={STAMP_POS}
         width={STAMP_W}
         height={STAMP_H}
         fontSize={0.17}
       />
+      <Stamper3D
+        width={STAMP_W}
+        height={STAMP_H}
+        position={STAMP_POS}
+        pose={selectInvoiceStamper}
+        parentOpacity={selectInvoiceOpacity}
+        progress={progress}
+        variant={variant}
+      />
+      <QrisPhone3D position={PHONE_POS} progress={progress} variant={variant} />
     </PaperCard3D>
   );
 }

@@ -111,10 +111,10 @@ export default function AddendumCard3D({
   }, [stapleGeom, ruleGeom]);
 
   return (
-    <PaperCard3D box={CARD_BOXES.addendum} pose={selectAddendum} progress={progress} variant={variant} curl={SHEET_CURL}>
+    <PaperCard3D box={CARD_BOXES.addendum} cardId="addendum" pose={selectAddendum} progress={progress} variant={variant} curl={SHEET_CURL}>
       {/* Staples miring di pojok kiri atas, menembus ke lembar Kontrak di belakangnya */}
       <mesh geometry={stapleGeom} position={STAPLE_POS} rotation={[0, 0, Math.PI / 4]}>
-        <meshStandardMaterial color={theme.stapleMetal} metalness={0.55} roughness={0.32} />
+        <meshStandardMaterial color={theme.stapleMetal} metalness={0.9} roughness={0.22} envMapIntensity={1.3} />
       </mesh>
       <CardText fontSize={0.13} tone="muted" maxWidth={TEXT_W} position={[TEXT_X, TEXT_TOP, PAPER_FRONT_Z]}>
         {ADDENDUM_CONTENT.label}

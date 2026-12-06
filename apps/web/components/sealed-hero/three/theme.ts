@@ -10,6 +10,8 @@ export type HeroTheme = {
   cardInk: string;
   cardMuted: string;
   signatureInk: string;
+  penBody: string;
+  penNib: string;
   /** Tinta stempel karet (Terkunci, Lunas) di atas kertas. */
   stampInk: string;
   cork: string;
@@ -21,6 +23,12 @@ export type HeroTheme = {
   stapleMetal: string;
   folder: string;
   folderBack: string;
+  stampHandle: string;
+  stampRubber: string;
+  phoneBody: string;
+  phoneScreen: string;
+  phoneScanAccent: string;
+  hashThread: string;
   thermalPaper: string;
   thermalEdge: string;
   thermalInk: string;
@@ -41,11 +49,14 @@ export type HeroTheme = {
   ambientIntensity: number;
   keyLightIntensity: number;
   keyLightColor: string;
+  environmentIntensity: number;
   shadowOpacity: number;
   /** Cahaya belakang tanpa bayangan yang memisahkan tepi kertas dari meja gelap. */
   rimLightIntensity: number;
-  gridDot: string;
-  gridOpacity: number;
+  deskGrain: string;
+  deskHighlight: string;
+  coffeeRing: string;
+  coffeeRingOpacity: number;
   paperSheenIntensity: number;
   paperBumpScale: number;
 };
@@ -62,6 +73,8 @@ export const HERO_THEME = {
     cardInk: "#1d1d1f",
     cardMuted: "#48484d",
     signatureInk: "#0051a8",
+    penBody: "#1e293b",
+    penNib: "#85683d",
     stampInk: "#0051a8",
     cork: "#c4935c",
     boardWood: "#8a6440",
@@ -72,6 +85,12 @@ export const HERO_THEME = {
     stapleMetal: "#7d848c",
     folder: "#bccde3",
     folderBack: "#a7bbd6",
+    stampHandle: "#6e472b",
+    stampRubber: "#7a2e2e",
+    phoneBody: "#2c2c2e",
+    phoneScreen: "#141820",
+    phoneScanAccent: "#30d158",
+    hashThread: "#007aff",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",
@@ -92,10 +111,13 @@ export const HERO_THEME = {
     ambientIntensity: 2.05,
     keyLightIntensity: 2.05,
     keyLightColor: "#ffffff",
+    environmentIntensity: 0.9,
     shadowOpacity: 0.26,
     rimLightIntensity: 0,
-    gridDot: "#1d1d1f",
-    gridOpacity: 0.16,
+    deskGrain: "#b8afa3",
+    deskHighlight: "#ffffff",
+    coffeeRing: "#7a5233",
+    coffeeRingOpacity: 0.24,
     paperSheenIntensity: 0.45,
     paperBumpScale: 0.008,
   },
@@ -109,6 +131,8 @@ export const HERO_THEME = {
     cardInk: "#1d1d1f",
     cardMuted: "#48484d",
     signatureInk: "#0051a8",
+    penBody: "#1e293b",
+    penNib: "#85683d",
     stampInk: "#0051a8",
     cork: "#c4935c",
     boardWood: "#8a6440",
@@ -119,6 +143,12 @@ export const HERO_THEME = {
     stapleMetal: "#7d848c",
     folder: "#bccde3",
     folderBack: "#a7bbd6",
+    stampHandle: "#6e472b",
+    stampRubber: "#7a2e2e",
+    phoneBody: "#2c2c2e",
+    phoneScreen: "#141820",
+    phoneScanAccent: "#30d158",
+    hashThread: "#0a84ff",
     thermalPaper: "#fbfbfd",
     thermalEdge: "#d2d2d7",
     thermalInk: "#1d1d1f",
@@ -139,10 +169,13 @@ export const HERO_THEME = {
     ambientIntensity: 2.0,
     keyLightIntensity: 2.3,
     keyLightColor: "#ffffff",
+    environmentIntensity: 0.55,
     shadowOpacity: 0.42,
     rimLightIntensity: 0.9,
-    gridDot: "#f5f5f7",
-    gridOpacity: 0.1,
+    deskGrain: "#0e0e10",
+    deskHighlight: "#343230",
+    coffeeRing: "#8c623d",
+    coffeeRingOpacity: 0.28,
     paperSheenIntensity: 0.35,
     paperBumpScale: 0.009,
   },
@@ -150,6 +183,9 @@ export const HERO_THEME = {
 
 export const HERO_CSS_COLOR_VARS = [
   ["deskBase", "--hero-desk-base"],
+  ["deskGrain", "--hero-desk-grain"],
+  ["deskHighlight", "--hero-desk-highlight"],
+  ["coffeeRing", "--hero-coffee-ring"],
   ["paper", "--hero-paper"],
   ["paperBorder", "--hero-paper-border"],
   ["paperEdge", "--hero-paper-edge"],
@@ -177,6 +213,7 @@ export const HERO_CSS_COLOR_VARS = [
   ["aiConfirmedBg", "--hero-ai-confirmed-bg"],
   ["aiConfirmedBorder", "--hero-ai-confirmed-border"],
   ["aiConfirmedInk", "--hero-ai-confirmed-ink"],
+  ["hashThread", "--hero-hash-thread"],
 ] as const;
 
 function parseCssColorToHex(value: string): string | null {

@@ -11,6 +11,7 @@ import {
   contrastFromLuminance,
   contrastRatio,
   litPaperLuminance,
+  readHeroTheme,
   relativeLuminance,
 } from "./theme.ts";
 
@@ -133,4 +134,70 @@ test("AI chip inks, open pill ink, and Kopi Senja preview ink keep WCAG AA >= 4.
 
   const previewTitleRatio = contrastRatio(PREVIEW_ART.ink, PREVIEW_ART.bg);
   assert.ok(previewTitleRatio >= 4.5, `Kopi Senja preview title contrast ${previewTitleRatio.toFixed(2)} < 4.5`);
+});
+
+test("stamper handle and rubber tokens are valid hex colors distinct from each other and papers", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const theme = HERO_THEME[mode];
+    for (const key of ["stampHandle", "stampRubber"] as const) {
+      assert.match(theme[key], /^#[0-9a-f]{6}$/i, `${mode}.${key} must be a 6-digit hex color`);
+      assert.notEqual(theme[key].toLowerCase(), theme.paper.toLowerCase());
+      assert.notEqual(theme[key].toLowerCase(), theme.thermalPaper.toLowerCase());
+    }
+    assert.notEqual(theme.stampHandle.toLowerCase(), theme.stampRubber.toLowerCase());
+  }
+});
+
+test("QRIS phone body, screen, and scan accent tokens are valid distinct hex colors with high scan contrast", () => {
+  for (const mode of ["light", "dark"] as const) {
+    const theme = HERO_THEME[mode];
+    for (const key of ["phoneBody", "phoneScreen", "phoneScanAccent"] as const) {
+      assert.match(theme[key], /^#[0-9a-f]{6}$/i, `${mode}.${key} must be a 6-digit hex color`);
+      assert.notEqual(theme[key].toLowerCase(), theme.thermalPaper.toLowerCase());
+    }
+    assert.notEqual(theme.phoneBody.toLowerCase(), theme.phoneScreen.toLowerCase());
+    assert.notEqual(theme.phoneScreen.toLowerCase(), theme.phoneScanAccent.toLowerCase());
+    const scanContrast = contrastRatio(theme.phoneScanAccent, theme.phoneScreen);
+    assert.ok(scanContrast >= 4.5, `${mode} phoneScanAccent contrast ${scanContrast.toFixed(2)} < 4.5`);
+  }
+});
+
+test("HERO_THEME defines positive environmentIntensity that is lower in dark mode", () => {
+  const light = HERO_THEME.light.environmentIntensity;
+  const dark = HERO_THEME.dark.environmentIntensity;
+  assert.ok(Number.isFinite(light) && light > 0 && light <= 1.5, `light environmentIntensity=${light}`);
+  assert.ok(Number.isFinite(dark) && dark > 0 && dark <= 1.5, `dark environmentIntensity=${dark}`);
+  assert.ok(dark < light, `dark (${dark}) must be lower than light (${light})`);
+  assert.equal(readHeroTheme(null, false).environmentIntensity, light);
+  assert.equal(readHeroTheme(null, true).environmentIntensity, dark);
+});
+
+test("hashThread tokens are valid hex colors in light and dark modes", () => {
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].hashThread, /^#[0-9a-f]{6}$/);
+  }
+});
+
+test("dark desk tokens stay dark while paper remains white, and coffeeRing tokens stay subtle", () => {
+  const light = HERO_THEME.light;
+  const dark = HERO_THEME.dark;
+
+  for (const key of ["deskBase", "deskGrain", "deskHighlight"] as const) {
+    const darkLum = relativeLuminance(dark[key]);
+    const lightLum = relativeLuminance(light[key]);
+    assert.ok(darkLum < 0.05, `dark.${key} luminance ${darkLum.toFixed(4)} >= 0.05`);
+    assert.ok(darkLum < lightLum, `dark.${key} must be darker than light.${key}`);
+  }
+
+  assert.equal(dark.paper.toLowerCase(), "#ffffff");
+  assert.ok(
+    relativeLuminance(dark.paper) > relativeLuminance(dark.deskBase) + 0.8,
+    "dark.paper must stay much lighter than dark.deskBase",
+  );
+
+  for (const mode of ["light", "dark"] as const) {
+    assert.match(HERO_THEME[mode].coffeeRing, /^#[0-9a-fA-F]{6}$/);
+    const opacity = HERO_THEME[mode].coffeeRingOpacity;
+    assert.ok(opacity > 0 && opacity <= 0.5, `${mode}.coffeeRingOpacity out of (0, 0.5]: ${opacity}`);
+  }
 });
