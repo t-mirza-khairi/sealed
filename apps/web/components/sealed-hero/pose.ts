@@ -28,7 +28,7 @@ export const CARD_BOXES = {
   // Rasio A4; kotak ini ≈ posisi diamnya di desktop saat ter-staples ke Kontrak (lihat `stapledOn`).
   addendum: { left: -253, top: 49, width: 200, height: 283 },
   preview: { left: 0, top: 0, width: 300, height: 300 },
-  // Struk memanjang ke bawah dari tepi atas 70 agar chip label di preview tidak tertutup;
+  // Struk memanjang ke bawah dari tepi atas 70, di bawah chip label di preview;
   // lebar 190 masih memuat satu baris rincian Tagihan.
   invoice: { left: 260, top: 70, width: 190, height: 330 },
   evidence: { left: 50, top: 330, width: 200, height: 64 },
@@ -400,7 +400,8 @@ function motionPoseAt(p: number, mobile: boolean): ScenePose {
   const bundleOut = mobile ? sg(p, ...firstThird(R.addendum.in)) * (1 - sg(p, ...firstThird(R.invoice.flip))) : addendumIn;
   const contract = element({
     x: lerp(0, mobile ? -140 : -190, contractAsideMove) + (mobile ? 20 : -90) * bundleOut,
-    y: contractDip,
+    // Di layar sempit bundel yang maju juga naik, agar tidak memotong nama file di bawah Preview.
+    y: contractDip - (mobile ? 22 : 0) * bundleOut,
     z: lerp(-80, 0, contractInMove) + lerp(0, -110, contractAsideMove) + (mobile ? 140 : 60) * bundleOut,
     rotateY: lerp(0, 14, contractAsideMove),
     rotateZ: tiltAt(p, R.contract.aside, -1.8),

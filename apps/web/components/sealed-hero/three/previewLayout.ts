@@ -73,8 +73,9 @@ export const PIN_SPOT = {
 
 export const PIN_BOX: CardBox = { left: 186, top: 90, width: 0, height: 0 };
 
-export const AI_CHIP_BOX: CardBox = { left: 200, top: 44, width: 184, height: 26 };
-export const CONFIRMED_CHIP_BOX: CardBox = { left: 200, top: 44, width: 122, height: 26 };
+// Setinggi mungkin di atas pin: struk Pembayaran lebih dekat ke kamera, jadi di layar ia naik melewati posisi datarnya.
+export const AI_CHIP_BOX: CardBox = { left: 200, top: 20, width: 184, height: 26 };
+export const CONFIRMED_CHIP_BOX: CardBox = { left: 200, top: 20, width: 122, height: 26 };
 
 export type WatermarkThree = {
   visible: boolean;
