@@ -1,3 +1,5 @@
+pub use project::recover_awaiting_revision_rounds;
+
 pub mod auth;
 pub mod error;
 pub mod evidence;
@@ -99,6 +101,7 @@ pub struct AppState {
     pub bucket: String,
     pub link_token_key: [u8; 32],
     pub llm: Arc<dyn LlmClient>,
+    pub llm_timeout: Duration,
     pub payment: Arc<dyn PaymentGateway>,
 }
 

@@ -1,11 +1,14 @@
 //! Proyek dan Kontraknya. Freelancer bekerja lewat `/api/projects/*` dengan sesi login;
 //! Klien hanya lewat `/api/p/{token}` (ADR-0004).
 
+pub use revision::recover_awaiting_revision_rounds;
+
 mod client;
 mod defaults;
 mod freelancer;
 mod link;
 mod milestone;
+mod revision;
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -44,6 +47,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/p/{token}/milestones/{milestone_id}/approve",
             post(client::approve_milestone),
+        )
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/revision-rounds",
+            post(client::create_revision_round),
         )
 }
 
@@ -88,6 +95,7 @@ pub struct Project {
     pub category: String,
     pub client_name: String,
     pub client_whatsapp: Option<String>,
+    pub remaining_revision_quota: i32,
     pub contract: Contract,
 }
 
@@ -124,12 +132,19 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
     .bind(id)
     .fetch_all(&mut *conn)
     .await?;
+    let used_quota: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM revision_rounds WHERE project_id = $1 AND used_quota = true",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
     Ok(Project {
         id: r.id,
         name: r.name,
         category: r.category,
         client_name: r.client_name,
         client_whatsapp: r.client_whatsapp,
+        remaining_revision_quota: (r.revision_quota - used_quota as i32).max(0),
         contract: Contract {
             status: r.contract_status,
             price: r.price,

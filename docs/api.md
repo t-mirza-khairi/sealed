@@ -73,6 +73,7 @@ type Project = {
   category: Category;
   client_name: string;
   client_whatsapp: string | null;
+  remaining_revision_quota: number; // sisa kuota Putaran proyek
   contract: Contract;
 };
 
@@ -93,6 +94,34 @@ type MilestoneView = {
   files: FileView[];
   selected_file_id: number | null; // gambar konsep pilihan Klien
   invoices: InvoiceView[]; // kosong sampai Milestone disetujui
+  revision_rounds: RevisionRoundView[]; // dari GET /api/p/{token} tanpa field saran AI
+};
+
+type RevisionRoundStatus = "awaiting_label" | "awaiting_freelancer" | "awaiting_client" | "done";
+
+type RevisionItemClient = {
+  id: number;
+  kind: "pin" | "note";
+  file_id: number | null;
+  x: number | null; // 0..1
+  y: number | null; // 0..1
+  comment: string;
+  final_label: "in_scope" | "out_of_scope" | null;
+  final_price: number | null;
+  status: "pending" | "approved" | "rejected";
+};
+
+type RevisionItemFreelancer = RevisionItemClient & {
+  ai_label: "in_scope" | "out_of_scope" | null;
+  ai_reason: string | null;
+  ai_suggested_price: number | null;
+};
+
+type RevisionRoundView = {
+  id: number;
+  status: RevisionRoundStatus;
+  ai_note?: string; // hanya di sisi Freelancer (mis. pesan cadangan saat AI gagal)
+  items: RevisionItemClient[] | RevisionItemFreelancer[];
 };
 
 // Tagihan. Sealed tidak memegang dana: tampilkan hanya nominal dan status bayarnya.
@@ -228,6 +257,25 @@ Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Mile
 - 404: token salah atau Milestone bukan milik proyek ini.
 - 409: Milestone belum dikirim atau sudah disetujui.
 
+### `POST /api/p/{token}/milestones/{milestone_id}/revision-rounds`
+
+Klien mengirim satu Paket Revisi (kumpulan pin di gambar preview + catatan umum opsional) untuk Milestone berstatus `submitted`.
+
+```json
+{
+  "pins": [
+    { "file_id": 12, "x": 0.25, "y": 0.5, "comment": "Warna cokelat kurang gelap." }
+  ],
+  "note": "Sekalian desain stiker."
+}
+```
+
+- Minimal satu pin atau catatan wajib diisi; koordinat `x` dan `y` berada di `0..1` pada gambar (`kind: "image"`) milik Milestone tersebut.
+- Sukses 201: sama dengan `GET /api/p/{token}`; respons langsung kembali dengan status Paket Revisi `awaiting_label` sebelum Penjaga Scope selesai memberi saran label di latar belakang (`awaiting_label → awaiting_freelancer`). Rute Klien tidak pernah mengembalikan saran AI (`ai_label`, `ai_reason`, `ai_suggested_price`, `ai_note`).
+- 400: tanpa pin maupun catatan, koordinat di luar `0..1`, atau `file_id` bukan gambar milik Milestone ini.
+- 404: token salah atau Milestone bukan milik proyek ini.
+- 409: Milestone bukan `submitted`, atau masih ada Paket Revisi yang belum `done` di Milestone itu.
+
 ## Preview gambar
 
 `preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. File asli belum punya endpoint unduh: tampilkan semua file sebagai terkunci.
@@ -236,6 +284,7 @@ Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Mile
 
 - `contract.status`: `draft` → `sent` (Kirim kontrak) → `approved` (Klien setuju). `sent` → `draft` lewat Tarik kembali.
 - `MilestoneView.status`: `in_progress` → `submitted` (Kirim milestone) → `approved` (Klien setuju; terkunci, Tagihan terbit).
+- `RevisionRound.status`: `awaiting_label` → `awaiting_freelancer` (Penjaga Scope selesai / cadangan) → `awaiting_client` → `done`.
 - `InvoiceView.status`: `unpaid` → `paid` (belum ada endpoint Pembayaran).
 
 ## Lain-lain

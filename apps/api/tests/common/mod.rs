@@ -4,7 +4,7 @@
 //! dari docker compose, dengan `LlmClient` dan `PaymentGateway` berupa fake.
 //! Jalankan `docker compose up -d postgres garage garage-init` sebelum `cargo test`.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     body::Body,
@@ -44,6 +44,7 @@ pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
         bucket: cfg.s3_bucket.clone(),
         link_token_key: cfg.link_token_key,
         llm: llm.clone(),
+        llm_timeout: Duration::from_secs(15),
         payment: payment.clone(),
     };
     TestApp {

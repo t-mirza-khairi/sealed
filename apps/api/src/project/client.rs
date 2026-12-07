@@ -9,7 +9,11 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{load, milestone, required, Project};
+use super::{
+    load, milestone, required,
+    revision::{create_round, CreateRevisionRoundBody},
+    Project,
+};
 use crate::{
     error::{ApiError, JsonBody},
     evidence, token, AppState,
@@ -43,7 +47,7 @@ pub async fn get(
 async fn view(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
     let project = load(&mut *s.db.acquire().await?, id).await?;
     let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    body["milestones"] = json!(milestone::list(s, id).await?);
+    body["milestones"] = json!(milestone::list_client(s, id).await?);
     Ok(Json(body))
 }
 
@@ -192,4 +196,29 @@ pub async fn approve_milestone(
     .await?;
     tx.commit().await?;
     view(&s, project_id).await
+}
+
+/// Klien mengirim satu Paket Revisi (pin + catatan opsional) untuk Milestone `submitted`.
+pub async fn create_revision_round(
+    State(s): State<AppState>,
+    Path((token, milestone_id)): Path<(String, i64)>,
+    JsonBody(b): JsonBody<CreateRevisionRoundBody>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let validated = b.validate()?;
+    let mut tx = s.db.begin().await?;
+    let project_id: i64 =
+        sqlx::query_scalar("SELECT id FROM projects WHERE client_token_hash = $1")
+            .bind(token::hash(&token))
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(not_found)?;
+    let round_id = create_round(&mut tx, project_id, milestone_id, validated).await?;
+    tx.commit().await?;
+    let resp = view(&s, project_id).await?;
+    tokio::spawn(super::revision::run_scope_guard(
+        s.clone(),
+        project_id,
+        round_id,
+    ));
+    Ok((StatusCode::CREATED, resp))
 }

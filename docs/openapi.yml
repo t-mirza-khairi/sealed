@@ -276,7 +276,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/MilestoneView" }
+                items: { $ref: "#/components/schemas/MilestoneViewFreelancer" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -340,6 +340,32 @@ paths:
       responses:
         "200":
           description: Milestone disetujui
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/p/{token}/milestones/{milestone_id}/revision-rounds:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Klien]
+      summary: Klien mengirim Paket Revisi (pin + catatan opsional) untuk Milestone submitted
+      description: |
+        Minimal satu pin atau catatan. Respons 201 langsung kembali dengan status Paket Revisi
+        `awaiting_label` sebelum Penjaga Scope AI selesai di latar belakang. Rute Klien tidak
+        pernah mengembalikan label, alasan, atau harga saran AI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRevisionRoundBody" }
+      responses:
+        "201":
+          description: Paket Revisi tersimpan
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ProjectDetailClient" }
@@ -533,13 +559,14 @@ components:
 
     Project:
       type: object
-      required: [id, name, category, client_name, client_whatsapp, contract]
+      required: [id, name, category, client_name, client_whatsapp, remaining_revision_quota, contract]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
         category: { $ref: "#/components/schemas/Category" }
         client_name: { type: string }
         client_whatsapp: { type: [string, "null"] }
+        remaining_revision_quota: { type: integer, description: Sisa kuota Putaran proyek }
         contract: { $ref: "#/components/schemas/Contract" }
 
     ProjectWithLink:
@@ -556,23 +583,24 @@ components:
     ProjectDetailFreelancer:
       allOf:
         - $ref: "#/components/schemas/ProjectWithLink"
-        - $ref: "#/components/schemas/WithMilestones"
+        - type: object
+          required: [milestones]
+          properties:
+            milestones:
+              type: array
+              items: { $ref: "#/components/schemas/MilestoneViewFreelancer" }
 
     ProjectDetailClient:
       allOf:
         - $ref: "#/components/schemas/Project"
-        - $ref: "#/components/schemas/WithMilestones"
+        - type: object
+          required: [milestones]
+          properties:
+            milestones:
+              type: array
+              items: { $ref: "#/components/schemas/MilestoneViewClient" }
 
-    WithMilestones:
-      type: object
-      required: [milestones]
-      properties:
-        milestones:
-          type: array
-          description: Milestone yang berjalan, dengan id, status, dan file
-          items: { $ref: "#/components/schemas/MilestoneView" }
-
-    MilestoneView:
+    MilestoneBase:
       type: object
       required: [id, title, percent, status, files, selected_file_id, invoices]
       properties:
@@ -591,6 +619,90 @@ components:
           type: array
           description: Kosong sampai Milestone disetujui.
           items: { $ref: "#/components/schemas/InvoiceView" }
+
+    MilestoneView:
+      $ref: "#/components/schemas/MilestoneBase"
+
+    MilestoneViewClient:
+      allOf:
+        - $ref: "#/components/schemas/MilestoneBase"
+        - type: object
+          required: [revision_rounds]
+          properties:
+            revision_rounds:
+              type: array
+              items: { $ref: "#/components/schemas/ClientRevisionRoundView" }
+
+    MilestoneViewFreelancer:
+      allOf:
+        - $ref: "#/components/schemas/MilestoneBase"
+        - type: object
+          required: [revision_rounds]
+          properties:
+            revision_rounds:
+              type: array
+              items: { $ref: "#/components/schemas/FreelancerRevisionRoundView" }
+
+    CreateRevisionRoundBody:
+      type: object
+      properties:
+        pins:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [file_id, x, y, comment]
+            properties:
+              file_id: { type: integer, format: int64 }
+              x: { type: number, minimum: 0, maximum: 1 }
+              y: { type: number, minimum: 0, maximum: 1 }
+              comment: { type: string, minLength: 1, maxLength: 1000 }
+        note: { type: [string, "null"], maxLength: 2000 }
+
+    ClientRevisionRoundView:
+      type: object
+      required: [id, status, items]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [awaiting_label, awaiting_freelancer, awaiting_client, done] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ClientRevisionItemView" }
+
+    FreelancerRevisionRoundView:
+      type: object
+      required: [id, status, items]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [awaiting_label, awaiting_freelancer, awaiting_client, done] }
+        ai_note: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FreelancerRevisionItemView" }
+
+    ClientRevisionItemView:
+      type: object
+      required: [id, kind, file_id, x, y, comment, final_label, final_price, status]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [pin, note] }
+        file_id: { type: [integer, "null"], format: int64 }
+        x: { type: [number, "null"] }
+        y: { type: [number, "null"] }
+        comment: { type: string }
+        final_label: { type: [string, "null"], enum: [in_scope, out_of_scope, null] }
+        final_price: { type: [integer, "null"], format: int64 }
+        status: { type: string, enum: [pending, approved, rejected] }
+
+    FreelancerRevisionItemView:
+      allOf:
+        - $ref: "#/components/schemas/ClientRevisionItemView"
+        - type: object
+          required: [ai_label, ai_reason, ai_suggested_price]
+          properties:
+            ai_label: { type: [string, "null"], enum: [in_scope, out_of_scope, null] }
+            ai_reason: { type: [string, "null"] }
+            ai_suggested_price: { type: [integer, "null"], format: int64 }
 
     InvoiceView:
       type: object

@@ -120,7 +120,7 @@ pub async fn get(
         ApiError::internal()
     })?;
     let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
-    body["milestones"] = serde_json::json!(milestone::list(&s, id).await?);
+    body["milestones"] = serde_json::json!(milestone::list_freelancer(&s, id).await?);
     Ok(Json(body))
 }
 

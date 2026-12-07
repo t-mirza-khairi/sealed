@@ -7,6 +7,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 
 pub const CONTRACT_APPROVED: &str = "contract_approved";
 pub const FILE_UPLOADED: &str = "file_uploaded";
+pub const REVISION_ROUND_SENT: &str = "revision_round_sent";
 
 /// `created_at` sebagai teks yang ikut di-hash; verifikasi rantai memakai format yang sama.
 pub const CREATED_AT_TEXT: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'"#;

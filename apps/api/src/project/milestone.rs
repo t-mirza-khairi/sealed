@@ -14,14 +14,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use super::required;
+use super::{
+    required,
+    revision::{
+        self, ClientRevisionRoundView, FreelancerRevisionRoundView, MilestoneRevisionRound,
+    },
+};
 use crate::{auth::CurrentUser, error::ApiError, evidence, token, watermark, AppState};
 
 pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
 const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Serialize)]
-pub struct MilestoneView {
+pub struct MilestoneView<R> {
     id: i64,
     title: String,
     percent: i32,
@@ -31,6 +36,7 @@ pub struct MilestoneView {
     /// Gambar yang dipilih Klien saat menyetujui Milestone konsep.
     selected_file_id: Option<i64>,
     invoices: Vec<InvoiceView>,
+    revision_rounds: Vec<R>,
 }
 
 /// Tagihan; Sealed tidak memegang dana, Tagihan hanya `unpaid` atau `paid`.
@@ -96,8 +102,12 @@ async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
     })
 }
 
-/// Milestone proyek beserta file-nya, sama untuk Freelancer dan Klien.
-pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, ApiError> {
+/// Milestone proyek beserta file dan Paket Revisinya.
+async fn list_with_rounds<R>(
+    s: &AppState,
+    project_id: i64,
+    mut rounds: Vec<MilestoneRevisionRound<R>>,
+) -> Result<Vec<MilestoneView<R>>, ApiError> {
     let milestones: Vec<(i64, String, i32, String, Option<i64>)> = sqlx::query_as(
         "SELECT id, title, percent, status, selected_file_id
          FROM milestones WHERE project_id = $1 ORDER BY position",
@@ -129,8 +139,11 @@ pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, A
         for f in mine {
             views.push(file_view(s, f).await?);
         }
-        let (mine, rest) = invoices.into_iter().partition(|i| i.milestone_id == id);
-        invoices = rest;
+        let (mine_inv, rest_inv) = invoices.into_iter().partition(|i| i.milestone_id == id);
+        invoices = rest_inv;
+        let (mine_rounds, rest_rounds): (Vec<_>, Vec<_>) =
+            rounds.into_iter().partition(|r| r.milestone_id == id);
+        rounds = rest_rounds;
         out.push(MilestoneView {
             id,
             title,
@@ -138,10 +151,30 @@ pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, A
             status,
             files: views,
             selected_file_id,
-            invoices: mine,
+            invoices: mine_inv,
+            revision_rounds: mine_rounds.into_iter().map(|r| r.round).collect(),
         });
     }
     Ok(out)
+}
+
+pub async fn list_client(
+    s: &AppState,
+    project_id: i64,
+) -> Result<Vec<MilestoneView<ClientRevisionRoundView>>, ApiError> {
+    list_with_rounds(s, project_id, revision::list_client(s, project_id).await?).await
+}
+
+pub async fn list_freelancer(
+    s: &AppState,
+    project_id: i64,
+) -> Result<Vec<MilestoneView<FreelancerRevisionRoundView>>, ApiError> {
+    list_with_rounds(
+        s,
+        project_id,
+        revision::list_freelancer(s, project_id).await?,
+    )
+    .await
 }
 
 #[derive(sqlx::FromRow)]
@@ -363,7 +396,7 @@ pub async fn submit(
     State(s): State<AppState>,
     user: CurrentUser,
     Path((project_id, milestone_id)): Path<(i64, i64)>,
-) -> Result<Json<Vec<MilestoneView>>, ApiError> {
+) -> Result<Json<Vec<MilestoneView<FreelancerRevisionRoundView>>>, ApiError> {
     let mut tx = s.db.begin().await?;
     let MilestoneRow { status, files, .. } =
         fetch(&mut tx, &user, project_id, milestone_id, true).await?;
@@ -384,5 +417,5 @@ pub async fn submit(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(Json(list(&s, project_id).await?))
+    Ok(Json(list_freelancer(&s, project_id).await?))
 }
