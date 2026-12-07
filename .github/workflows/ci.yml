@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA untuk rollback (minimal 7 karakter hex; kosongkan untuk deploy commit saat ini)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -195,11 +200,83 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read
     concurrency:
       group: deploy
       cancel-in-progress: false
     steps:
+      - name: Resolve target image tag
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          raw="${INPUT_SHA:-}"
+          raw="${raw#"${raw%%[![:space:]]*}"}"
+          raw="${raw%"${raw##*[![:space:]]}"}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$raw" ]; then
+            raw="$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]')"
+            raw="${raw#sha-}"
+            if ! [[ "$raw" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "::error::Format SHA tidak valid: '${INPUT_SHA}' (harus 7-40 karakter hex)"
+              exit 1
+            fi
+            short_sha="${raw:0:7}"
+            target_sha="$raw"
+            is_rollback="true"
+          else
+            short_sha="${GITHUB_SHA::7}"
+            target_sha="$GITHUB_SHA"
+            is_rollback="false"
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "image_tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          echo "is_rollback=$is_rollback" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify GHCR images exist
+        env:
+          OWNER: ${{ steps.target.outputs.owner }}
+          IMAGE_TAG: ${{ steps.target.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          for image in sealed-api sealed-web; do
+            ref="ghcr.io/${OWNER}/${image}:${IMAGE_TAG}"
+            if ! docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+              echo "::error::Image $ref tidak ditemukan di GHCR; deploy dibatalkan sebelum menyentuh VPS"
+              exit 1
+            fi
+          done
+
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout target commit compose and infra
+        if: steps.target.outputs.is_rollback == 'true'
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if ! commit=$(git rev-parse --verify "${TARGET_SHA}^{commit}" 2>/dev/null); then
+            echo "::error::Commit $TARGET_SHA tidak ditemukan di repositori"
+            exit 1
+          fi
+          if git cat-file -e "${commit}:docker-compose.yml" 2>/dev/null \
+            && git cat-file -e "${commit}:docker-compose.prod.yml" 2>/dev/null \
+            && [ "$(git cat-file -t "${commit}:infra" 2>/dev/null)" = "tree" ]; then
+            rm -rf infra
+            git checkout "$commit" -- docker-compose.yml docker-compose.prod.yml infra
+          fi
 
       - name: Deploy compose and infra to VPS
         env:
@@ -208,6 +285,7 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+          IMAGE_TAG: ${{ steps.target.outputs.image_tag }}
         run: |
           set -euo pipefail
           for var in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_DOMAIN; do
@@ -231,14 +309,13 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts
           )
           target="${DEPLOY_USER}@${DEPLOY_HOST}"
-          image_tag="sha-${GITHUB_SHA::7}"
 
           tar -C . -cf - docker-compose.yml docker-compose.prod.yml infra \
             | ssh "${ssh_opts[@]}" "$target" \
               'mkdir -p ~/sealed && rm -rf ~/sealed/infra && tar -xf - -C ~/sealed'
 
           ssh "${ssh_opts[@]}" "$target" \
-            "set -eu; cd ~/sealed; export IMAGE_TAG='$image_tag'; dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'; \$dc pull; \$dc up -d"
+            "set -eu; cd ~/sealed; export IMAGE_TAG='$IMAGE_TAG'; dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'; \$dc pull; \$dc up -d"
 
       - name: Check public health endpoint
         env:
