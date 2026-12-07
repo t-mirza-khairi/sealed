@@ -179,15 +179,15 @@ async fn client_submits_revision_round_for_submitted_milestone_and_records_evide
     );
 
     // Peristiwa "Paket Revisi dikirim" tertulis ke Paket Bukti.
-    let (kind, payload): (String, String) = sqlx::query_as(
+    let row = sqlx::query!(
         "SELECT kind, payload FROM evidence_logs WHERE project_id = $1 ORDER BY id DESC LIMIT 1",
+        p.id,
     )
-    .bind(p.id)
     .fetch_one(&app.state.db)
     .await
     .unwrap();
-    assert_eq!(kind, "revision_round_sent");
-    let payload: Value = serde_json::from_str(&payload).unwrap();
+    assert_eq!(row.kind, "revision_round_sent");
+    let payload: Value = serde_json::from_str(&row.payload).unwrap();
     assert_eq!(payload["milestone_id"], p.concept_id);
     assert_eq!(payload["round_id"], round["id"]);
 
@@ -425,20 +425,22 @@ async fn startup_recovery_labels_pending_rounds_with_fallback() {
     let app = common::app().await;
     let p = setup_submitted_concept(&app).await;
     // Simulasikan paket yang tertinggal dalam `awaiting_label` sebelum server mati.
-    let round_id: i64 = sqlx::query_scalar(
+    let round_id: i64 = sqlx::query_scalar!(
         "INSERT INTO revision_rounds (project_id, milestone_id, status)
          VALUES ($1, $2, 'awaiting_label') RETURNING id",
+        p.id,
+        p.concept_id,
     )
-    .bind(p.id)
-    .bind(p.concept_id)
     .fetch_one(&app.state.db)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO scope_items (round_id, kind, comment) VALUES ($1, 'note', 'Ubah warna')")
-        .bind(round_id)
-        .execute(&app.state.db)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "INSERT INTO scope_items (round_id, kind, comment) VALUES ($1, 'note', 'Ubah warna')",
+        round_id,
+    )
+    .execute(&app.state.db)
+    .await
+    .unwrap();
 
     sealed_api::recover_awaiting_revision_rounds(&app.state.db)
         .await
@@ -471,8 +473,7 @@ async fn scope_guard_enforces_per_project_ai_call_limit_and_sends_indonesian_pro
     let app = common::app().await;
     app.llm.set(Some(scope_fixture("response-sticker.json")));
     let p = setup_submitted_concept(&app).await;
-    sqlx::query("UPDATE projects SET ai_calls_used = 20 WHERE id = $1")
-        .bind(p.id)
+    sqlx::query!("UPDATE projects SET ai_calls_used = 20 WHERE id = $1", p.id)
         .execute(&app.state.db)
         .await
         .unwrap();
@@ -502,8 +503,7 @@ async fn scope_guard_enforces_per_project_ai_call_limit_and_sends_indonesian_pro
     let app2 = common::app().await;
     app2.llm.set(Some(scope_fixture("response-all-in-scope.json")));
     let p2 = setup_submitted_concept(&app2).await;
-    sqlx::query("UPDATE projects SET ai_calls_used = 19 WHERE id = $1")
-        .bind(p2.id)
+    sqlx::query!("UPDATE projects SET ai_calls_used = 19 WHERE id = $1", p2.id)
         .execute(&app2.state.db)
         .await
         .unwrap();
@@ -530,11 +530,13 @@ async fn scope_guard_enforces_per_project_ai_call_limit_and_sends_indonesian_pro
     assert_eq!(round2["status"], "awaiting_freelancer");
     assert_eq!(app2.llm.calls(), 1);
 
-    let used: i32 = sqlx::query_scalar("SELECT ai_calls_used FROM projects WHERE id = $1")
-        .bind(p2.id)
-        .fetch_one(&app2.state.db)
-        .await
-        .unwrap();
+    let used: i32 = sqlx::query_scalar!(
+        "SELECT ai_calls_used FROM projects WHERE id = $1",
+        p2.id,
+    )
+    .fetch_one(&app2.state.db)
+    .await
+    .unwrap();
     assert_eq!(used, 20);
 
     let prompt = app2.llm.last_prompt().expect("prompt harus tersimpan");

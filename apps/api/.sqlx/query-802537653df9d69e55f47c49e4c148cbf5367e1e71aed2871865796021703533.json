@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH c AS (\n             SELECT m.id,\n                    p.price * sum(m.percent) OVER w / 100\n                      - p.price * (sum(m.percent) OVER w - m.percent) / 100 AS amount\n             FROM milestones m JOIN projects p ON p.id = m.project_id\n             WHERE m.project_id = $2\n             WINDOW w AS (ORDER BY m.position))\n         INSERT INTO invoices (milestone_id, amount) SELECT id, amount FROM c WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "802537653df9d69e55f47c49e4c148cbf5367e1e71aed2871865796021703533"
+}

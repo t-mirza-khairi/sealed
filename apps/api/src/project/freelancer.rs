@@ -59,23 +59,23 @@ pub async fn create(
     let token = token::new();
 
     let mut tx = s.db.begin().await?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = sqlx::query_scalar!(
         "INSERT INTO projects (freelancer_id, name, category, client_name, client_whatsapp,
                                client_token_hash, client_token_encrypted, price, scope, revision_quota,
                                extra_revision_price)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+        user.id,
+        &b.name,
+        &b.category,
+        &b.client_name,
+        b.client_whatsapp.as_deref(),
+        &token::hash(&token),
+        &link::encrypt(&s.link_token_key, &token),
+        b.price,
+        sqlx::types::Json(scope) as _,
+        defaults::REVISION_QUOTA,
+        defaults::EXTRA_REVISION_PRICE,
     )
-    .bind(user.id)
-    .bind(&b.name)
-    .bind(&b.category)
-    .bind(&b.client_name)
-    .bind(&b.client_whatsapp)
-    .bind(token::hash(&token))
-    .bind(link::encrypt(&s.link_token_key, &token))
-    .bind(b.price)
-    .bind(sqlx::types::Json(scope))
-    .bind(defaults::REVISION_QUOTA)
-    .bind(defaults::EXTRA_REVISION_PRICE)
     .fetch_one(&mut *tx)
     .await?;
     replace_milestones(&mut tx, id, &defaults::milestones()).await?;
@@ -94,13 +94,15 @@ fn with_link(project: Project, token: &str) -> Result<Json<Value>, ApiError> {
 
 /// 404 bila proyek tidak ada atau bukan milik Freelancer ini.
 async fn owned(s: &AppState, user: &CurrentUser, id: i64) -> Result<(), ApiError> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2")
-        .bind(id)
-        .bind(user.id)
-        .fetch_optional(&s.db)
-        .await?
-        .map(|_| ())
-        .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
+    sqlx::query_scalar!(
+        "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2",
+        id,
+        user.id,
+    )
+    .fetch_optional(&s.db)
+    .await?
+    .map(|_| ())
+    .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
 }
 
 pub async fn get(
@@ -109,13 +111,18 @@ pub async fn get(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
     owned(&s, &user, id).await?;
-    let (hash, encrypted): (Vec<u8>, Vec<u8>) = sqlx::query_as(
+    let row = sqlx::query!(
         "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
+        id,
     )
-    .bind(id)
     .fetch_one(&s.db)
     .await?;
-    let token = link::decrypt(&s.link_token_key, &encrypted, &hash).ok_or_else(|| {
+    let token = link::decrypt(
+        &s.link_token_key,
+        &row.client_token_encrypted,
+        &row.client_token_hash,
+    )
+    .ok_or_else(|| {
         eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
         ApiError::internal()
     })?;
@@ -185,15 +192,15 @@ pub async fn update_contract(
     b.validate()?;
 
     let mut tx = s.db.begin().await?;
-    let updated = sqlx::query(
+    let updated = sqlx::query!(
         "UPDATE projects SET price = $2, scope = $3, revision_quota = $4, extra_revision_price = $5
          WHERE id = $1 AND contract_status = 'draft'",
+        id,
+        b.price,
+        sqlx::types::Json(&b.scope) as _,
+        b.revision_quota,
+        b.extra_revision_price,
     )
-    .bind(id)
-    .bind(b.price)
-    .bind(sqlx::types::Json(&b.scope))
-    .bind(b.revision_quota)
-    .bind(b.extra_revision_price)
     .execute(&mut *tx)
     .await?;
     if updated.rows_affected() == 0 {
@@ -240,12 +247,12 @@ async fn set_status(
     conflict: &'static str,
 ) -> Result<Json<Project>, ApiError> {
     owned(s, user, id).await?;
-    let updated = sqlx::query(
+    let updated = sqlx::query!(
         "UPDATE projects SET contract_status = $3 WHERE id = $1 AND contract_status = $2",
+        id,
+        from,
+        to,
     )
-    .bind(id)
-    .bind(from)
-    .bind(to)
     .execute(&s.db)
     .await?;
     if updated.rows_affected() == 0 {

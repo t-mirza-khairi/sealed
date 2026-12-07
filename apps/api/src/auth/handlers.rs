@@ -52,12 +52,12 @@ pub async fn register(
     let email = b.email;
     let hash = password::hash(b.password).await?;
 
-    let id: i64 = match sqlx::query_scalar(
+    let id: i64 = match sqlx::query_scalar!(
         "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id",
+        &email,
+        &hash,
+        &b.role,
     )
-    .bind(&email)
-    .bind(&hash)
-    .bind(&b.role)
     .fetch_one(&s.db)
     .await
     {
@@ -86,19 +86,24 @@ pub async fn login(
 ) -> Result<Response, ApiError> {
     let invalid = || ApiError(StatusCode::UNAUTHORIZED, "Email atau password salah.");
     let email = b.email.trim().to_lowercase();
-    let row: Option<(i64, String, String)> =
-        sqlx::query_as("SELECT id, password_hash, role FROM users WHERE email = $1")
-            .bind(&email)
-            .fetch_optional(&s.db)
-            .await?;
-    let (id, hash, role) = row.ok_or_else(invalid)?;
-    if !password::verify(b.password, hash).await {
+    let row = sqlx::query!(
+        "SELECT id, password_hash, role FROM users WHERE email = $1",
+        &email,
+    )
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or_else(invalid)?;
+    if !password::verify(b.password, row.password_hash).await {
         return Err(invalid());
     }
-    let cookie = session::create(&s, id).await?;
+    let cookie = session::create(&s, row.id).await?;
     Ok((
         [(header::SET_COOKIE, cookie)],
-        Json(CurrentUser { id, email, role }),
+        Json(CurrentUser {
+            id: row.id,
+            email,
+            role: row.role,
+        }),
     )
         .into_response())
 }

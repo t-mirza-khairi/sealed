@@ -61,7 +61,7 @@ impl CreateRevisionRoundBody {
 }
 
 /// Tampilan Permintaan untuk Klien: tidak memuat field saran AI (`ai_label`, `ai_reason`, `ai_suggested_price`).
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 pub struct ClientRevisionItemView {
     pub id: i64,
     #[serde(skip)]
@@ -84,7 +84,7 @@ pub struct ClientRevisionRoundView {
 }
 
 /// Tampilan Permintaan untuk Freelancer: memuat label saran, alasan, dan usulan harga AI.
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 pub struct FreelancerRevisionItemView {
     pub id: i64,
     #[serde(skip)]
@@ -118,11 +118,11 @@ pub async fn create_round(
     v: ValidatedRound,
 ) -> Result<i64, ApiError> {
     let conn: &mut PgConnection = tx;
-    let status: String = sqlx::query_scalar(
+    let status: String = sqlx::query_scalar!(
         "SELECT status FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+        milestone_id,
+        project_id,
     )
-    .bind(milestone_id)
-    .bind(project_id)
     .fetch_optional(&mut *conn)
     .await?
     .ok_or(ApiError(StatusCode::NOT_FOUND, "Milestone tidak ditemukan."))?;
@@ -134,10 +134,10 @@ pub async fn create_round(
         ));
     }
 
-    let has_active: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done')",
+    let has_active: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done') AS "exists!""#,
+        milestone_id,
     )
-    .bind(milestone_id)
     .fetch_one(&mut *conn)
     .await?;
     if has_active {
@@ -148,11 +148,11 @@ pub async fn create_round(
     }
 
     for pin in &v.pins {
-        let valid_image: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM files WHERE id = $1 AND milestone_id = $2 AND kind = 'image')",
+        let valid_image: bool = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM files WHERE id = $1 AND milestone_id = $2 AND kind = 'image') AS "exists!""#,
+            pin.file_id,
+            milestone_id,
         )
-        .bind(pin.file_id)
-        .bind(milestone_id)
         .fetch_one(&mut *conn)
         .await?;
         if !valid_image {
@@ -163,35 +163,37 @@ pub async fn create_round(
         }
     }
 
-    let round_id: i64 = sqlx::query_scalar(
+    let round_id: i64 = sqlx::query_scalar!(
         "INSERT INTO revision_rounds (project_id, milestone_id) VALUES ($1, $2) RETURNING id",
+        project_id,
+        milestone_id,
     )
-    .bind(project_id)
-    .bind(milestone_id)
     .fetch_one(&mut *conn)
     .await?;
 
     let mut item_count = 0usize;
     for pin in v.pins {
-        sqlx::query(
+        sqlx::query!(
             "INSERT INTO scope_items (round_id, kind, file_id, x, y, comment)
              VALUES ($1, 'pin', $2, $3, $4, $5)",
+            round_id,
+            pin.file_id,
+            pin.x,
+            pin.y,
+            &pin.comment,
         )
-        .bind(round_id)
-        .bind(pin.file_id)
-        .bind(pin.x)
-        .bind(pin.y)
-        .bind(&pin.comment)
         .execute(&mut *conn)
         .await?;
         item_count += 1;
     }
     if let Some(note) = v.note {
-        sqlx::query("INSERT INTO scope_items (round_id, kind, comment) VALUES ($1, 'note', $2)")
-            .bind(round_id)
-            .bind(&note)
-            .execute(&mut *conn)
-            .await?;
+        sqlx::query!(
+            "INSERT INTO scope_items (round_id, kind, comment) VALUES ($1, 'note', $2)",
+            round_id,
+            &note,
+        )
+        .execute(&mut *conn)
+        .await?;
         item_count += 1;
     }
 
@@ -222,20 +224,20 @@ async fn group_rounds<I, R>(
     item_round_id: impl Fn(&I) -> i64,
     build_round: impl Fn(i64, String, Option<String>, Vec<I>) -> R,
 ) -> Result<Vec<MilestoneRevisionRound<R>>, ApiError> {
-    let rounds: Vec<(i64, i64, String, Option<String>)> = sqlx::query_as(
+    let rounds = sqlx::query!(
         "SELECT id, milestone_id, status, ai_note
          FROM revision_rounds WHERE project_id = $1 ORDER BY id",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(db)
     .await?;
     let mut out = Vec::with_capacity(rounds.len());
-    for (id, milestone_id, status, ai_note) in rounds {
-        let (mine, rest) = items.into_iter().partition(|i| item_round_id(i) == id);
+    for r in rounds {
+        let (mine, rest) = items.into_iter().partition(|i| item_round_id(i) == r.id);
         items = rest;
         out.push(MilestoneRevisionRound {
-            milestone_id,
-            round: build_round(id, status, ai_note, mine),
+            milestone_id: r.milestone_id,
+            round: build_round(r.id, r.status, r.ai_note, mine),
         });
     }
     Ok(out)
@@ -245,13 +247,14 @@ pub async fn list_client(
     s: &AppState,
     project_id: i64,
 ) -> Result<Vec<MilestoneRevisionRound<ClientRevisionRoundView>>, ApiError> {
-    let items: Vec<ClientRevisionItemView> = sqlx::query_as(
+    let items = sqlx::query_as!(
+        ClientRevisionItemView,
         "SELECT si.id, si.round_id, si.kind, si.file_id, si.x, si.y, si.comment,
                 si.final_label, si.final_price, si.status
          FROM scope_items si JOIN revision_rounds rr ON rr.id = si.round_id
          WHERE rr.project_id = $1 ORDER BY si.id",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(&s.db)
     .await?;
     group_rounds(
@@ -268,14 +271,15 @@ pub async fn list_freelancer(
     s: &AppState,
     project_id: i64,
 ) -> Result<Vec<MilestoneRevisionRound<FreelancerRevisionRoundView>>, ApiError> {
-    let items: Vec<FreelancerRevisionItemView> = sqlx::query_as(
+    let items = sqlx::query_as!(
+        FreelancerRevisionItemView,
         "SELECT si.id, si.round_id, si.kind, si.file_id, si.x, si.y, si.comment,
                 si.ai_label, si.ai_reason, si.ai_suggested_price,
                 si.final_label, si.final_price, si.status
          FROM scope_items si JOIN revision_rounds rr ON rr.id = si.round_id
          WHERE rr.project_id = $1 ORDER BY si.id",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(&s.db)
     .await?;
     group_rounds(
@@ -296,7 +300,6 @@ pub async fn list_freelancer(
 pub const FALLBACK_AI_NOTE: &str = "AI tidak tersedia, silakan beri label manual";
 pub const MAX_AI_CALLS_PER_PROJECT: i32 = 20;
 
-#[derive(sqlx::FromRow)]
 struct ScopePromptItem {
     id: i64,
     kind: String,
@@ -378,10 +381,11 @@ pub async fn run_scope_guard(s: AppState, project_id: i64, round_id: i64) {
         return;
     };
     drop(conn);
-    let Ok(items) = sqlx::query_as::<_, ScopePromptItem>(
+    let Ok(items) = sqlx::query_as!(
+        ScopePromptItem,
         "SELECT id, kind, comment FROM scope_items WHERE round_id = $1 ORDER BY id",
+        round_id,
     )
-    .bind(round_id)
     .fetch_all(&s.db)
     .await
     else {
@@ -422,12 +426,12 @@ pub async fn run_scope_guard(s: AppState, project_id: i64, round_id: i64) {
     });
     let prompt = build_scope_guard_prompt(&input);
 
-    let claimed = sqlx::query(
+    let claimed = sqlx::query!(
         "UPDATE projects SET ai_calls_used = ai_calls_used + 1
          WHERE id = $1 AND ai_calls_used < $2",
+        project_id,
+        MAX_AI_CALLS_PER_PROJECT,
     )
-    .bind(project_id)
-    .bind(MAX_AI_CALLS_PER_PROJECT)
     .execute(&s.db)
     .await;
 
@@ -454,35 +458,36 @@ async fn save_scope_guard_result(
     ai_result: Option<Vec<ValidatedAiItem>>,
 ) -> Result<(), sqlx::Error> {
     let mut tx = db.begin().await?;
-    let status: Option<String> =
-        sqlx::query_scalar("SELECT status FROM revision_rounds WHERE id = $1 FOR UPDATE")
-            .bind(round_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let status: Option<String> = sqlx::query_scalar!(
+        "SELECT status FROM revision_rounds WHERE id = $1 FOR UPDATE",
+        round_id,
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     if status.as_deref() != Some("awaiting_label") {
         return Ok(());
     }
     match ai_result {
         Some(labels) => {
             for (item, labeled) in items.iter().zip(labels.iter()) {
-                sqlx::query(
+                sqlx::query!(
                     "UPDATE scope_items
                      SET ai_label = $2, ai_reason = $3, ai_suggested_price = $4
                      WHERE id = $1",
+                    item.id,
+                    &labeled.label,
+                    &labeled.reason,
+                    labeled.suggested_price,
                 )
-                .bind(item.id)
-                .bind(&labeled.label)
-                .bind(&labeled.reason)
-                .bind(labeled.suggested_price)
                 .execute(&mut *tx)
                 .await?;
             }
-            sqlx::query(
+            sqlx::query!(
                 "UPDATE revision_rounds
                  SET status = 'awaiting_freelancer', ai_note = NULL
                  WHERE id = $1",
+                round_id,
             )
-            .bind(round_id)
             .execute(&mut *tx)
             .await?;
         }
@@ -498,21 +503,21 @@ async fn apply_fallback_tx(
     round_id: i64,
 ) -> Result<(), sqlx::Error> {
     let conn: &mut PgConnection = tx;
-    sqlx::query(
+    sqlx::query!(
         "UPDATE scope_items
          SET ai_label = 'in_scope', ai_reason = NULL, ai_suggested_price = NULL
          WHERE round_id = $1",
+        round_id,
     )
-    .bind(round_id)
     .execute(&mut *conn)
     .await?;
-    sqlx::query(
+    sqlx::query!(
         "UPDATE revision_rounds
          SET status = 'awaiting_freelancer', ai_note = $2
          WHERE id = $1 AND status = 'awaiting_label'",
+        round_id,
+        FALLBACK_AI_NOTE,
     )
-    .bind(round_id)
-    .bind(FALLBACK_AI_NOTE)
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -521,10 +526,11 @@ async fn apply_fallback_tx(
 /// Saat API start, semua Paket Revisi yang masih `awaiting_label` langsung diberi label cadangan (ADR-0003).
 pub async fn recover_awaiting_revision_rounds(db: &PgPool) -> Result<(), sqlx::Error> {
     let mut tx = db.begin().await?;
-    let pending: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM revision_rounds WHERE status = 'awaiting_label' FOR UPDATE")
-            .fetch_all(&mut *tx)
-            .await?;
+    let pending: Vec<i64> = sqlx::query_scalar!(
+        "SELECT id FROM revision_rounds WHERE status = 'awaiting_label' FOR UPDATE"
+    )
+    .fetch_all(&mut *tx)
+    .await?;
     for round_id in pending {
         apply_fallback_tx(&mut tx, round_id).await?;
     }

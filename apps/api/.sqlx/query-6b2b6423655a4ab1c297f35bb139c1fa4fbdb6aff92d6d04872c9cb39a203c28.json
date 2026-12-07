@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, category, client_name, client_whatsapp, contract_status, price,\n                  scope AS \"scope: Json<Scope>\",\n                  revision_quota, extra_revision_price, contract_approved_name,\n                  to_char(contract_approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')\n                    AS contract_approved_at\n           FROM projects WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "category",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "client_whatsapp",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "contract_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "scope: Json<Scope>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "revision_quota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "extra_revision_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "contract_approved_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "contract_approved_at",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "6b2b6423655a4ab1c297f35bb139c1fa4fbdb6aff92d6d04872c9cb39a203c28"
+}

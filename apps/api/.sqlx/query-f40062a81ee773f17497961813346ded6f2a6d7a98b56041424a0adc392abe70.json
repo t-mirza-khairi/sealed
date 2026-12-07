@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE scope_items\n                     SET ai_label = $2, ai_reason = $3, ai_suggested_price = $4\n                     WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f40062a81ee773f17497961813346ded6f2a6d7a98b56041424a0adc392abe70"
+}

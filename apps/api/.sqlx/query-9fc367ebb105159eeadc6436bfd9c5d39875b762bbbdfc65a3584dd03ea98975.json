@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE revision_rounds\n                 SET status = 'awaiting_freelancer', ai_note = NULL\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9fc367ebb105159eeadc6436bfd9c5d39875b762bbbdfc65a3584dd03ea98975"
+}

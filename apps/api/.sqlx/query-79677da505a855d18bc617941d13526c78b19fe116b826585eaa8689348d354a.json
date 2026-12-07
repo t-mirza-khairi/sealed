@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO evidence_logs (project_id, kind, payload, created_at, prev_hash, hash)\n         VALUES ($1, $2, $3, $4::text::timestamptz, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "79677da505a855d18bc617941d13526c78b19fe116b826585eaa8689348d354a"
+}

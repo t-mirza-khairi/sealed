@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT si.id, si.round_id, si.kind, si.file_id, si.x, si.y, si.comment,\n                si.final_label, si.final_price, si.status\n         FROM scope_items si JOIN revision_rounds rr ON rr.id = si.round_id\n         WHERE rr.project_id = $1 ORDER BY si.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "round_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "file_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "x",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 5,
+        "name": "y",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "comment",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "final_label",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "final_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 9,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "3c383f1753f033e2ed3dcd703d5cdd44bea34f1877c835062cf4b0b5bf9eba7e"
+}
