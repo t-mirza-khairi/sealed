@@ -73,7 +73,7 @@ impl GeminiLlm {
             .ok()
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "gemini-2.5-flash".into());
+            .unwrap_or_else(|| "gemini-3.5-flash-lite".into());
         Some(Self {
             client: reqwest::Client::new(),
             api_key,
@@ -116,8 +116,7 @@ impl LlmClient for GeminiLlm {
             .json(&json!({
                 "contents": [{ "parts": [{ "text": prompt }] }],
                 "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "temperature": 0.1
+                    "responseMimeType": "application/json"
                 }
             }))
             .send()
