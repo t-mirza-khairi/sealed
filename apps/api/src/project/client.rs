@@ -11,7 +11,10 @@ use serde_json::{json, Value};
 
 use super::{
     load, milestone, required,
-    revision::{create_round, respond_round, CreateRevisionRoundBody, RespondRevisionRoundBody},
+    revision::{
+        create_round, has_active_round, respond_round, CreateRevisionRoundBody,
+        RespondRevisionRoundBody,
+    },
     Project,
 };
 use crate::{
@@ -158,13 +161,7 @@ pub async fn approve_milestone(
             "Milestone hanya bisa disetujui setelah dikirim Freelancer dan belum disetujui.",
         ));
     }
-    let has_active_round: bool = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done') AS "exists!""#,
-        milestone_id,
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if has_active_round {
+    if has_active_round(&mut *tx, milestone_id).await? {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",

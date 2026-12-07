@@ -520,6 +520,22 @@ pub async fn submit(
             "Unggah hasil dulu sebelum mengirim Milestone.",
         ));
     }
+    let has_post_addendum_file: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM files
+               WHERE milestone_id = $1
+                 AND created_at >= COALESCE((SELECT max(created_at) FROM addendums WHERE milestone_id = $1), '-infinity'::timestamptz)
+           ) AS "exists!""#,
+        milestone_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !has_post_addendum_file {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Unggah hasil Addendum dulu sebelum mengirim ulang Milestone.",
+        ));
+    }
     sqlx::query!(
         "UPDATE milestones SET status = 'submitted' WHERE id = $1",
         milestone_id,

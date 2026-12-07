@@ -267,7 +267,7 @@ paths:
     post:
       tags: [Milestone]
       summary: Kirim milestone (in_progress → submitted)
-      description: Butuh minimal satu file.
+      description: Butuh minimal satu file (atau file baru sesudah Addendum terbentuk pada Milestone ini).
       security: [{ session: [] }]
       responses:
         "200":
@@ -359,7 +359,8 @@ paths:
       summary: Klien menyetujui Milestone (submitted → approved) dan Tagihannya terbit
       description: |
         Milestone konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) wajib memilih
-        satu gambar miliknya lewat `selected_file_id`; Milestone lain mengirim `{}`. Setelah disetujui,
+        satu gambar miliknya lewat `selected_file_id`; Milestone lain mengirim `{}`. Tidak bisa dilakukan
+        saat masih ada Paket Revisi yang belum `done` pada Milestone itu (409). Setelah disetujui,
         Milestone terkunci dan satu Tagihan `unpaid` terbit. Milestone berikutnya tetap bisa dikerjakan.
       requestBody:
         required: true

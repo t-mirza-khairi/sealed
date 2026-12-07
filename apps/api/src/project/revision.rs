@@ -142,13 +142,7 @@ pub async fn create_round(
         ));
     }
 
-    let has_active: bool = sqlx::query_scalar!(
-        r#"SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done') AS "exists!""#,
-        milestone_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    if has_active {
+    if has_active_round(&mut *conn, milestone_id).await? {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
@@ -643,15 +637,32 @@ impl ConfirmRevisionRoundBody {
     }
 }
 
-/// Freelancer mengonfirmasi label final dan harga setiap Permintaan di Paket Revisi (langkah 10).
-pub async fn confirm_round(
-    tx: &mut Transaction<'_, Postgres>,
+pub async fn has_active_round(
+    conn: &mut PgConnection,
+    milestone_id: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done') AS "exists!""#,
+        milestone_id,
+    )
+    .fetch_one(&mut *conn)
+    .await
+}
+
+struct LockedRound {
+    milestone_id: i64,
+    status: String,
+    extra_round_price: Option<i64>,
+    extra_round_status: Option<String>,
+}
+
+/// Kunci baris `milestones` lalu `revision_rounds` untuk transisi status yang aman dari balapan.
+async fn lock_round(
+    conn: &mut PgConnection,
     project_id: i64,
     round_id: i64,
-    items: Vec<ValidatedConfirmItem>,
-) -> Result<(), ApiError> {
-    let conn: &mut PgConnection = tx;
-    let round_meta = sqlx::query!(
+) -> Result<LockedRound, ApiError> {
+    let milestone_id: i64 = sqlx::query_scalar!(
         "SELECT milestone_id FROM revision_rounds WHERE id = $1 AND project_id = $2",
         round_id,
         project_id,
@@ -664,26 +675,71 @@ pub async fn confirm_round(
     ))?;
 
     // Urutan kunci konsisten dengan `create_round` (milestones -> projects -> revision_rounds).
-    sqlx::query!(
-        "SELECT id FROM milestones WHERE id = $1 FOR UPDATE",
-        round_meta.milestone_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    let project = sqlx::query!(
-        "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1 FOR UPDATE",
-        project_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    let round_status: String = sqlx::query_scalar!(
-        "SELECT status FROM revision_rounds WHERE id = $1 FOR UPDATE",
+    sqlx::query!("SELECT id FROM milestones WHERE id = $1 FOR UPDATE", milestone_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project_id)
+        .fetch_one(&mut *conn)
+        .await?;
+    let row = sqlx::query!(
+        "SELECT status, extra_round_price, extra_round_status
+         FROM revision_rounds WHERE id = $1 FOR UPDATE",
         round_id,
     )
     .fetch_one(&mut *conn)
     .await?;
 
-    match round_status.as_str() {
+    Ok(LockedRound {
+        milestone_id,
+        status: row.status,
+        extra_round_price: row.extra_round_price,
+        extra_round_status: row.extra_round_status,
+    })
+}
+
+fn check_exact_item_ids<T>(
+    expected_ids: impl Iterator<Item = i64>,
+    expected_len: usize,
+    provided: &HashMap<i64, T>,
+    len_msg: &'static str,
+    mismatch_msg: &'static str,
+) -> Result<(), ApiError> {
+    if expected_len != provided.len() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, len_msg));
+    }
+    for id in expected_ids {
+        if !provided.contains_key(&id) {
+            return Err(ApiError(StatusCode::BAD_REQUEST, mismatch_msg));
+        }
+    }
+    Ok(())
+}
+
+struct ConfirmPlan {
+    used_quota: bool,
+    extra_round_price: Option<i64>,
+    extra_round_status: Option<&'static str>,
+    next_round_status: &'static str,
+    return_milestone: bool,
+}
+
+/// Freelancer mengonfirmasi label final dan harga setiap Permintaan di Paket Revisi (langkah 10).
+pub async fn confirm_round(
+    tx: &mut Transaction<'_, Postgres>,
+    project_id: i64,
+    round_id: i64,
+    items: Vec<ValidatedConfirmItem>,
+) -> Result<(), ApiError> {
+    let conn: &mut PgConnection = tx;
+    let round = lock_round(conn, project_id, round_id).await?;
+    let project = sqlx::query!(
+        "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1",
+        project_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+
+    match round.status.as_str() {
         "awaiting_freelancer" => {}
         "awaiting_label" => {
             return Err(ApiError(
@@ -705,22 +761,15 @@ pub async fn confirm_round(
     )
     .fetch_all(&mut *conn)
     .await?;
-    if existing.len() != items.len() {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "Semua Permintaan dalam Paket Revisi harus dikonfirmasi.",
-        ));
-    }
     let by_id: HashMap<i64, ValidatedConfirmItem> =
         items.into_iter().map(|i| (i.id, i)).collect();
-    for row in &existing {
-        if !by_id.contains_key(&row.id) {
-            return Err(ApiError(
-                StatusCode::BAD_REQUEST,
-                "Permintaan tidak cocok dengan Paket Revisi ini.",
-            ));
-        }
-    }
+    check_exact_item_ids(
+        existing.iter().map(|r| r.id),
+        existing.len(),
+        &by_id,
+        "Semua Permintaan dalam Paket Revisi harus dikonfirmasi.",
+        "Permintaan tidak cocok dengan Paket Revisi ini.",
+    )?;
 
     let used_quota_count: i64 = sqlx::query_scalar!(
         r#"SELECT count(*) AS "count!" FROM revision_rounds WHERE project_id = $1 AND used_quota = true"#,
@@ -733,29 +782,40 @@ pub async fn confirm_round(
     let has_in_scope = by_id.values().any(|i| i.final_label == "in_scope");
     let has_out_of_scope = by_id.values().any(|i| i.final_label == "out_of_scope");
 
-    let (used_quota, extra_round_price, extra_round_status, next_round_status, return_milestone) =
-        if !has_in_scope {
-            (false, None, None, "awaiting_client", false)
-        } else if remaining_quota > 0 {
-            if has_out_of_scope {
-                (true, None, None, "awaiting_client", false)
+    let plan = if !has_in_scope {
+        ConfirmPlan {
+            used_quota: false,
+            extra_round_price: None,
+            extra_round_status: None,
+            next_round_status: "awaiting_client",
+            return_milestone: false,
+        }
+    } else if remaining_quota > 0 {
+        ConfirmPlan {
+            used_quota: true,
+            extra_round_price: None,
+            extra_round_status: None,
+            next_round_status: if has_out_of_scope {
+                "awaiting_client"
             } else {
-                (true, None, None, "done", true)
-            }
-        } else {
-            (
-                false,
-                Some(project.extra_revision_price),
-                Some("pending"),
-                "awaiting_client",
-                false,
-            )
-        };
+                "done"
+            },
+            return_milestone: !has_out_of_scope,
+        }
+    } else {
+        ConfirmPlan {
+            used_quota: false,
+            extra_round_price: Some(project.extra_revision_price),
+            extra_round_status: Some("pending"),
+            next_round_status: "awaiting_client",
+            return_milestone: false,
+        }
+    };
 
     let mut evidence_items = Vec::with_capacity(existing.len());
     for row in &existing {
         let item = &by_id[&row.id];
-        let item_status = if item.final_label == "in_scope" && used_quota {
+        let item_status = if item.final_label == "in_scope" && plan.used_quota {
             "approved"
         } else {
             "pending"
@@ -787,18 +847,18 @@ pub async fn confirm_round(
          SET status = $2, used_quota = $3, extra_round_price = $4, extra_round_status = $5
          WHERE id = $1",
         round_id,
-        next_round_status,
-        used_quota,
-        extra_round_price,
-        extra_round_status,
+        plan.next_round_status,
+        plan.used_quota,
+        plan.extra_round_price,
+        plan.extra_round_status,
     )
     .execute(&mut *conn)
     .await?;
 
-    if return_milestone {
+    if plan.return_milestone {
         sqlx::query!(
             "UPDATE milestones SET status = 'in_progress' WHERE id = $1",
-            round_meta.milestone_id,
+            round.milestone_id,
         )
         .execute(&mut *conn)
         .await?;
@@ -809,10 +869,10 @@ pub async fn confirm_round(
         project_id,
         evidence::REVISION_LABELS_CONFIRMED,
         &json!({
-            "milestone_id": round_meta.milestone_id,
+            "milestone_id": round.milestone_id,
             "round_id": round_id,
-            "used_quota": used_quota,
-            "extra_round_price": extra_round_price,
+            "used_quota": plan.used_quota,
+            "extra_round_price": plan.extra_round_price,
             "items": evidence_items,
         }),
     )
@@ -858,7 +918,7 @@ impl RespondRevisionRoundBody {
             if decisions.insert(item.id, item.decision).is_some() {
                 return Err(ApiError(
                     StatusCode::BAD_REQUEST,
-                    "Ada item persetujuan yang duplikat.",
+                    "Ada Permintaan persetujuan yang duplikat.",
                 ));
             }
         }
@@ -880,31 +940,7 @@ pub async fn respond_round(
     v: ValidatedRespond,
 ) -> Result<(), ApiError> {
     let conn: &mut PgConnection = tx;
-    let round_meta = sqlx::query!(
-        "SELECT milestone_id FROM revision_rounds WHERE id = $1 AND project_id = $2",
-        round_id,
-        project_id,
-    )
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Paket Revisi tidak ditemukan.",
-    ))?;
-
-    sqlx::query!(
-        "SELECT id FROM milestones WHERE id = $1 FOR UPDATE",
-        round_meta.milestone_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    let round = sqlx::query!(
-        "SELECT status, extra_round_price, extra_round_status
-         FROM revision_rounds WHERE id = $1 FOR UPDATE",
-        round_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
+    let round = lock_round(conn, project_id, round_id).await?;
 
     if round.status != "awaiting_client" {
         return Err(ApiError(
@@ -939,20 +975,13 @@ pub async fn respond_round(
     )
     .fetch_all(&mut *conn)
     .await?;
-    if oos_items.len() != v.decisions.len() {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "Semua item di luar scope harus diberi keputusan.",
-        ));
-    }
-    for row in &oos_items {
-        if !v.decisions.contains_key(&row.id) {
-            return Err(ApiError(
-                StatusCode::BAD_REQUEST,
-                "Item persetujuan tidak cocok dengan Paket Revisi ini.",
-            ));
-        }
-    }
+    check_exact_item_ids(
+        oos_items.iter().map(|r| r.id),
+        oos_items.len(),
+        &v.decisions,
+        "Semua Permintaan di luar scope harus diberi keputusan.",
+        "Permintaan persetujuan tidak cocok dengan Paket Revisi ini.",
+    )?;
 
     let mut approved_oos_total: i64 = 0;
     let mut approved_count: usize = 0;
@@ -972,6 +1001,7 @@ pub async fn respond_round(
         }
         evidence_items.push(json!({
             "item_id": row.id,
+            "final_label": "out_of_scope",
             "decision": decision,
             "final_price": row.final_price,
         }));
@@ -992,14 +1022,23 @@ pub async fn respond_round(
             } else {
                 "rejected"
             };
-            sqlx::query!(
+            let in_scope_ids: Vec<i64> = sqlx::query_scalar!(
                 "UPDATE scope_items SET status = $2
-                 WHERE round_id = $1 AND final_label = 'in_scope'",
+                 WHERE round_id = $1 AND final_label = 'in_scope'
+                 RETURNING id",
                 round_id,
                 in_scope_status,
             )
-            .execute(&mut *conn)
+            .fetch_all(&mut *conn)
             .await?;
+            for id in in_scope_ids {
+                evidence_items.push(json!({
+                    "item_id": id,
+                    "final_label": "in_scope",
+                    "decision": in_scope_status,
+                    "final_price": serde_json::Value::Null,
+                }));
+            }
             extra_decision == "approved"
         }
         None => false,
@@ -1016,7 +1055,7 @@ pub async fn respond_round(
             "INSERT INTO addendums (project_id, milestone_id, round_id, total_amount, includes_extra_round, extra_round_price)
              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
             project_id,
-            round_meta.milestone_id,
+            round.milestone_id,
             round_id,
             total,
             extra_approved,
@@ -1027,7 +1066,7 @@ pub async fn respond_round(
         let invoice_id: i64 = sqlx::query_scalar!(
             "INSERT INTO invoices (milestone_id, addendum_id, amount)
              VALUES ($1, $2, $3) RETURNING id",
-            round_meta.milestone_id,
+            round.milestone_id,
             addendum_id,
             total,
         )
@@ -1046,7 +1085,7 @@ pub async fn respond_round(
     .await?;
     sqlx::query!(
         "UPDATE milestones SET status = 'in_progress' WHERE id = $1",
-        round_meta.milestone_id,
+        round.milestone_id,
     )
     .execute(&mut *conn)
     .await?;
@@ -1056,7 +1095,7 @@ pub async fn respond_round(
         project_id,
         evidence::ADDENDUM_RESPONDED,
         &json!({
-            "milestone_id": round_meta.milestone_id,
+            "milestone_id": round.milestone_id,
             "round_id": round_id,
             "addendum_id": addendum_id,
             "invoice_id": invoice_id,

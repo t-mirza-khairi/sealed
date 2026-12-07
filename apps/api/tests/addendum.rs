@@ -562,6 +562,18 @@ async fn mixed_packet_uses_one_quota_out_of_scope_uses_none_and_addendum_attache
         .status,
         409
     );
+    // Freelancer belum bisa mengirim ulang Milestone sebelum mengunggah hasil Addendum baru.
+    assert_eq!(
+        app.send(
+            "POST",
+            &format!("/api/projects/{}/milestones/{}/submit", p.id, p.concept_id),
+            None,
+            Some(&p.cookie),
+        )
+        .await
+        .status,
+        409
+    );
 
     // Setelah Freelancer mengunggah dan mengirim ulang Milestone, Klien bisa menyetujui Milestone.
     let revised_file = upload_and_submit(&app, &p, p.concept_id, "revisi-stiker.png").await;
@@ -683,6 +695,21 @@ async fn quota_exhausted_adds_extra_round_fee_and_rejecting_it_rejects_in_scope_
     // Satu Addendum hanya untuk stiker Rp150.000.
     assert_eq!(m0["addendums"].as_array().unwrap().len(), 1);
     assert_eq!(m0["addendums"][0]["total_amount"], 150_000);
+
+    // Paket Bukti mencatat keputusan out_of_scope dan in_scope yang ikut Ditolak.
+    let ev = sqlx::query!(
+        "SELECT kind, payload FROM evidence_logs WHERE project_id = $1 ORDER BY id DESC LIMIT 1",
+        p.id,
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
+    assert_eq!(ev.kind, "addendum_responded");
+    let ev_payload: Value = serde_json::from_str(&ev.payload).unwrap();
+    assert_eq!(ev_payload["extra_round_decision"], "rejected");
+    assert_eq!(ev_payload["items"].as_array().unwrap().len(), 3);
+    assert_eq!(ev_payload["items"][1]["decision"], "rejected");
+    assert_eq!(ev_payload["items"][2]["decision"], "rejected");
 
     // Paket berikutnya: Klien menyetujui biaya Putaran tambahan -> semua in_scope approved + Addendum Rp50.000.
     upload_and_submit(&app, &p, p.concept_id, "stiker.png").await;

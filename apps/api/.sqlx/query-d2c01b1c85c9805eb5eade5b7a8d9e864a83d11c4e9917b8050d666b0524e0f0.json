@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1 FOR UPDATE",
+  "query": "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "80a8f481095ac4548e38a2a9d47ddad8224bb9af82258fb4d3a53aae9a65fd8a"
+  "hash": "d2c01b1c85c9805eb5eade5b7a8d9e864a83d11c4e9917b8050d666b0524e0f0"
 }

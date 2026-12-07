@@ -245,7 +245,7 @@ Sukses 201: `FileView`.
 
 ### `POST /api/projects/{id}/milestones/{milestone_id}/submit`
 
-"Kirim milestone": `in_progress → submitted`. Butuh minimal satu file; 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
+"Kirim milestone": `in_progress → submitted`. Butuh minimal satu file (dan bila ada Addendum baru di Milestone itu, butuh minimal satu file yang diunggah sesudah Addendum terbentuk); 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
 
 ### `POST /api/projects/{id}/revision-rounds/{round_id}/confirm`
 
@@ -296,7 +296,7 @@ Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Mile
 
 - 400: Milestone konsep tanpa pilihan, gambar bukan milik Milestone itu, atau Milestone bukan konsep tetapi mengirim `selected_file_id`.
 - 404: token salah atau Milestone bukan milik proyek ini.
-- 409: Milestone belum dikirim atau sudah disetujui.
+- 409: Milestone belum dikirim, sudah disetujui, atau masih ada Paket Revisi yang belum `done` di Milestone itu.
 
 ### `POST /api/p/{token}/milestones/{milestone_id}/revision-rounds`
 
