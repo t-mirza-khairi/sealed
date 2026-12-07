@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        run: |
+          set -euo pipefail
+          if git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
+            files=$(git -c core.quotePath=false diff --name-only HEAD^1 HEAD)
+          else
+            files=$(git -c core.quotePath=false diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD")
+          fi
+          printf 'Changed files:\n%s\n' "$files"
+
+          shared='^(docker-compose(\.[^/]+)?\.ya?ml$|\.env\.example$|infra/|\.github/)'
+          api=false
+          web=false
+          if printf '%s\n' "$files" | grep -qE "^apps/api/|$shared"; then
+            api=true
+          fi
+          if printf '%s\n' "$files" | grep -qE "^apps/web/|$shared"; then
+            web=true
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/api
+
+      - name: Start Postgres and Garage
+        run: |
+          docker compose up -d postgres garage garage-init
+          docker compose up -d --wait postgres
+          test "$(docker wait "$(docker compose ps -aq garage-init)")" -eq 0
+
+      - name: Run API tests
+        working-directory: apps/api
+        run: cargo test
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose logs
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Run web tests
+        working-directory: apps/web
+        run: npm test
+
+      - name: Build web
+        working-directory: apps/web
+        run: npm run build
