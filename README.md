@@ -1,0 +1,57 @@
+# Sealed
+
+Web app yang menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas (monorepo `apps/api` Rust/Axum + Postgres + Garage, dan `apps/web` Next.js App Router).
+
+## Menjalankan lokal
+
+```bash
+docker compose up
+```
+
+Mode lokal memakai nilai contoh di `.env.example` (`.env` opsional).
+
+## Secrets GitHub Actions
+
+Isi secrets berikut di **Settings → Secrets and variables → Actions** sebelum menjalankan deploy otomatis maupun rollback:
+
+| Secret | Isi |
+|---|---|
+| `DEPLOY_HOST` | IP atau hostname VPS |
+| `DEPLOY_USER` | User SSH di VPS (misalnya `deploy`, masuk grup `docker` tanpa `sudo`) |
+| `DEPLOY_SSH_KEY` | Private key SSH khusus deploy |
+| `DEPLOY_KNOWN_HOSTS` | Output `ssh-keyscan -H <DEPLOY_HOST>` |
+| `DEPLOY_DOMAIN` | Domain produksi (misalnya `sealed.my.id`) |
+
+Rahasia aplikasi (Postgres, Garage, S3, `LINK_TOKEN_KEY`) **tidak** ditaruh di GitHub Secrets — hanya di `.env` pada VPS.
+
+## Deploy pertama ke VPS
+
+1. **Siapkan VPS.** Pasang Docker + Compose plugin, buat user `deploy` (grup `docker`, tanpa `sudo`), tambahkan public key deploy ke `~/.ssh/authorized_keys`, buka port `80` dan `443` (TCP/UDP untuk Caddy), lalu arahkan DNS `<domain>` dan `s3.<domain>` ke IP VPS.
+2. **Buat `.env` di VPS.** Buat direktori `~/sealed`, salin `.env.example` ke `~/sealed/.env` (izin `600`), ganti seluruh rahasia (`POSTGRES_PASSWORD`, `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `LINK_TOKEN_KEY`), lalu isi `DEPLOY_DOMAIN` dan `S3_PUBLIC_ENDPOINT=https://s3.<domain>` (lihat generator kunci di [CONTEXT.md](CONTEXT.md)).
+3. **Pastikan package GHCR publik.** Pastikan `ghcr.io/t-mirza-khairi/sealed-api` dan `ghcr.io/t-mirza-khairi/sealed-web` bersifat publik agar VPS bisa menarik image tanpa token permanen ([ADR-0007](docs/adr/0007-image-ghcr-dan-migrasi-aditif.md)).
+4. **Jalankan deploy.** Merge ke `main` (tes hijau akan membangun image `sha-<7-char>` + `latest` dan langsung deploy), atau buka **Actions → CI → Run workflow** dari branch `main` dengan input `sha` dikosongkan. Workflow menyalin `docker-compose.yml`, `docker-compose.prod.yml`, dan `infra/`, menarik image dari GHCR, menyalakan container, lalu mengecek `https://<domain>/api/health`.
+5. **Verifikasi dari luar VPS:**
+   - `https://<domain>` terbuka dengan sertifikat TLS valid.
+   - `https://<domain>/api/health` mengembalikan `200` dengan `{"postgres":"ok","garage":"ok"}`.
+   - Presigned URL dari API (`https://s3.<domain>/...`) mengembalikan `200`, sedangkan akses tanpa query string presign mengembalikan `403`.
+   - Port internal (`3000`, `3900`, `3903`, `5432`, `8080`) tertutup dari luar.
+
+## Rollback manual lewat SHA
+
+Setiap commit di `main` yang lolos CI memiliki pasangan image `sealed-api:sha-<7-char>` dan `sealed-web:sha-<7-char>` di GHCR. Untuk mengembalikan VPS ke commit lama tanpa build ulang:
+
+1. Buka tab **Actions → CI → Run workflow**.
+2. Pilih branch **`main`**.
+3. Isi input **`sha`** dengan commit SHA tujuan (7 karakter atau SHA penuh, misalnya `864078c`).
+4. Klik **Run workflow**.
+
+Workflow akan memverifikasi kedua image `sha-<7-char>` ada di GHCR sebelum menyentuh VPS (jika salah satu belum ada, alur langsung gagal), lalu menarik image tersebut dan menjalankan health check yang sama.
+
+> **Batas aman rollback ([ADR-0007](docs/adr/0007-image-ghcr-dan-migrasi-aditif.md)):** Rollback hanya aman selama migrasi database di antara commit sekarang dan commit tujuan bersifat aditif (menambah tabel/kolom dengan default/`NULL`, tanpa menghapus atau mengganti nama kolom/tabel). Jika telanjur ada migrasi yang tidak aditif, perbaikannya maju lewat commit baru.
+
+## Rujukan
+
+- [Konteks lomba, prioritas, dan rincian deploy](CONTEXT.md)
+- [Istilah domain](GLOSSARY.md)
+- [Kontrak API](docs/api.md)
+- [Keputusan arsitektur (ADR)](docs/adr/)
