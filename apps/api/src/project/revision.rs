@@ -217,8 +217,16 @@ pub struct MilestoneRevisionRound<R> {
     pub round: R,
 }
 
+async fn begin_read_snapshot(db: &PgPool) -> Result<Transaction<'_, Postgres>, sqlx::Error> {
+    let mut tx = db.begin().await?;
+    sqlx::query!("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        .execute(&mut *tx)
+        .await?;
+    Ok(tx)
+}
+
 async fn group_rounds<I, R>(
-    db: &PgPool,
+    conn: &mut PgConnection,
     project_id: i64,
     mut items: Vec<I>,
     item_round_id: impl Fn(&I) -> i64,
@@ -229,7 +237,7 @@ async fn group_rounds<I, R>(
          FROM revision_rounds WHERE project_id = $1 ORDER BY id",
         project_id,
     )
-    .fetch_all(db)
+    .fetch_all(&mut *conn)
     .await?;
     let mut out = Vec::with_capacity(rounds.len());
     for r in rounds {
@@ -247,6 +255,7 @@ pub async fn list_client(
     s: &AppState,
     project_id: i64,
 ) -> Result<Vec<MilestoneRevisionRound<ClientRevisionRoundView>>, ApiError> {
+    let mut tx = begin_read_snapshot(&s.db).await?;
     let items = sqlx::query_as!(
         ClientRevisionItemView,
         "SELECT si.id, si.round_id, si.kind, si.file_id, si.x, si.y, si.comment,
@@ -255,22 +264,25 @@ pub async fn list_client(
          WHERE rr.project_id = $1 ORDER BY si.id",
         project_id,
     )
-    .fetch_all(&s.db)
+    .fetch_all(&mut *tx)
     .await?;
-    group_rounds(
-        &s.db,
+    let rounds = group_rounds(
+        &mut tx,
         project_id,
         items,
         |i| i.round_id,
         |id, status, _, items| ClientRevisionRoundView { id, status, items },
     )
-    .await
+    .await?;
+    tx.commit().await?;
+    Ok(rounds)
 }
 
 pub async fn list_freelancer(
     s: &AppState,
     project_id: i64,
 ) -> Result<Vec<MilestoneRevisionRound<FreelancerRevisionRoundView>>, ApiError> {
+    let mut tx = begin_read_snapshot(&s.db).await?;
     let items = sqlx::query_as!(
         FreelancerRevisionItemView,
         "SELECT si.id, si.round_id, si.kind, si.file_id, si.x, si.y, si.comment,
@@ -280,10 +292,10 @@ pub async fn list_freelancer(
          WHERE rr.project_id = $1 ORDER BY si.id",
         project_id,
     )
-    .fetch_all(&s.db)
+    .fetch_all(&mut *tx)
     .await?;
-    group_rounds(
-        &s.db,
+    let rounds = group_rounds(
+        &mut tx,
         project_id,
         items,
         |i| i.round_id,
@@ -294,7 +306,9 @@ pub async fn list_freelancer(
             items,
         },
     )
-    .await
+    .await?;
+    tx.commit().await?;
+    Ok(rounds)
 }
 
 pub const FALLBACK_AI_NOTE: &str = "AI tidak tersedia, silakan beri label manual";
