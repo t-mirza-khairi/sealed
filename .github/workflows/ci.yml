@@ -1,0 +1,337 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA untuk rollback (minimal 7 karakter hex; kosongkan untuk deploy commit saat ini)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        run: |
+          set -euo pipefail
+          range=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
+              range="HEAD^1..HEAD"
+            else
+              range="${{ github.event.pull_request.base.sha }}...HEAD"
+            fi
+          else
+            before="${{ github.event.before }}"
+            if [ -n "$before" ] && [ "$before" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${before}^{commit}" 2>/dev/null; then
+              range="$before..HEAD"
+            elif git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+              range="HEAD^..HEAD"
+            fi
+          fi
+
+          if [ -n "$range" ]; then
+            files=$(git -c core.quotePath=false diff --name-only "$range")
+            printf 'Changed files:\n%s\n' "$files"
+            shared='^(docker-compose(\.[^/]+)?\.ya?ml$|\.env\.example$|infra/|\.github/)'
+            api=false
+            web=false
+            if printf '%s\n' "$files" | grep -qE "^apps/api/|$shared"; then
+              api=true
+            fi
+            if printf '%s\n' "$files" | grep -qE "^apps/web/|$shared"; then
+              web=true
+            fi
+          else
+            api=true
+            web=true
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/api
+
+      - name: Start Postgres and Garage
+        run: |
+          docker compose up -d postgres garage garage-init
+          docker compose up -d --wait postgres
+          test "$(docker wait "$(docker compose ps -aq garage-init)")" -eq 0
+
+      - name: Run API tests
+        working-directory: apps/api
+        run: cargo test
+
+      - name: Dump compose logs on failure
+        if: failure()
+        run: docker compose logs
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Run web tests
+        working-directory: apps/web
+        run: npm test
+
+      - name: Build web
+        working-directory: apps/web
+        run: npm run build
+
+  images:
+    needs: [changes, api, web]
+    if: |
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.changes.result == 'success' &&
+      (needs.api.result == 'success' || needs.api.result == 'skipped') &&
+      (needs.web.result == 'success' || needs.web.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            image: sealed-api
+            context: apps/api
+            changed: ${{ needs.changes.outputs.api }}
+            build_args: ""
+          - service: web
+            image: sealed-web
+            context: apps/web
+            changed: ${{ needs.changes.outputs.web }}
+            build_args: API_URL=http://api:8080
+    steps:
+      - id: meta
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "image=ghcr.io/${owner}/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: matrix.changed == 'true'
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.image }}
+        if: matrix.changed == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}
+            ${{ steps.meta.outputs.image }}:latest
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      - name: Tag ${{ matrix.image }} from latest
+        if: matrix.changed != 'true'
+        run: |
+          docker buildx imagetools create \
+            --tag "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.sha_tag }}" \
+            "${{ steps.meta.outputs.image }}:latest"
+
+  deploy:
+    needs: [images]
+    if: |
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (
+        (github.event_name == 'push' && needs.images.result == 'success') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Resolve target image tag
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          raw="${INPUT_SHA:-}"
+          raw="${raw#"${raw%%[![:space:]]*}"}"
+          raw="${raw%"${raw##*[![:space:]]}"}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$raw" ]; then
+            raw="$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]')"
+            raw="${raw#sha-}"
+            if ! [[ "$raw" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "::error::Format SHA tidak valid: '${INPUT_SHA}' (harus 7-40 karakter hex)"
+              exit 1
+            fi
+            short_sha="${raw:0:7}"
+            target_sha="$raw"
+            is_rollback="true"
+          else
+            short_sha="${GITHUB_SHA::7}"
+            target_sha="$GITHUB_SHA"
+            is_rollback="false"
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$target_sha" >> "$GITHUB_OUTPUT"
+          echo "image_tag=sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          echo "is_rollback=$is_rollback" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify GHCR images exist
+        env:
+          OWNER: ${{ steps.target.outputs.owner }}
+          IMAGE_TAG: ${{ steps.target.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          for image in sealed-api sealed-web; do
+            ref="ghcr.io/${OWNER}/${image}:${IMAGE_TAG}"
+            if ! docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+              echo "::error::Image $ref tidak ditemukan di GHCR; deploy dibatalkan sebelum menyentuh VPS"
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout target commit compose and infra
+        if: steps.target.outputs.is_rollback == 'true'
+        env:
+          TARGET_SHA: ${{ steps.target.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          if ! commit=$(git rev-parse --verify "${TARGET_SHA}^{commit}" 2>/dev/null); then
+            echo "::error::Commit $TARGET_SHA tidak ditemukan di repositori"
+            exit 1
+          fi
+          if git cat-file -e "${commit}:docker-compose.yml" 2>/dev/null \
+            && git cat-file -e "${commit}:docker-compose.prod.yml" 2>/dev/null \
+            && [ "$(git cat-file -t "${commit}:infra" 2>/dev/null)" = "tree" ]; then
+            rm -rf infra
+            git checkout "$commit" -- docker-compose.yml docker-compose.prod.yml infra
+          fi
+
+      - name: Deploy compose and infra to VPS
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+          IMAGE_TAG: ${{ steps.target.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          for var in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_DOMAIN; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Secret $var belum diisi"
+              exit 1
+            fi
+          done
+
+          install -d -m 700 ~/.ssh
+          trap 'rm -f ~/.ssh/id_deploy' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+          ssh_opts=(
+            -i ~/.ssh/id_deploy
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile=~/.ssh/known_hosts
+          )
+          target="${DEPLOY_USER}@${DEPLOY_HOST}"
+
+          tar -C . -cf - docker-compose.yml docker-compose.prod.yml infra \
+            | ssh "${ssh_opts[@]}" "$target" \
+              'mkdir -p ~/sealed && rm -rf ~/sealed/infra && tar -xf - -C ~/sealed'
+
+          ssh "${ssh_opts[@]}" "$target" \
+            "set -eu; cd ~/sealed; export IMAGE_TAG='$IMAGE_TAG'; dc='docker compose -f docker-compose.yml -f docker-compose.prod.yml'; \$dc pull; \$dc up -d"
+
+      - name: Check public health endpoint
+        env:
+          DEPLOY_DOMAIN: ${{ secrets.DEPLOY_DOMAIN }}
+        run: |
+          set -euo pipefail
+          url="https://${DEPLOY_DOMAIN}/api/health"
+          deadline=$((SECONDS + 60))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if body=$(curl -fsS --max-time 5 "$url" 2>/dev/null); then
+              echo "Health check OK: $body"
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "::error::Health check $url gagal setelah 60 detik"
+          curl -i -sS --max-time 5 "$url" || true
+          exit 1
