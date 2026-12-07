@@ -28,28 +28,32 @@ impl FromRequestParts<AppState> for CurrentUser {
     async fn from_request_parts(parts: &mut Parts, s: &AppState) -> Result<Self, ApiError> {
         let unauthorized = || ApiError(StatusCode::UNAUTHORIZED, "Silakan masuk dulu.");
         let token = token_from(&parts.headers).ok_or_else(unauthorized)?;
-        let row: Option<(i64, String, String)> = sqlx::query_as(
+        let row = sqlx::query!(
             "SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
+            &token::hash(&token),
         )
-        .bind(token::hash(&token))
         .fetch_optional(&s.db)
-        .await?;
-        let (id, email, role) = row.ok_or_else(unauthorized)?;
-        Ok(CurrentUser { id, email, role })
+        .await?
+        .ok_or_else(unauthorized)?;
+        Ok(CurrentUser {
+            id: row.id,
+            email: row.email,
+            role: row.role,
+        })
     }
 }
 
 /// Simpan sesi baru dan kembalikan nilai header `Set-Cookie`-nya.
 pub async fn create(s: &AppState, user_id: i64) -> Result<String, ApiError> {
     let token = token::new();
-    sqlx::query(
+    sqlx::query!(
         "INSERT INTO sessions (token_hash, user_id, expires_at)
          VALUES ($1, $2, now() + make_interval(secs => $3))",
+        &token::hash(&token),
+        user_id,
+        MAX_AGE_SECS as f64,
     )
-    .bind(token::hash(&token))
-    .bind(user_id)
-    .bind(MAX_AGE_SECS as f64)
     .execute(&s.db)
     .await?;
     Ok(format!(
@@ -60,10 +64,12 @@ pub async fn create(s: &AppState, user_id: i64) -> Result<String, ApiError> {
 /// Hapus sesi dari cookie request (bila ada) dan kembalikan `Set-Cookie` yang mengosongkannya.
 pub async fn end(s: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
     if let Some(token) = token_from(headers) {
-        sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
-            .bind(token::hash(&token))
-            .execute(&s.db)
-            .await?;
+        sqlx::query!(
+            "DELETE FROM sessions WHERE token_hash = $1",
+            &token::hash(&token),
+        )
+        .execute(&s.db)
+        .await?;
     }
     Ok(format!("{COOKIE}=; {COOKIE_ATTRS}; Max-Age=0"))
 }

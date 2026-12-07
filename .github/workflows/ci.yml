@@ -81,14 +81,29 @@ jobs:
         with:
           workspaces: apps/api
 
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: sqlx-cli
+
       - name: Start Postgres and Garage
         run: |
           docker compose up -d postgres garage garage-init
           docker compose up -d --wait postgres
           test "$(docker wait "$(docker compose ps -aq garage-init)")" -eq 0
 
+      - name: Check SQLx offline cache
+        working-directory: apps/api
+        run: |
+          set -a
+          . ../../.env.example
+          set +a
+          sqlx migrate run
+          cargo sqlx prepare --check -- --all-targets
+
       - name: Run API tests
         working-directory: apps/api
+        env:
+          SQLX_OFFLINE: "true"
         run: cargo test
 
       - name: Dump compose logs on failure

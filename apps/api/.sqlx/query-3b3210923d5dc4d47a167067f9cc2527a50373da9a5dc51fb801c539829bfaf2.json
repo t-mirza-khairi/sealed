@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE projects SET price = $2, scope = $3, revision_quota = $4, extra_revision_price = $5\n         WHERE id = $1 AND contract_status = 'draft'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Jsonb",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3b3210923d5dc4d47a167067f9cc2527a50373da9a5dc51fb801c539829bfaf2"
+}

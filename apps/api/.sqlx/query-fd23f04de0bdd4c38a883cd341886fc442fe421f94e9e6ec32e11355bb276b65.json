@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE projects SET contract_status = $3 WHERE id = $1 AND contract_status = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd23f04de0bdd4c38a883cd341886fc442fe421f94e9e6ec32e11355bb276b65"
+}

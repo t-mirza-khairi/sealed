@@ -14,14 +14,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use super::required;
+use super::{
+    required,
+    revision::{
+        self, ClientRevisionRoundView, FreelancerRevisionRoundView, MilestoneRevisionRound,
+    },
+};
 use crate::{auth::CurrentUser, error::ApiError, evidence, token, watermark, AppState};
 
 pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
 const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Serialize)]
-pub struct MilestoneView {
+pub struct MilestoneView<R> {
     id: i64,
     title: String,
     percent: i32,
@@ -31,10 +36,11 @@ pub struct MilestoneView {
     /// Gambar yang dipilih Klien saat menyetujui Milestone konsep.
     selected_file_id: Option<i64>,
     invoices: Vec<InvoiceView>,
+    revision_rounds: Vec<R>,
 }
 
 /// Tagihan; Sealed tidak memegang dana, Tagihan hanya `unpaid` atau `paid`.
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize)]
 pub struct InvoiceView {
     id: i64,
     #[serde(skip)]
@@ -73,7 +79,6 @@ async fn presign(s: &AppState, key: &str) -> Result<String, ApiError> {
     Ok(req.uri().to_owned())
 }
 
-#[derive(sqlx::FromRow)]
 struct FileRow {
     id: i64,
     milestone_id: i64,
@@ -96,55 +101,83 @@ async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
     })
 }
 
-/// Milestone proyek beserta file-nya, sama untuk Freelancer dan Klien.
-pub async fn list(s: &AppState, project_id: i64) -> Result<Vec<MilestoneView>, ApiError> {
-    let milestones: Vec<(i64, String, i32, String, Option<i64>)> = sqlx::query_as(
+/// Milestone proyek beserta file dan Paket Revisinya.
+async fn list_with_rounds<R>(
+    s: &AppState,
+    project_id: i64,
+    mut rounds: Vec<MilestoneRevisionRound<R>>,
+) -> Result<Vec<MilestoneView<R>>, ApiError> {
+    let milestones = sqlx::query!(
         "SELECT id, title, percent, status, selected_file_id
          FROM milestones WHERE project_id = $1 ORDER BY position",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(&s.db)
     .await?;
-    let mut files: Vec<FileRow> = sqlx::query_as(
+    let mut files = sqlx::query_as!(
+        FileRow,
         "SELECT f.id, f.milestone_id, f.name, f.kind, f.preview_key
          FROM files f JOIN milestones m ON m.id = f.milestone_id
          WHERE m.project_id = $1 ORDER BY f.id",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(&s.db)
     .await?;
-    let mut invoices: Vec<InvoiceView> = sqlx::query_as(
+    let mut invoices = sqlx::query_as!(
+        InvoiceView,
         "SELECT i.id, i.milestone_id, i.amount, i.status
          FROM invoices i JOIN milestones m ON m.id = i.milestone_id
          WHERE m.project_id = $1 ORDER BY i.id",
+        project_id,
     )
-    .bind(project_id)
     .fetch_all(&s.db)
     .await?;
     let mut out = Vec::with_capacity(milestones.len());
-    for (id, title, percent, status, selected_file_id) in milestones {
+    for m in milestones {
         let mut views = Vec::new();
-        let (mine, rest) = files.into_iter().partition(|f| f.milestone_id == id);
+        let (mine, rest) = files.into_iter().partition(|f| f.milestone_id == m.id);
         files = rest;
         for f in mine {
             views.push(file_view(s, f).await?);
         }
-        let (mine, rest) = invoices.into_iter().partition(|i| i.milestone_id == id);
-        invoices = rest;
+        let (mine_inv, rest_inv) = invoices.into_iter().partition(|i| i.milestone_id == m.id);
+        invoices = rest_inv;
+        let (mine_rounds, rest_rounds): (Vec<_>, Vec<_>) =
+            rounds.into_iter().partition(|r| r.milestone_id == m.id);
+        rounds = rest_rounds;
         out.push(MilestoneView {
-            id,
-            title,
-            percent,
-            status,
+            id: m.id,
+            title: m.title,
+            percent: m.percent,
+            status: m.status,
             files: views,
-            selected_file_id,
-            invoices: mine,
+            selected_file_id: m.selected_file_id,
+            invoices: mine_inv,
+            revision_rounds: mine_rounds.into_iter().map(|r| r.round).collect(),
         });
     }
     Ok(out)
 }
 
-#[derive(sqlx::FromRow)]
+pub async fn list_client(
+    s: &AppState,
+    project_id: i64,
+) -> Result<Vec<MilestoneView<ClientRevisionRoundView>>, ApiError> {
+    list_with_rounds(s, project_id, revision::list_client(s, project_id).await?).await
+}
+
+pub async fn list_freelancer(
+    s: &AppState,
+    project_id: i64,
+) -> Result<Vec<MilestoneView<FreelancerRevisionRoundView>>, ApiError> {
+    list_with_rounds(
+        s,
+        project_id,
+        revision::list_freelancer(s, project_id).await?,
+    )
+    .await
+}
+
 struct MilestoneRow {
     status: String,
     contract_status: String,
@@ -162,25 +195,41 @@ async fn fetch(
     milestone_id: i64,
     for_update: bool,
 ) -> Result<MilestoneRow, ApiError> {
-    let sql = format!(
-        "SELECT m.status, p.contract_status, p.name AS project_name,
-                m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id)
-                  AS is_final,
-                (SELECT count(*) FROM files WHERE milestone_id = m.id) AS files
-         FROM milestones m JOIN projects p ON p.id = m.project_id
-         WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3 {}",
-        if for_update { "FOR UPDATE OF m" } else { "" }
-    );
-    sqlx::query_as(&sql)
-        .bind(milestone_id)
-        .bind(project_id)
-        .bind(user.id)
+    let row = if for_update {
+        sqlx::query_as!(
+            MilestoneRow,
+            r#"SELECT m.status, p.contract_status, p.name AS project_name,
+                      (m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id))
+                        AS "is_final!",
+                      (SELECT count(*) FROM files WHERE milestone_id = m.id) AS "files!"
+               FROM milestones m JOIN projects p ON p.id = m.project_id
+               WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3 FOR UPDATE OF m"#,
+            milestone_id,
+            project_id,
+            user.id,
+        )
         .fetch_optional(&mut *conn)
         .await?
-        .ok_or(ApiError(
-            StatusCode::NOT_FOUND,
-            "Milestone tidak ditemukan.",
-        ))
+    } else {
+        sqlx::query_as!(
+            MilestoneRow,
+            r#"SELECT m.status, p.contract_status, p.name AS project_name,
+                      (m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id))
+                        AS "is_final!",
+                      (SELECT count(*) FROM files WHERE milestone_id = m.id) AS "files!"
+               FROM milestones m JOIN projects p ON p.id = m.project_id
+               WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3"#,
+            milestone_id,
+            project_id,
+            user.id,
+        )
+        .fetch_optional(&mut *conn)
+        .await?
+    };
+    row.ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))
 }
 
 /// Syarat unggah hasil; diperiksa sebelum memproses file dan diulang di dalam transaksi.
@@ -297,17 +346,17 @@ pub async fn upload(
     check_uploadable(&fetch(&mut tx, &user, project_id, milestone_id, true).await?)?;
     let kind = if is_image { "image" } else { "attachment" };
     let size = bytes.len() as i64;
-    let file_id: i64 = sqlx::query_scalar(
+    let file_id: i64 = sqlx::query_scalar!(
         "INSERT INTO files (milestone_id, name, kind, size, original_key, preview_key, sha256)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+        milestone_id,
+        &name,
+        kind,
+        size,
+        &original_key,
+        preview_key.as_deref(),
+        &sha256,
     )
-    .bind(milestone_id)
-    .bind(&name)
-    .bind(kind)
-    .bind(size)
-    .bind(&original_key)
-    .bind(&preview_key)
-    .bind(&sha256)
     .fetch_one(&mut *tx)
     .await?;
     let sha256_hex: String = sha256.iter().map(|b| format!("{b:02x}")).collect();
@@ -363,7 +412,7 @@ pub async fn submit(
     State(s): State<AppState>,
     user: CurrentUser,
     Path((project_id, milestone_id)): Path<(i64, i64)>,
-) -> Result<Json<Vec<MilestoneView>>, ApiError> {
+) -> Result<Json<Vec<MilestoneView<FreelancerRevisionRoundView>>>, ApiError> {
     let mut tx = s.db.begin().await?;
     let MilestoneRow { status, files, .. } =
         fetch(&mut tx, &user, project_id, milestone_id, true).await?;
@@ -379,10 +428,12 @@ pub async fn submit(
             "Unggah hasil dulu sebelum mengirim Milestone.",
         ));
     }
-    sqlx::query("UPDATE milestones SET status = 'submitted' WHERE id = $1")
-        .bind(milestone_id)
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query!(
+        "UPDATE milestones SET status = 'submitted' WHERE id = $1",
+        milestone_id,
+    )
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
-    Ok(Json(list(&s, project_id).await?))
+    Ok(Json(list_freelancer(&s, project_id).await?))
 }

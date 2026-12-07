@@ -333,15 +333,15 @@ async fn upload_writes_file_uploaded_event_with_original_sha256() {
     .await;
     assert_eq!(status, 201);
     // Paket Bukti belum punya endpoint (tiket #13), jadi peristiwa dibaca dari tabelnya.
-    let (kind, payload): (String, String) = sqlx::query_as(
+    let row = sqlx::query!(
         "SELECT kind, payload FROM evidence_logs WHERE project_id = $1 ORDER BY id DESC LIMIT 1",
+        p.id,
     )
-    .bind(p.id)
     .fetch_one(&app.state.db)
     .await
     .unwrap();
-    assert_eq!(kind, "file_uploaded");
-    let payload: Value = serde_json::from_str(&payload).unwrap();
+    assert_eq!(row.kind, "file_uploaded");
+    let payload: Value = serde_json::from_str(&row.payload).unwrap();
     use sha2::Digest;
     let expected: String = sha2::Sha256::digest(&bytes)
         .iter()
@@ -358,9 +358,8 @@ async fn upload_stores_file_before_locking_milestone_and_rechecks_status() {
     let m = p.milestones[0];
     // Tahan kunci Milestone seperti "Kirim milestone" yang sedang berjalan.
     let mut held = app.state.db.begin().await.unwrap();
-    sqlx::query("SELECT id FROM milestones WHERE id = $1 FOR UPDATE")
-        .bind(m)
-        .execute(&mut *held)
+    sqlx::query!("SELECT id FROM milestones WHERE id = $1 FOR UPDATE", m)
+        .fetch_one(&mut *held)
         .await
         .unwrap();
 
@@ -397,8 +396,7 @@ async fn upload_stores_file_before_locking_milestone_and_rechecks_status() {
     );
     assert!(!task.is_finished());
 
-    sqlx::query("UPDATE milestones SET status = 'submitted' WHERE id = $1")
-        .bind(m)
+    sqlx::query!("UPDATE milestones SET status = 'submitted' WHERE id = $1", m)
         .execute(&mut *held)
         .await
         .unwrap();

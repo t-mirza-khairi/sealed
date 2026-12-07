@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scope_items (round_id, kind, comment) VALUES ($1, 'note', 'Ubah warna')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "66e4fbf2e5ea8dd586e76d242cf34258c9f30ec48f9e42ae10dc8a5e4ba50e13"
+}

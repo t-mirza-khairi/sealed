@@ -108,18 +108,21 @@ async fn link_token_is_32_random_bytes_stored_only_as_hash() {
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
     assert_ne!(token, other);
     // Hash tidak terlihat dari API, jadi diperiksa langsung di tabel.
-    let row: Value = sqlx::query_scalar("SELECT to_jsonb(p) FROM projects p WHERE id = $1")
-        .bind(id)
-        .fetch_one(&app.state.db)
-        .await
-        .unwrap();
+    let row: Value = sqlx::query_scalar!(
+        r#"SELECT to_jsonb(p) AS "row!" FROM projects p WHERE id = $1"#,
+        id,
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
     assert!(!row.to_string().contains(&token));
-    let stored: Vec<u8> =
-        sqlx::query_scalar("SELECT client_token_hash FROM projects WHERE id = $1")
-            .bind(id)
-            .fetch_one(&app.state.db)
-            .await
-            .unwrap();
+    let stored: Vec<u8> = sqlx::query_scalar!(
+        "SELECT client_token_hash FROM projects WHERE id = $1",
+        id,
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
     assert_eq!(stored, Sha256::digest(token.as_bytes()).to_vec());
 }
 
@@ -471,24 +474,24 @@ async fn contract_approval_starts_project_evidence_chain() {
     .await;
 
     // Belum ada API pembaca Paket Bukti, jadi rantai diperiksa langsung di tabel.
-    type Row = (String, String, String, Option<Vec<u8>>, Vec<u8>);
-    let rows: Vec<Row> = sqlx::query_as(
+    let rows = sqlx::query!(
         r#"SELECT kind, payload,
-                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at!",
                   prev_hash, hash
            FROM evidence_logs WHERE project_id = $1 ORDER BY id"#,
+        id,
     )
-    .bind(id)
     .fetch_all(&app.state.db)
     .await
     .unwrap();
     assert_eq!(rows.len(), 1);
-    let (kind, payload, created_at, prev_hash, hash) = &rows[0];
-    assert_eq!(kind, "contract_approved");
-    assert!(prev_hash.is_none());
-    let expected = Sha256::digest(format!("{kind}{payload}{created_at}").as_bytes()).to_vec();
-    assert_eq!(hash, &expected);
-    let p: Value = serde_json::from_str(payload).unwrap();
+    let r = &rows[0];
+    assert_eq!(r.kind, "contract_approved");
+    assert!(r.prev_hash.is_none());
+    let expected =
+        Sha256::digest(format!("{}{}{}", r.kind, r.payload, r.created_at).as_bytes()).to_vec();
+    assert_eq!(r.hash, expected);
+    let p: Value = serde_json::from_str(&r.payload).unwrap();
     assert_eq!(p["approved_by"], "pemegang link proyek");
     assert_eq!(p["client_name"], "Budi");
     assert_eq!(p["contract"]["milestones"][0]["title"], "Konsep");
@@ -499,20 +502,22 @@ async fn contract_approval_starts_project_evidence_chain() {
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    let (prev, payload, created_at, hash2): (Vec<u8>, String, String, Vec<u8>) = sqlx::query_as(
+    let last = sqlx::query!(
         r#"SELECT prev_hash, payload,
-                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), hash
+                  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "created_at!",
+                  hash
            FROM evidence_logs WHERE project_id = $1 ORDER BY id DESC LIMIT 1"#,
+        id,
     )
-    .bind(id)
     .fetch_one(&app.state.db)
     .await
     .unwrap();
-    assert_eq!(&prev, hash);
+    let prev = last.prev_hash.unwrap();
+    assert_eq!(prev, r.hash);
     let mut h = Sha256::new();
     h.update(&prev);
-    h.update(format!("test_event{payload}{created_at}"));
-    assert_eq!(hash2, h.finalize().to_vec());
+    h.update(format!("test_event{}{}", last.payload, last.created_at));
+    assert_eq!(last.hash, h.finalize().to_vec());
 }
 
 #[tokio::test]
@@ -535,12 +540,13 @@ async fn freelancer_sees_same_link_again_and_db_keeps_it_encrypted() {
     let (_, body) = app.get(&format!("/api/p/{token}")).await;
     assert!(body.get("client_link").is_none());
 
-    let encrypted: Vec<u8> =
-        sqlx::query_scalar("SELECT client_token_encrypted FROM projects WHERE id = $1")
-            .bind(id)
-            .fetch_one(&app.state.db)
-            .await
-            .unwrap();
+    let encrypted: Vec<u8> = sqlx::query_scalar!(
+        "SELECT client_token_encrypted FROM projects WHERE id = $1",
+        id,
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
     assert!(!encrypted
         .windows(token.len())
         .any(|w| w == token.as_bytes()));

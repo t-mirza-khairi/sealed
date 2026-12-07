@@ -1,3 +1,5 @@
+pub use project::recover_awaiting_revision_rounds;
+
 pub mod auth;
 pub mod error;
 pub mod evidence;
@@ -99,6 +101,7 @@ pub struct AppState {
     pub bucket: String,
     pub link_token_key: [u8; 32],
     pub llm: Arc<dyn LlmClient>,
+    pub llm_timeout: Duration,
     pub payment: Arc<dyn PaymentGateway>,
 }
 
@@ -111,7 +114,7 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn health(State(s): State<AppState>) -> (StatusCode, Json<Value>) {
-    let pg = sqlx::query("SELECT 1").execute(&s.db).await.is_ok();
+    let pg = sqlx::query!("SELECT 1 AS one").fetch_one(&s.db).await.is_ok();
     let garage = s.s3.head_bucket().bucket(&s.bucket).send().await.is_ok();
     let status_text = |ok| if ok { "ok" } else { "gagal" };
     let code = if pg && garage {

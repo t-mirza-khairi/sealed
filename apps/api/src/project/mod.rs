@@ -1,11 +1,14 @@
 //! Proyek dan Kontraknya. Freelancer bekerja lewat `/api/projects/*` dengan sesi login;
 //! Klien hanya lewat `/api/p/{token}` (ADR-0004).
 
+pub use revision::recover_awaiting_revision_rounds;
+
 mod client;
 mod defaults;
 mod freelancer;
 mod link;
 mod milestone;
+mod revision;
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -45,6 +48,10 @@ pub fn router() -> Router<AppState> {
             "/api/p/{token}/milestones/{milestone_id}/approve",
             post(client::approve_milestone),
         )
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/revision-rounds",
+            post(client::create_revision_round),
+        )
 }
 
 /// 8 butir scope Kontrak (dokumen desain bagian 8).
@@ -61,7 +68,7 @@ pub struct Scope {
     pub usage_rights: String,
 }
 
-#[derive(Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Milestone {
     pub title: String,
@@ -88,10 +95,10 @@ pub struct Project {
     pub category: String,
     pub client_name: String,
     pub client_whatsapp: Option<String>,
+    pub remaining_revision_quota: i32,
     pub contract: Contract,
 }
 
-#[derive(sqlx::FromRow)]
 struct ProjectRow {
     id: i64,
     name: String,
@@ -108,21 +115,30 @@ struct ProjectRow {
 }
 
 async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
-    let r: ProjectRow = sqlx::query_as(
-        r#"SELECT id, name, category, client_name, client_whatsapp, contract_status, price, scope,
+    let r = sqlx::query_as!(
+        ProjectRow,
+        r#"SELECT id, name, category, client_name, client_whatsapp, contract_status, price,
+                  scope AS "scope: Json<Scope>",
                   revision_quota, extra_revision_price, contract_approved_name,
                   to_char(contract_approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     AS contract_approved_at
            FROM projects WHERE id = $1"#,
+        id,
     )
-    .bind(id)
     .fetch_one(&mut *conn)
     .await?;
-    let milestones = sqlx::query_as(
+    let milestones = sqlx::query_as!(
+        Milestone,
         "SELECT title, percent FROM milestones WHERE project_id = $1 ORDER BY position",
+        id,
     )
-    .bind(id)
     .fetch_all(&mut *conn)
+    .await?;
+    let used_quota: i64 = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM revision_rounds WHERE project_id = $1 AND used_quota = true"#,
+        id,
+    )
+    .fetch_one(&mut *conn)
     .await?;
     Ok(Project {
         id: r.id,
@@ -130,6 +146,7 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
         category: r.category,
         client_name: r.client_name,
         client_whatsapp: r.client_whatsapp,
+        remaining_revision_quota: (r.revision_quota - used_quota as i32).max(0),
         contract: Contract {
             status: r.contract_status,
             price: r.price,
@@ -148,18 +165,17 @@ async fn replace_milestones(
     project_id: i64,
     milestones: &[Milestone],
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM milestones WHERE project_id = $1")
-        .bind(project_id)
+    sqlx::query!("DELETE FROM milestones WHERE project_id = $1", project_id)
         .execute(&mut *conn)
         .await?;
     for (i, m) in milestones.iter().enumerate() {
-        sqlx::query(
+        sqlx::query!(
             "INSERT INTO milestones (project_id, position, title, percent) VALUES ($1, $2, $3, $4)",
+            project_id,
+            i as i32,
+            &m.title,
+            m.percent,
         )
-        .bind(project_id)
-        .bind(i as i32)
-        .bind(&m.title)
-        .bind(m.percent)
         .execute(&mut *conn)
         .await?;
     }

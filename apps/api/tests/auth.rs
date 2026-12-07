@@ -55,11 +55,13 @@ async fn password_stored_as_argon2_hash() {
     let email = common::unique_email();
     register(&app, &email).await;
     // Hash tidak terlihat dari API, jadi diperiksa langsung di tabel.
-    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE email = $1")
-        .bind(&email)
-        .fetch_one(&app.state.db)
-        .await
-        .unwrap();
+    let hash: String = sqlx::query_scalar!(
+        "SELECT password_hash FROM users WHERE email = $1",
+        &email,
+    )
+    .fetch_one(&app.state.db)
+    .await
+    .unwrap();
     assert!(hash.starts_with("$argon2id$"), "{hash}");
     assert!(!hash.contains("secret-123"));
 }
@@ -128,11 +130,11 @@ async fn expired_session_rejected() {
     let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
     assert_eq!(me.status, 200);
     // Waktu tidak bisa dimajukan lewat API, jadi kedaluwarsa dimundurkan langsung di tabel.
-    sqlx::query(
+    sqlx::query!(
         "UPDATE sessions SET expires_at = now() - interval '1 second'
          WHERE user_id = (SELECT id FROM users WHERE email = $1)",
+        &email,
     )
-    .bind(&email)
     .execute(&app.state.db)
     .await
     .unwrap();
