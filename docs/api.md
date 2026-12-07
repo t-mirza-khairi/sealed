@@ -93,8 +93,9 @@ type MilestoneView = {
   status: "in_progress" | "submitted" | "approved";
   files: FileView[];
   selected_file_id: number | null; // gambar konsep pilihan Klien
-  invoices: InvoiceView[]; // kosong sampai Milestone disetujui
+  invoices: InvoiceView[]; // kosong sampai Milestone atau Addendum disetujui
   revision_rounds: RevisionRoundView[]; // dari GET /api/p/{token} tanpa field saran AI
+  addendums: AddendumView[]; // Addendum yang menempel pada Milestone ini
 };
 
 type RevisionRoundStatus = "awaiting_label" | "awaiting_freelancer" | "awaiting_client" | "done";
@@ -107,6 +108,7 @@ type RevisionItemClient = {
   y: number | null; // 0..1
   comment: string;
   final_label: "in_scope" | "out_of_scope" | null;
+  final_reason: string | null;
   final_price: number | null;
   status: "pending" | "approved" | "rejected";
 };
@@ -120,13 +122,33 @@ type RevisionItemFreelancer = RevisionItemClient & {
 type RevisionRoundView = {
   id: number;
   status: RevisionRoundStatus;
+  used_quota: boolean;
+  extra_round_price: number | null;
+  extra_round_status: "pending" | "approved" | "rejected" | null;
   ai_note?: string; // hanya di sisi Freelancer (mis. pesan cadangan saat AI gagal)
   items: RevisionItemClient[] | RevisionItemFreelancer[];
+};
+
+type AddendumItemView = {
+  kind: "scope_item" | "extra_round";
+  item_id?: number; // ada bila kind = "scope_item"
+  description: string;
+  amount: number; // rupiah
+};
+
+type AddendumView = {
+  id: number;
+  round_id: number;
+  invoice_id: number;
+  total_amount: number; // rupiah
+  items: AddendumItemView[];
+  created_at: string; // ISO 8601 UTC
 };
 
 // Tagihan. Sealed tidak memegang dana: tampilkan hanya nominal dan status bayarnya.
 type InvoiceView = {
   id: number;
+  addendum_id?: number; // ada bila Tagihan milik Addendum
   amount: number; // rupiah
   status: "unpaid" | "paid";
 };
@@ -225,6 +247,25 @@ Sukses 201: `FileView`.
 
 "Kirim milestone": `in_progress → submitted`. Butuh minimal satu file; 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
 
+### `POST /api/projects/{id}/revision-rounds/{round_id}/confirm`
+
+Freelancer mengonfirmasi label final, alasan opsional, dan harga final setiap Permintaan pada Paket Revisi berstatus `awaiting_freelancer`.
+
+```json
+{
+  "items": [
+    { "id": 101, "final_label": "in_scope", "final_reason": "Masih dalam scope.", "final_price": null },
+    { "id": 102, "final_label": "out_of_scope", "final_reason": "Stiker di luar Kontrak.", "final_price": 150000 }
+  ]
+}
+```
+
+- Semua Permintaan di Paket Revisi wajib disertakan tepat satu kali; `out_of_scope` wajib memiliki `final_price` ≥ 1, sedangkan `in_scope` harus `final_price: null`.
+- Paket memakai 1 Putaran bila minimal satu Permintaan berlabel final `in_scope` dan kuota masih ada; paket yang hanya berisi `out_of_scope` tidak memakai Putaran.
+- Bila semua `in_scope` dan kuota masih ada, paket melompat ke `done` dan Milestone kembali ke `in_progress`.
+- Bila kuota habis dan ada `in_scope`, `extra_round_price` (dari Kontrak) dan `extra_round_status: "pending"` muncul untuk persetujuan Klien.
+- Sukses 200: sama dengan `GET /api/projects/{id}`. 400 bila validasi item gagal; 404 bila proyek/paket tidak ditemukan; 409 bila status bukan `awaiting_freelancer`.
+
 ## Klien lewat link proyek
 
 Klien tidak login. Halaman web `/p/{token}` memanggil API dengan token yang sama dari URL-nya. Token yang salah dibalas 404.
@@ -275,6 +316,23 @@ Klien mengirim satu Paket Revisi (kumpulan pin di gambar preview + catatan umum 
 - 400: tanpa pin maupun catatan, koordinat di luar `0..1`, atau `file_id` bukan gambar milik Milestone ini.
 - 404: token salah atau Milestone bukan milik proyek ini.
 - 409: Milestone bukan `submitted`, atau masih ada Paket Revisi yang belum `done` di Milestone itu.
+
+### `POST /api/p/{token}/revision-rounds/{round_id}/respond`
+
+Klien memilih Setuju (`"approved"`) atau Tolak (`"rejected"`) per item `out_of_scope` dan biaya Putaran tambahan (jika `extra_round_status` = `"pending"`).
+
+```json
+{
+  "items": [{ "id": 102, "decision": "approved" }],
+  "extra_round": "approved"
+}
+```
+
+- `extra_round` wajib dikirim bila dan hanya bila Paket Revisi memiliki biaya Putaran tambahan (`extra_round_status` = `"pending"`).
+- Bila minimal satu item disetujui, terbentuk satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone tempat Paket Revisi dikirim.
+- Bila biaya Putaran tambahan ditolak, semua Permintaan `in_scope` pada paket itu ikut berstatus `rejected` dan Putaran tidak terpakai.
+- Setelah paket `done`, Milestone kembali ke `in_progress`; Klien baru bisa menyetujui Milestone setelah Freelancer mengirim ulang Milestone.
+- Sukses 200: sama dengan `GET /api/p/{token}`. 400 bila keputusan tidak valid/tidak lengkap; 404 bila token atau paket tidak ditemukan; 409 bila status paket bukan `awaiting_client`.
 
 ## Preview gambar
 

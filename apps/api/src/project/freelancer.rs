@@ -9,8 +9,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{
-    check_price, defaults, link, load, milestone, replace_milestones, required, Milestone, Project,
-    Scope, MAX_PRICE,
+    check_price, defaults, link, load, milestone, replace_milestones, required,
+    revision::{confirm_round, ConfirmRevisionRoundBody},
+    Milestone, Project, Scope, MAX_PRICE,
 };
 use crate::{
     auth::CurrentUser,
@@ -105,12 +106,7 @@ async fn owned(s: &AppState, user: &CurrentUser, id: i64) -> Result<(), ApiError
     .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
 }
 
-pub async fn get(
-    State(s): State<AppState>,
-    user: CurrentUser,
-    Path(id): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
-    owned(&s, &user, id).await?;
+async fn detail_json(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
     let row = sqlx::query!(
         "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
         id,
@@ -127,8 +123,32 @@ pub async fn get(
         ApiError::internal()
     })?;
     let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
-    body["milestones"] = serde_json::json!(milestone::list_freelancer(&s, id).await?);
+    body["milestones"] = serde_json::json!(milestone::list_freelancer(s, id).await?);
     Ok(Json(body))
+}
+
+pub async fn get(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    owned(&s, &user, id).await?;
+    detail_json(&s, id).await
+}
+
+/// Freelancer mengonfirmasi label final dan harga setiap Permintaan sebelum dikirim ke Klien.
+pub async fn confirm_revision_round(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path((id, round_id)): Path<(i64, i64)>,
+    JsonBody(b): JsonBody<ConfirmRevisionRoundBody>,
+) -> Result<Json<Value>, ApiError> {
+    owned(&s, &user, id).await?;
+    let validated = b.validate()?;
+    let mut tx = s.db.begin().await?;
+    confirm_round(&mut tx, id, round_id, validated).await?;
+    tx.commit().await?;
+    detail_json(&s, id).await
 }
 
 #[derive(Deserialize)]

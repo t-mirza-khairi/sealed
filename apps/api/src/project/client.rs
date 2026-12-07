@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use super::{
     load, milestone, required,
-    revision::{create_round, CreateRevisionRoundBody},
+    revision::{create_round, respond_round, CreateRevisionRoundBody, RespondRevisionRoundBody},
     Project,
 };
 use crate::{
@@ -158,6 +158,18 @@ pub async fn approve_milestone(
             "Milestone hanya bisa disetujui setelah dikirim Freelancer dan belum disetujui.",
         ));
     }
+    let has_active_round: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM revision_rounds WHERE milestone_id = $1 AND status <> 'done') AS "exists!""#,
+        milestone_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if has_active_round {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
+        ));
+    }
     match (milestone.is_concept, b.selected_file_id) {
         (true, None) => return Err(bad("Pilih satu gambar konsep sebelum menyetujui.")),
         (false, Some(_)) => return Err(bad("Hanya Milestone konsep yang memilih gambar.")),
@@ -227,4 +239,24 @@ pub async fn create_revision_round(
         round_id,
     ));
     Ok((StatusCode::CREATED, resp))
+}
+
+/// Klien menyetujui atau menolak tiap item `out_of_scope` dan biaya Putaran tambahan (langkah 11).
+pub async fn respond_revision_round(
+    State(s): State<AppState>,
+    Path((token, round_id)): Path<(String, i64)>,
+    JsonBody(b): JsonBody<RespondRevisionRoundBody>,
+) -> Result<Json<Value>, ApiError> {
+    let validated = b.validate()?;
+    let mut tx = s.db.begin().await?;
+    let project_id: i64 = sqlx::query_scalar!(
+        "SELECT id FROM projects WHERE client_token_hash = $1",
+        &token::hash(&token),
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(not_found)?;
+    respond_round(&mut tx, project_id, round_id, validated).await?;
+    tx.commit().await?;
+    view(&s, project_id).await
 }

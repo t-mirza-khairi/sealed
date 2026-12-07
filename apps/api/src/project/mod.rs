@@ -42,6 +42,10 @@ pub fn router() -> Router<AppState> {
             "/api/projects/{id}/milestones/{milestone_id}/submit",
             post(milestone::submit),
         )
+        .route(
+            "/api/projects/{id}/revision-rounds/{round_id}/confirm",
+            post(freelancer::confirm_revision_round),
+        )
         .route("/api/p/{token}", get(client::get))
         .route("/api/p/{token}/contract/approve", post(client::approve))
         .route(
@@ -51,6 +55,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/p/{token}/milestones/{milestone_id}/revision-rounds",
             post(client::create_revision_round),
+        )
+        .route(
+            "/api/p/{token}/revision-rounds/{round_id}/respond",
+            post(client::respond_revision_round),
         )
 }
 

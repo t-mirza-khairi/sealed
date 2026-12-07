@@ -37,6 +37,28 @@ pub struct MilestoneView<R> {
     selected_file_id: Option<i64>,
     invoices: Vec<InvoiceView>,
     revision_rounds: Vec<R>,
+    addendums: Vec<AddendumView>,
+}
+
+#[derive(Serialize)]
+pub struct AddendumItemView {
+    pub kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_id: Option<i64>,
+    pub description: String,
+    pub amount: i64,
+}
+
+#[derive(Serialize)]
+pub struct AddendumView {
+    pub id: i64,
+    #[serde(skip)]
+    pub milestone_id: i64,
+    pub round_id: i64,
+    pub invoice_id: i64,
+    pub total_amount: i64,
+    pub items: Vec<AddendumItemView>,
+    pub created_at: String,
 }
 
 /// Tagihan; Sealed tidak memegang dana, Tagihan hanya `unpaid` atau `paid`.
@@ -45,6 +67,8 @@ pub struct InvoiceView {
     id: i64,
     #[serde(skip)]
     milestone_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    addendum_id: Option<i64>,
     amount: i64,
     /// `unpaid` atau `paid`.
     status: String,
@@ -125,13 +149,14 @@ async fn list_with_rounds<R>(
     .await?;
     let mut invoices = sqlx::query_as!(
         InvoiceView,
-        "SELECT i.id, i.milestone_id, i.amount, i.status
+        "SELECT i.id, i.milestone_id, i.addendum_id, i.amount, i.status
          FROM invoices i JOIN milestones m ON m.id = i.milestone_id
          WHERE m.project_id = $1 ORDER BY i.id",
         project_id,
     )
     .fetch_all(&s.db)
     .await?;
+    let mut addendums = list_addendums(&s.db, project_id).await?;
     let mut out = Vec::with_capacity(milestones.len());
     for m in milestones {
         let mut views = Vec::new();
@@ -145,6 +170,9 @@ async fn list_with_rounds<R>(
         let (mine_rounds, rest_rounds): (Vec<_>, Vec<_>) =
             rounds.into_iter().partition(|r| r.milestone_id == m.id);
         rounds = rest_rounds;
+        let (mine_addendums, rest_addendums): (Vec<_>, Vec<_>) =
+            addendums.into_iter().partition(|a| a.milestone_id == m.id);
+        addendums = rest_addendums;
         out.push(MilestoneView {
             id: m.id,
             title: m.title,
@@ -154,6 +182,70 @@ async fn list_with_rounds<R>(
             selected_file_id: m.selected_file_id,
             invoices: mine_inv,
             revision_rounds: mine_rounds.into_iter().map(|r| r.round).collect(),
+            addendums: mine_addendums,
+        });
+    }
+    Ok(out)
+}
+
+pub async fn list_addendums(
+    db: &sqlx::PgPool,
+    project_id: i64,
+) -> Result<Vec<AddendumView>, ApiError> {
+    let addendums = sqlx::query!(
+        r#"SELECT a.id, a.milestone_id, a.round_id, a.total_amount,
+                  a.includes_extra_round, a.extra_round_price,
+                  i.id AS invoice_id,
+                  to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
+           FROM addendums a
+           JOIN invoices i ON i.addendum_id = a.id
+           WHERE a.project_id = $1
+           ORDER BY a.id"#,
+        project_id,
+    )
+    .fetch_all(db)
+    .await?;
+    if addendums.is_empty() {
+        return Ok(Vec::new());
+    }
+    let scope_items = sqlx::query!(
+        r#"SELECT si.round_id, si.id, si.comment, si.final_price
+           FROM scope_items si
+           JOIN addendums a ON a.round_id = si.round_id
+           WHERE a.project_id = $1 AND si.final_label = 'out_of_scope' AND si.status = 'approved'
+           ORDER BY si.id"#,
+        project_id,
+    )
+    .fetch_all(db)
+    .await?;
+    let mut out = Vec::with_capacity(addendums.len());
+    for a in addendums {
+        let mut items: Vec<AddendumItemView> = scope_items
+            .iter()
+            .filter(|si| si.round_id == a.round_id)
+            .map(|si| AddendumItemView {
+                kind: "scope_item".into(),
+                item_id: Some(si.id),
+                description: si.comment.clone(),
+                amount: si.final_price.unwrap_or(0),
+            })
+            .collect();
+        if a.includes_extra_round {
+            items.push(AddendumItemView {
+                kind: "extra_round".into(),
+                item_id: None,
+                description: "Putaran revisi tambahan".into(),
+                amount: a.extra_round_price.unwrap_or(0),
+            });
+        }
+        out.push(AddendumView {
+            id: a.id,
+            milestone_id: a.milestone_id,
+            round_id: a.round_id,
+            invoice_id: a.invoice_id,
+            total_amount: a.total_amount,
+            items,
+            created_at: a.created_at,
         });
     }
     Ok(out)

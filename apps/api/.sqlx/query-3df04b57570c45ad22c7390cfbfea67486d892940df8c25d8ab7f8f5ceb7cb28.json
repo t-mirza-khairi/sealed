@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.id, a.milestone_id, a.round_id, a.total_amount,\n                  a.includes_extra_round, a.extra_round_price,\n                  i.id AS invoice_id,\n                  to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM addendums a\n           JOIN invoices i ON i.addendum_id = a.id\n           WHERE a.project_id = $1\n           ORDER BY a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "milestone_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "round_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_amount",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "includes_extra_round",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "extra_round_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "invoice_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "3df04b57570c45ad22c7390cfbfea67486d892940df8c25d8ab7f8f5ceb7cb28"
+}

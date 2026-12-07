@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, milestone_id, status, used_quota, extra_round_price, extra_round_status, ai_note\n         FROM revision_rounds WHERE project_id = $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "milestone_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "used_quota",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "extra_round_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "extra_round_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "ai_note",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3f1b7a9e7c4bc3a6b0176abae954f743bf8451ffd1478c78e55ba7ded5c85026"
+}
