@@ -1,0 +1,14 @@
+{$DEPLOY_DOMAIN} {
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+s3.{$DEPLOY_DOMAIN} {
+	# Host diteruskan apa adanya karena signature SigV4 presigned URL mengikat host publik (ADR-0002).
+	reverse_proxy garage:3900
+}
