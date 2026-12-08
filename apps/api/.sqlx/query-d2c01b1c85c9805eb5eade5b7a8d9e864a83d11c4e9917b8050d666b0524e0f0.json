@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revision_quota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "extra_revision_price",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d2c01b1c85c9805eb5eade5b7a8d9e864a83d11c4e9917b8050d666b0524e0f0"
+}

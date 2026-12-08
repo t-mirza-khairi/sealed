@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE milestones SET pending_addendum_upload = false WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c3e394edbc2b9fcb81408ce2085ebaf04e2ffc87cc1ddd1f446d9804a4806464"
+}

@@ -8,10 +8,14 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
+use sqlx::PgConnection;
 
 use super::{
     load, milestone, required,
-    revision::{create_round, CreateRevisionRoundBody},
+    revision::{
+        create_round, has_active_round, respond_round, CreateRevisionRoundBody,
+        RespondRevisionRoundBody,
+    },
     Project,
 };
 use crate::{
@@ -21,6 +25,16 @@ use crate::{
 
 fn not_found() -> ApiError {
     ApiError(StatusCode::NOT_FOUND, "Link proyek tidak ditemukan.")
+}
+
+async fn project_id_by_token(conn: &mut PgConnection, token: &str) -> Result<i64, ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM projects WHERE client_token_hash = $1",
+        &token::hash(token),
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(not_found)
 }
 
 pub async fn get(
@@ -129,13 +143,7 @@ pub async fn approve_milestone(
 ) -> Result<Json<Value>, ApiError> {
     let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
     let mut tx = s.db.begin().await?;
-    let project_id: i64 = sqlx::query_scalar!(
-        "SELECT id FROM projects WHERE client_token_hash = $1",
-        &token::hash(&token),
-    )
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or_else(not_found)?;
+    let project_id = project_id_by_token(&mut tx, &token).await?;
     // Kunci baris ini satu-satunya penjaga Tagihan ganda: `invoices` sengaja tanpa UNIQUE
     // (milestone_id) karena Tagihan Addendum nanti menempel ke Milestone yang sama.
     let milestone = sqlx::query!(
@@ -156,6 +164,12 @@ pub async fn approve_milestone(
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Milestone hanya bisa disetujui setelah dikirim Freelancer dan belum disetujui.",
+        ));
+    }
+    if has_active_round(&mut tx, milestone_id).await? {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
         ));
     }
     match (milestone.is_concept, b.selected_file_id) {
@@ -211,13 +225,7 @@ pub async fn create_revision_round(
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let validated = b.validate()?;
     let mut tx = s.db.begin().await?;
-    let project_id: i64 = sqlx::query_scalar!(
-        "SELECT id FROM projects WHERE client_token_hash = $1",
-        &token::hash(&token),
-    )
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or_else(not_found)?;
+    let project_id = project_id_by_token(&mut tx, &token).await?;
     let round_id = create_round(&mut tx, project_id, milestone_id, validated).await?;
     tx.commit().await?;
     let resp = view(&s, project_id).await?;
@@ -227,4 +235,18 @@ pub async fn create_revision_round(
         round_id,
     ));
     Ok((StatusCode::CREATED, resp))
+}
+
+/// Klien menyetujui atau menolak tiap Permintaan `out_of_scope` dan biaya Putaran tambahan (langkah 11).
+pub async fn respond_revision_round(
+    State(s): State<AppState>,
+    Path((token, round_id)): Path<(String, i64)>,
+    JsonBody(b): JsonBody<RespondRevisionRoundBody>,
+) -> Result<Json<Value>, ApiError> {
+    let validated = b.validate()?;
+    let mut tx = s.db.begin().await?;
+    let project_id = project_id_by_token(&mut tx, &token).await?;
+    respond_round(&mut tx, project_id, round_id, validated).await?;
+    tx.commit().await?;
+    view(&s, project_id).await
 }

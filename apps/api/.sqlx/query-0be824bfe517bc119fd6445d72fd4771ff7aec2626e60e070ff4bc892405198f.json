@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT si.round_id, si.id, si.comment, si.final_price\n           FROM scope_items si\n           JOIN addendums a ON a.round_id = si.round_id\n           WHERE a.project_id = $1 AND si.final_label = 'out_of_scope' AND si.status = 'approved'\n           ORDER BY si.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "round_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "comment",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "final_price",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "0be824bfe517bc119fd6445d72fd4771ff7aec2626e60e070ff4bc892405198f"
+}

@@ -8,6 +8,8 @@ use sqlx::{PgConnection, Postgres, Transaction};
 pub const CONTRACT_APPROVED: &str = "contract_approved";
 pub const FILE_UPLOADED: &str = "file_uploaded";
 pub const REVISION_ROUND_SENT: &str = "revision_round_sent";
+pub const REVISION_LABELS_CONFIRMED: &str = "revision_labels_confirmed";
+pub const ADDENDUM_RESPONDED: &str = "addendum_responded";
 
 /// `sha256(prev_hash || kind || payload_json || created_at)`; peristiwa pertama memakai prev_hash kosong.
 pub fn hash(prev_hash: &[u8], kind: &str, payload_json: &str, created_at: &str) -> Vec<u8> {

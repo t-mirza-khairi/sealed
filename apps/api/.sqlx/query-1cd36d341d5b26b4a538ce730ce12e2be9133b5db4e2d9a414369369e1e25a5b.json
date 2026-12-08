@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status, extra_round_price, extra_round_status\n         FROM revision_rounds WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "extra_round_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "extra_round_status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "1cd36d341d5b26b4a538ce730ce12e2be9133b5db4e2d9a414369369e1e25a5b"
+}
