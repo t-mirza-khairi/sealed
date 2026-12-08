@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use sealed_api::{
     llm::{FakeLlm, GeminiLlm, LlmClient},
-    payment::FakePayment,
+    payment::{FakePayment, MidtransPayment, PaymentGateway, Qris},
     AppState, Config,
 };
 
@@ -16,6 +16,19 @@ async fn main() -> anyhow::Result<()> {
         Some(g) => Arc::new(g),
         None => Arc::new(FakeLlm::default()),
     };
+    let payment: Arc<dyn PaymentGateway> = match MidtransPayment::from_config(&cfg) {
+        Some(m) => Arc::new(m),
+        None => {
+            let fake = FakePayment::default();
+            if cfg.payment_mode.is_sandbox() {
+                // shortcut: bila MIDTRANS_SERVER_KEY kosong di mode sandbox lokal, pakai URL QRIS tiruan agar alur tetap jalan.
+                fake.set(Some(Qris {
+                    qr_url: "https://api.sandbox.midtrans.com/v2/qris/sandbox-demo/qr-code".into(),
+                }));
+            }
+            Arc::new(fake)
+        }
+    };
     let state = AppState {
         db,
         s3: sealed_api::s3_client(&cfg, &cfg.s3_endpoint),
@@ -24,8 +37,9 @@ async fn main() -> anyhow::Result<()> {
         link_token_key: cfg.link_token_key,
         llm,
         llm_timeout: Duration::from_secs(15),
-        // shortcut: tanpa QRIS sampai tiket Tagihan; client LLM memakai jalur cadangan bila GEMINI_API_KEY kosong.
-        payment: Arc::new(FakePayment::default()),
+        payment,
+        payment_mode: cfg.payment_mode,
+        midtrans_server_key: cfg.midtrans_server_key.clone(),
     };
     let addr = std::env::var("API_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;

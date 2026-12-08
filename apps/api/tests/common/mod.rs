@@ -12,7 +12,11 @@ use axum::{
     Router,
 };
 use http_body_util::BodyExt;
-use sealed_api::{llm::FakeLlm, payment::FakePayment, AppState, Config};
+use sealed_api::{
+    llm::FakeLlm,
+    payment::{FakePayment, PaymentMode},
+    AppState, Config,
+};
 use serde_json::Value;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tower::ServiceExt;
@@ -32,6 +36,8 @@ pub async fn app() -> TestApp {
 pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
     sealed_api::load_env();
     let mut cfg = Config::from_env().expect("env tidak lengkap; salin .env.example ke .env");
+    cfg.payment_mode = PaymentMode::Sandbox;
+    cfg.midtrans_server_key = "SB-Mid-server-test-key".into();
     modify(&mut cfg);
     let llm = Arc::new(FakeLlm::default());
     let payment = Arc::new(FakePayment::default());
@@ -46,6 +52,8 @@ pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
         llm: llm.clone(),
         llm_timeout: Duration::from_secs(15),
         payment: payment.clone(),
+        payment_mode: cfg.payment_mode,
+        midtrans_server_key: cfg.midtrans_server_key.clone(),
     };
     TestApp {
         state,

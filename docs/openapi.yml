@@ -430,6 +430,84 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/p/{token}/milestones/{milestone_id}/payments:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Klien]
+      summary: Buat QRIS Pembayaran untuk Tagihan belum lunas pada satu Milestone
+      description: |
+        Mengunci nominal dan mengikat semua Tagihan `unpaid` di Milestone (termasuk Addendum yang
+        menempel) yang belum terikat QR `pending`. Bila semua Tagihan belum lunas sudah terikat QR
+        `pending`, mengembalikan 200 dengan QR aktif yang sama.
+      responses:
+        "200":
+          description: QRIS aktif sudah ada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "201":
+          description: Pembayaran QRIS baru dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502":
+          description: Gateway Pembayaran gagal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/p/{token}/payments/{payment_id}/simulate:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/PaymentId"
+    post:
+      tags: [Klien]
+      summary: Simulasikan bayar (khusus PAYMENT_MODE=sandbox)
+      description: |
+        Hanya tersedia saat `PAYMENT_MODE=sandbox`. Memanggil fungsi pelunasan yang sama dengan
+        webhook Midtrans dan mencatat `"Tagihan lunas"` ke Paket Bukti.
+      responses:
+        "200":
+          description: Pembayaran lunas (atau sudah lunas)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/payments/midtrans/webhook:
+    post:
+      tags: [Sistem]
+      summary: Webhook notifikasi Midtrans
+      description: |
+        Memverifikasi `signature_key` (SHA512 dari `order_id + status_code + gross_amount + server_key`)
+        dan nominal. Idempoten terhadap notifikasi ganda.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MidtransWebhookBody" }
+      responses:
+        "200":
+          description: Notifikasi diproses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Signature notifikasi tidak valid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
 components:
   securitySchemes:
     session:
@@ -454,6 +532,11 @@ components:
       in: path
       required: true
       description: "`MilestoneView.id`, bukan indeks `contract.milestones`"
+      schema: { type: integer, format: int64 }
+    PaymentId:
+      name: payment_id
+      in: path
+      required: true
       schema: { type: integer, format: int64 }
     RoundId:
       name: round_id
@@ -656,15 +739,16 @@ components:
       allOf:
         - $ref: "#/components/schemas/Project"
         - type: object
-          required: [milestones]
+          required: [payment_mode, milestones]
           properties:
+            payment_mode: { $ref: "#/components/schemas/PaymentMode" }
             milestones:
               type: array
               items: { $ref: "#/components/schemas/MilestoneViewClient" }
 
     MilestoneBase:
       type: object
-      required: [id, title, percent, status, files, selected_file_id, invoices, addendums]
+      required: [id, title, percent, status, files, selected_file_id, invoices, payments, addendums]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
@@ -681,6 +765,9 @@ components:
           type: array
           description: Kosong sampai Milestone atau Addendum disetujui.
           items: { $ref: "#/components/schemas/InvoiceView" }
+        payments:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentView" }
         addendums:
           type: array
           items: { $ref: "#/components/schemas/AddendumView" }
@@ -835,6 +922,35 @@ components:
         addendum_id: { type: integer, format: int64 }
         amount: { type: integer, format: int64, description: Rupiah }
         status: { type: string, enum: [unpaid, paid] }
+
+    PaymentMode:
+      type: string
+      enum: [sandbox, production]
+
+    PaymentView:
+      type: object
+      required: [id, order_id, amount, qr_url, status, invoice_ids, paid_at]
+      properties:
+        id: { type: integer, format: int64 }
+        order_id: { type: string }
+        amount: { type: integer, format: int64, description: "Rupiah, terkunci saat QR dibuat" }
+        qr_url: { type: string, format: uri }
+        status: { type: string, enum: [pending, paid] }
+        invoice_ids:
+          type: array
+          items: { type: integer, format: int64 }
+        paid_at: { type: [string, "null"], format: date-time }
+
+    MidtransWebhookBody:
+      type: object
+      required: [order_id, status_code, gross_amount, signature_key, transaction_status]
+      properties:
+        order_id: { type: string }
+        status_code: { type: string }
+        gross_amount: { type: string }
+        signature_key: { type: string }
+        transaction_status: { type: string }
+        fraud_status: { type: [string, "null"] }
 
     ApproveMilestoneBody:
       type: object

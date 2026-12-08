@@ -36,8 +36,23 @@ pub struct MilestoneView<R> {
     /// Gambar yang dipilih Klien saat menyetujui Milestone konsep.
     selected_file_id: Option<i64>,
     invoices: Vec<InvoiceView>,
+    payments: Vec<PaymentView>,
     revision_rounds: Vec<R>,
     addendums: Vec<AddendumView>,
+}
+
+#[derive(Serialize)]
+pub struct PaymentView {
+    pub id: i64,
+    #[serde(skip)]
+    pub milestone_id: i64,
+    pub order_id: String,
+    pub amount: i64,
+    pub qr_url: String,
+    /// `pending` atau `paid`.
+    pub status: String,
+    pub invoice_ids: Vec<i64>,
+    pub paid_at: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -156,6 +171,7 @@ async fn list_with_rounds<R>(
     )
     .fetch_all(&s.db)
     .await?;
+    let mut payments = list_payments(&s.db, project_id).await?;
     let mut addendums = list_addendums(&s.db, project_id).await?;
     let mut out = Vec::with_capacity(milestones.len());
     for m in milestones {
@@ -167,6 +183,8 @@ async fn list_with_rounds<R>(
         }
         let (mine_inv, rest_inv) = invoices.into_iter().partition(|i| i.milestone_id == m.id);
         invoices = rest_inv;
+        let (mine_pay, rest_pay) = payments.into_iter().partition(|p| p.milestone_id == m.id);
+        payments = rest_pay;
         let (mine_rounds, rest_rounds): (Vec<_>, Vec<_>) =
             rounds.into_iter().partition(|r| r.milestone_id == m.id);
         rounds = rest_rounds;
@@ -181,11 +199,61 @@ async fn list_with_rounds<R>(
             files: views,
             selected_file_id: m.selected_file_id,
             invoices: mine_inv,
+            payments: mine_pay,
             revision_rounds: mine_rounds.into_iter().map(|r| r.round).collect(),
             addendums: mine_addendums,
         });
     }
     Ok(out)
+}
+
+async fn list_payments(
+    db: &sqlx::PgPool,
+    project_id: i64,
+) -> Result<Vec<PaymentView>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT id, milestone_id, order_id, gross_amount, qr_url, status,
+                  to_char(paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS paid_at
+           FROM payments
+           WHERE project_id = $1
+           ORDER BY id"#,
+        project_id,
+    )
+    .fetch_all(db)
+    .await?;
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+    let links = sqlx::query!(
+        "SELECT pi.payment_id, pi.invoice_id
+         FROM payment_invoices pi
+         JOIN payments p ON p.id = pi.payment_id
+         WHERE p.project_id = $1
+         ORDER BY pi.invoice_id",
+        project_id,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let invoice_ids = links
+                .iter()
+                .filter(|l| l.payment_id == r.id)
+                .map(|l| l.invoice_id)
+                .collect();
+            PaymentView {
+                id: r.id,
+                milestone_id: r.milestone_id,
+                order_id: r.order_id,
+                amount: r.gross_amount,
+                qr_url: r.qr_url,
+                status: r.status,
+                invoice_ids,
+                paid_at: r.paid_at,
+            }
+        })
+        .collect())
 }
 
 pub async fn list_addendums(

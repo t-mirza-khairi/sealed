@@ -60,6 +60,14 @@ pub fn router() -> Router<AppState> {
             "/api/p/{token}/revision-rounds/{round_id}/respond",
             post(client::respond_revision_round),
         )
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/payments",
+            post(client::create_payment),
+        )
+        .route(
+            "/api/p/{token}/payments/{payment_id}/simulate",
+            post(client::simulate_payment),
+        )
 }
 
 /// 8 butir scope Kontrak (dokumen desain bagian 8).
