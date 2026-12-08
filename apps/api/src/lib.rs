@@ -16,7 +16,10 @@ use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
-use crate::{llm::LlmClient, payment::PaymentGateway};
+use crate::{
+    llm::LlmClient,
+    payment::{PaymentGateway, PaymentMode},
+};
 
 pub struct Config {
     pub database_url: String,
@@ -28,6 +31,8 @@ pub struct Config {
     pub s3_bucket: String,
     /// Kunci ChaCha20-Poly1305 untuk token link proyek yang disimpan terenkripsi.
     pub link_token_key: [u8; 32],
+    pub payment_mode: PaymentMode,
+    pub midtrans_server_key: String,
 }
 
 impl Config {
@@ -48,6 +53,13 @@ impl Config {
                     _ => anyhow::bail!("LINK_TOKEN_KEY harus 32 byte dalam base64"),
                 }
             },
+            payment_mode: PaymentMode::parse(
+                &std::env::var("PAYMENT_MODE").unwrap_or_default(),
+            )?,
+            midtrans_server_key: std::env::var("MIDTRANS_SERVER_KEY")
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
         })
     }
 }
@@ -103,6 +115,8 @@ pub struct AppState {
     pub llm: Arc<dyn LlmClient>,
     pub llm_timeout: Duration,
     pub payment: Arc<dyn PaymentGateway>,
+    pub payment_mode: PaymentMode,
+    pub midtrans_server_key: String,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -110,6 +124,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health))
         .merge(auth::router())
         .merge(project::router())
+        .merge(payment::router())
         .with_state(state)
 }
 

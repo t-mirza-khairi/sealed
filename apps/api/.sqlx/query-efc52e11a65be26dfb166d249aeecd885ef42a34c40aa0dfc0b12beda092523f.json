@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoices\n         SET status = 'paid'\n         WHERE id IN (SELECT invoice_id FROM payment_invoices WHERE payment_id = $1)\n           AND status = 'unpaid'\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "efc52e11a65be26dfb166d249aeecd885ef42a34c40aa0dfc0b12beda092523f"
+}

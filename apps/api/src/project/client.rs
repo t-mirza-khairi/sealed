@@ -62,6 +62,7 @@ pub async fn get(
 async fn view(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
     let project = load(&mut *s.db.acquire().await?, id).await?;
     let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
+    body["payment_mode"] = json!(s.payment_mode.as_str());
     body["milestones"] = json!(milestone::list_client(s, id).await?);
     Ok(Json(body))
 }
@@ -247,6 +248,181 @@ pub async fn respond_revision_round(
     let mut tx = s.db.begin().await?;
     let project_id = project_id_by_token(&mut tx, &token).await?;
     respond_round(&mut tx, project_id, round_id, validated).await?;
+    tx.commit().await?;
+    view(&s, project_id).await
+}
+
+/// Klien membuat satu Pembayaran QRIS untuk seluruh Tagihan belum lunas di satu Milestone
+/// yang belum terikat QR pending; nominal dikunci saat QR dibuat.
+pub async fn create_payment(
+    State(s): State<AppState>,
+    Path((token, milestone_id)): Path<(String, i64)>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let project_id = project_id_by_token(&mut *s.db.acquire().await?, &token).await?;
+    let exists: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM milestones WHERE id = $1 AND project_id = $2) AS "exists!""#,
+        milestone_id,
+        project_id,
+    )
+    .fetch_one(&s.db)
+    .await?;
+    if !exists {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Milestone tidak ditemukan.",
+        ));
+    }
+
+    let candidate_invoices = sqlx::query!(
+        "SELECT i.id, i.amount
+         FROM invoices i
+         WHERE i.milestone_id = $1
+           AND i.status = 'unpaid'
+           AND NOT EXISTS (
+               SELECT 1 FROM payment_invoices pi
+               JOIN payments p ON p.id = pi.payment_id
+               WHERE pi.invoice_id = i.id AND p.status = 'pending'
+           )
+         ORDER BY i.id",
+        milestone_id,
+    )
+    .fetch_all(&s.db)
+    .await?;
+
+    if candidate_invoices.is_empty() {
+        let has_pending: bool = sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM payments WHERE milestone_id = $1 AND status = 'pending'
+               ) AS "exists!""#,
+            milestone_id,
+        )
+        .fetch_one(&s.db)
+        .await?;
+        if has_pending {
+            return Ok((StatusCode::OK, view(&s, project_id).await?));
+        }
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Tidak ada Tagihan yang perlu dibayar untuk Milestone ini.",
+        ));
+    }
+
+    let gross_amount: i64 = candidate_invoices.iter().map(|i| i.amount).sum();
+    if gross_amount <= 0 {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Nominal Tagihan tidak valid untuk Pembayaran QRIS.",
+        ));
+    }
+
+    let candidate_ids: Vec<i64> = candidate_invoices.iter().map(|i| i.id).collect();
+    let suffix: String = token::new().chars().take(12).collect();
+    let order_id = format!("sealed-{milestone_id}-{suffix}");
+    let qris = s
+        .payment
+        .create_qris(&order_id, gross_amount)
+        .await
+        .map_err(|e| {
+            eprintln!("create_qris {order_id}: {e}");
+            ApiError(
+                StatusCode::BAD_GATEWAY,
+                "Gagal membuat QRIS Pembayaran, coba lagi.",
+            )
+        })?;
+
+    let mut tx = s.db.begin().await?;
+    sqlx::query!(
+        "SELECT id FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+        milestone_id,
+        project_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let still_payable = sqlx::query!(
+        "SELECT i.id, i.amount
+         FROM invoices i
+         WHERE i.milestone_id = $1
+           AND i.id = ANY($2)
+           AND i.status = 'unpaid'
+           AND NOT EXISTS (
+               SELECT 1 FROM payment_invoices pi
+               JOIN payments p ON p.id = pi.payment_id
+               WHERE pi.invoice_id = i.id AND p.status = 'pending'
+           )
+         ORDER BY i.id",
+        milestone_id,
+        &candidate_ids,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+
+    if still_payable.is_empty() {
+        tx.rollback().await?;
+        return Ok((StatusCode::OK, view(&s, project_id).await?));
+    }
+    let locked_amount: i64 = still_payable.iter().map(|i| i.amount).sum();
+    if locked_amount != gross_amount {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Status Tagihan berubah saat membuat QRIS, silakan coba lagi.",
+        ));
+    }
+
+    let payment_id: i64 = sqlx::query_scalar!(
+        "INSERT INTO payments (project_id, milestone_id, order_id, gross_amount, qr_url)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        project_id,
+        milestone_id,
+        &order_id,
+        gross_amount,
+        &qris.qr_url,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    for inv in still_payable {
+        sqlx::query!(
+            "INSERT INTO payment_invoices (payment_id, invoice_id) VALUES ($1, $2)",
+            payment_id,
+            inv.id,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+
+    Ok((StatusCode::CREATED, view(&s, project_id).await?))
+}
+
+/// "Simulasikan bayar" khusus `PAYMENT_MODE=sandbox`; memanggil fungsi pelunasan yang sama dengan webhook.
+pub async fn simulate_payment(
+    State(s): State<AppState>,
+    Path((token, payment_id)): Path<(String, i64)>,
+) -> Result<Json<Value>, ApiError> {
+    if !s.payment_mode.is_sandbox() {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Simulasi Pembayaran hanya tersedia di mode sandbox.",
+        ));
+    }
+    let mut tx = s.db.begin().await?;
+    let project_id = project_id_by_token(&mut tx, &token).await?;
+    let owned: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM payments WHERE id = $1 AND project_id = $2
+           ) AS "exists!""#,
+        payment_id,
+        project_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !owned {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Pembayaran tidak ditemukan.",
+        ));
+    }
+    crate::payment::settle_payment(&mut tx, payment_id, "simulate_pay").await?;
     tx.commit().await?;
     view(&s, project_id).await
 }
