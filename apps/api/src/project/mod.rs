@@ -1,7 +1,7 @@
 //! Proyek dan Kontraknya. Freelancer bekerja lewat `/api/projects/*` dengan sesi login;
 //! Klien hanya lewat `/api/p/{token}` (ADR-0004).
 
-pub use revision::recover_awaiting_revision_rounds;
+pub use scope_guard::recover_awaiting_revision_rounds;
 
 mod client;
 mod defaults;
@@ -9,6 +9,8 @@ mod freelancer;
 mod link;
 mod milestone;
 mod revision;
+mod scope_guard;
+mod snapshot;
 
 use axum::{
     extract::DefaultBodyLimit,
