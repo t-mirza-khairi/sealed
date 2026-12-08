@@ -252,6 +252,36 @@ pub async fn respond_revision_round(
     view(&s, project_id).await
 }
 
+struct PayableInvoice {
+    id: i64,
+    amount: i64,
+}
+
+async fn payable_invoices(
+    conn: &mut PgConnection,
+    milestone_id: i64,
+    only_ids: Option<&[i64]>,
+) -> Result<Vec<PayableInvoice>, sqlx::Error> {
+    sqlx::query_as!(
+        PayableInvoice,
+        "SELECT i.id, i.amount
+         FROM invoices i
+         WHERE i.milestone_id = $1
+           AND ($2::bigint[] IS NULL OR i.id = ANY($2))
+           AND i.status = 'unpaid'
+           AND NOT EXISTS (
+               SELECT 1 FROM payment_invoices pi
+               JOIN payments p ON p.id = pi.payment_id
+               WHERE pi.invoice_id = i.id AND p.status = 'pending'
+           )
+         ORDER BY i.id",
+        milestone_id,
+        only_ids,
+    )
+    .fetch_all(&mut *conn)
+    .await
+}
+
 /// Klien membuat satu Pembayaran QRIS untuk seluruh Tagihan belum lunas di satu Milestone
 /// yang belum terikat QR pending; nominal dikunci saat QR dibuat.
 pub async fn create_payment(
@@ -273,21 +303,8 @@ pub async fn create_payment(
         ));
     }
 
-    let candidate_invoices = sqlx::query!(
-        "SELECT i.id, i.amount
-         FROM invoices i
-         WHERE i.milestone_id = $1
-           AND i.status = 'unpaid'
-           AND NOT EXISTS (
-               SELECT 1 FROM payment_invoices pi
-               JOIN payments p ON p.id = pi.payment_id
-               WHERE pi.invoice_id = i.id AND p.status = 'pending'
-           )
-         ORDER BY i.id",
-        milestone_id,
-    )
-    .fetch_all(&s.db)
-    .await?;
+    let candidate_invoices =
+        payable_invoices(&mut *s.db.acquire().await?, milestone_id, None).await?;
 
     if candidate_invoices.is_empty() {
         let has_pending: bool = sqlx::query_scalar!(
@@ -339,23 +356,7 @@ pub async fn create_payment(
     .fetch_one(&mut *tx)
     .await?;
 
-    let still_payable = sqlx::query!(
-        "SELECT i.id, i.amount
-         FROM invoices i
-         WHERE i.milestone_id = $1
-           AND i.id = ANY($2)
-           AND i.status = 'unpaid'
-           AND NOT EXISTS (
-               SELECT 1 FROM payment_invoices pi
-               JOIN payments p ON p.id = pi.payment_id
-               WHERE pi.invoice_id = i.id AND p.status = 'pending'
-           )
-         ORDER BY i.id",
-        milestone_id,
-        &candidate_ids,
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    let still_payable = payable_invoices(&mut tx, milestone_id, Some(&candidate_ids)).await?;
 
     if still_payable.is_empty() {
         tx.rollback().await?;

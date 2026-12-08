@@ -12,7 +12,7 @@ Mode lokal memakai nilai contoh di `.env.example` (`.env` opsional).
 
 ## Pembayaran QRIS (Sandbox & model produksi)
 
-- **Mode sandbox (`PAYMENT_MODE=sandbox`):** Seluruh Pembayaran memakai satu akun sandbox Midtrans Core API (`payment_type: qris`) karena mode produksi membutuhkan verifikasi merchant. Halaman tagihan Klien menampilkan label `"Mode uji (sandbox), tidak ada uang sungguhan"` serta tombol `"Simulasikan bayar"` yang memanggil fungsi pelunasan yang sama dengan webhook Midtrans.
+- **Mode sandbox (`PAYMENT_MODE=sandbox`):** Seluruh Pembayaran memakai satu akun sandbox Midtrans Core API (`payment_type: qris`) karena mode produksi membutuhkan verifikasi merchant. Halaman Tagihan Klien menampilkan label `"Mode uji (sandbox), tidak ada uang sungguhan"` serta tombol `"Simulasikan bayar"` yang memanggil fungsi pelunasan yang sama dengan webhook Midtrans.
 - **Model produksi (`PAYMENT_MODE=production`):** Tombol `"Simulasikan bayar"` ditiadakan dan pelunasan hanya terjadi lewat webhook Midtrans yang terverifikasi `signature_key`. Pada rilis produksi penuh, Pembayaran memakai model sub-akun atau split per Freelancer sehingga dana tidak pernah singgah di rekening Sealed — Sealed hanya mencatat status Tagihan dan Pembayaran.
 
 ## Secrets GitHub Actions

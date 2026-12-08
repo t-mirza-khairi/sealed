@@ -123,7 +123,6 @@ async fn detail_json(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
         ApiError::internal()
     })?;
     let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
-    body["payment_mode"] = serde_json::json!(s.payment_mode.as_str());
     body["milestones"] = serde_json::json!(milestone::list_freelancer(s, id).await?);
     Ok(Json(body))
 }

@@ -207,7 +207,7 @@ Sukses 201: `Project & { client_link: string }`.
 
 ### `GET /api/projects/{id}`
 
-Sukses 200: `Project & { client_link: string; payment_mode: PaymentMode; milestones: MilestoneView[] }`.
+Sukses 200: `Project & { client_link: string; milestones: MilestoneView[] }`.
 
 ### `PUT /api/projects/{id}/contract`
 
@@ -367,7 +367,7 @@ Khusus `PAYMENT_MODE=sandbox`: melunasi Pembayaran dan Tagihan yang terikat pada
 
 ### `POST /api/payments/midtrans/webhook`
 
-Menerima notifikasi status transaksi dari Midtrans. Memverifikasi `signature_key` (`SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)`) dan kecocokan nominal. Idempoten: notifikasi ganda tidak melunasi ulang dan tidak menulis duplikat `"Tagihan lunas"` ke Paket Bukti.
+Menerima notifikasi pelunasan dari Midtrans. Memverifikasi `signature_key` (`SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)`) dan kecocokan nominal. Idempoten: notifikasi ganda tidak melunasi ulang dan tidak menulis duplikat `"Tagihan lunas"` ke Paket Bukti.
 
 - Sukses 200: `{ "status": "ok" }`. 400 bila nominal tidak cocok; 401 bila signature salah; 404 bila `order_id` tidak ditemukan.
 

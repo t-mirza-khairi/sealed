@@ -174,23 +174,17 @@ pub struct MidtransWebhookBody {
     pub fraud_status: Option<String>,
 }
 
-pub fn verify_midtrans_signature(
-    order_id: &str,
-    status_code: &str,
-    gross_amount: &str,
-    server_key: &str,
-    signature_key: &str,
-) -> bool {
+pub fn verify_midtrans_signature(b: &MidtransWebhookBody, server_key: &str) -> bool {
     if server_key.is_empty() {
         return false;
     }
     let mut h = Sha512::new();
-    h.update(order_id.as_bytes());
-    h.update(status_code.as_bytes());
-    h.update(gross_amount.as_bytes());
+    h.update(b.order_id.as_bytes());
+    h.update(b.status_code.as_bytes());
+    h.update(b.gross_amount.as_bytes());
     h.update(server_key.as_bytes());
     let expected: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    let actual = signature_key.trim().to_ascii_lowercase();
+    let actual = b.signature_key.trim().to_ascii_lowercase();
     let (a, b) = (expected.as_bytes(), actual.as_bytes());
     a.len() == b.len()
         && a.iter()
@@ -273,13 +267,7 @@ async fn midtrans_webhook(
     State(s): State<AppState>,
     JsonBody(b): JsonBody<MidtransWebhookBody>,
 ) -> Result<Json<Value>, ApiError> {
-    if !verify_midtrans_signature(
-        &b.order_id,
-        &b.status_code,
-        &b.gross_amount,
-        &s.midtrans_server_key,
-        &b.signature_key,
-    ) {
+    if !verify_midtrans_signature(&b, &s.midtrans_server_key) {
         return Err(ApiError(
             StatusCode::UNAUTHORIZED,
             "Signature notifikasi tidak valid.",
@@ -305,7 +293,8 @@ async fn midtrans_webhook(
     }
 
     let is_settled = b.transaction_status == "settlement"
-        || (b.transaction_status == "capture" && b.fraud_status.as_deref() != Some("challenge"));
+        || (b.transaction_status == "capture"
+            && matches!(b.fraud_status.as_deref(), None | Some("accept")));
     if is_settled {
         let mut tx = s.db.begin().await?;
         settle_payment(&mut tx, payment.id, "midtrans_webhook").await?;
