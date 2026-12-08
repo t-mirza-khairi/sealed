@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT round_id, total_amount, includes_extra_round, extra_round_price\n         FROM addendums\n         WHERE project_id = $1\n         ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "round_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "total_amount",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "includes_extra_round",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "extra_round_price",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "1f59d74598a4436d8d4c3aa16040c9e1b6f13dd53f2c6953c337e7e39d879ade"
+}

@@ -5,12 +5,12 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use serde::Deserialize;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 
 use super::{
-    check_price, defaults, link, load, milestone, replace_milestones, required,
+    check_price, defaults, link, load, replace_milestones, required,
     revision::{confirm_round, ConfirmRevisionRoundBody},
+    snapshot::{self, FreelancerProjectView},
     Milestone, Project, Scope, MAX_PRICE,
 };
 use crate::{
@@ -44,7 +44,7 @@ pub async fn create(
     State(s): State<AppState>,
     user: CurrentUser,
     JsonBody(mut b): JsonBody<CreateBody>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<(StatusCode, Json<CreatedProjectView>), ApiError> {
     if user.role != "freelancer" {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
@@ -83,14 +83,20 @@ pub async fn create(
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
 
-    Ok((StatusCode::CREATED, with_link(project, &token)?))
+    Ok((
+        StatusCode::CREATED,
+        Json(CreatedProjectView {
+            project,
+            client_link: format!("/p/{token}"),
+        }),
+    ))
 }
 
-/// Proyek untuk Freelancer, ditambah link Klien yang bisa ia kirim ulang.
-fn with_link(project: Project, token: &str) -> Result<Json<Value>, ApiError> {
-    let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    body["client_link"] = format!("/p/{token}").into();
-    Ok(Json(body))
+#[derive(Serialize)]
+pub struct CreatedProjectView {
+    #[serde(flatten)]
+    project: Project,
+    client_link: String,
 }
 
 /// 404 bila proyek tidak ada atau bukan milik Freelancer ini.
@@ -106,7 +112,7 @@ async fn owned(s: &AppState, user: &CurrentUser, id: i64) -> Result<(), ApiError
     .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
 }
 
-async fn detail_json(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
+async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, ApiError> {
     let row = sqlx::query!(
         "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
         id,
@@ -122,18 +128,18 @@ async fn detail_json(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
         eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
         ApiError::internal()
     })?;
-    let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
-    body["milestones"] = serde_json::json!(milestone::list_freelancer(s, id).await?);
-    Ok(Json(body))
+    Ok(Json(
+        snapshot::freelancer_project(s, id, format!("/p/{token}")).await?,
+    ))
 }
 
 pub async fn get(
     State(s): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<FreelancerProjectView>, ApiError> {
     owned(&s, &user, id).await?;
-    detail_json(&s, id).await
+    detail(&s, id).await
 }
 
 /// Freelancer mengonfirmasi label final dan harga setiap Permintaan sebelum dikirim ke Klien.
@@ -142,13 +148,13 @@ pub async fn confirm_revision_round(
     user: CurrentUser,
     Path((id, round_id)): Path<(i64, i64)>,
     JsonBody(b): JsonBody<ConfirmRevisionRoundBody>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<FreelancerProjectView>, ApiError> {
     owned(&s, &user, id).await?;
     let validated = b.validate()?;
     let mut tx = s.db.begin().await?;
     confirm_round(&mut tx, id, round_id, validated).await?;
     tx.commit().await?;
-    detail_json(&s, id).await
+    detail(&s, id).await
 }
 
 #[derive(Deserialize)]

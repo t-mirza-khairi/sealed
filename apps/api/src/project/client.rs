@@ -7,15 +7,16 @@ use axum::{
     Json,
 };
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use sqlx::PgConnection;
 
 use super::{
-    load, milestone, required,
+    load, required,
     revision::{
         create_round, has_active_round, respond_round, CreateRevisionRoundBody,
         RespondRevisionRoundBody,
     },
+    snapshot::{self, ClientProjectView},
     Project,
 };
 use crate::{
@@ -40,7 +41,7 @@ async fn project_id_by_token(conn: &mut PgConnection, token: &str) -> Result<i64
 pub async fn get(
     State(s): State<AppState>,
     Path(token): Path<String>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ClientProjectView>, ApiError> {
     let row = sqlx::query!(
         "SELECT id, contract_status FROM projects WHERE client_token_hash = $1",
         &token::hash(&token),
@@ -59,12 +60,8 @@ pub async fn get(
 }
 
 /// Proyek seperti yang dilihat Klien: Kontrak dan Milestone beserta Tagihannya.
-async fn view(s: &AppState, id: i64) -> Result<Json<Value>, ApiError> {
-    let project = load(&mut *s.db.acquire().await?, id).await?;
-    let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    body["payment_mode"] = json!(s.payment_mode.as_str());
-    body["milestones"] = json!(milestone::list_client(s, id).await?);
-    Ok(Json(body))
+async fn view(s: &AppState, id: i64) -> Result<Json<ClientProjectView>, ApiError> {
+    Ok(Json(snapshot::client_project(s, id).await?))
 }
 
 #[derive(Deserialize)]
@@ -141,7 +138,7 @@ pub async fn approve_milestone(
     State(s): State<AppState>,
     Path((token, milestone_id)): Path<(String, i64)>,
     JsonBody(b): JsonBody<ApproveMilestoneBody>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ClientProjectView>, ApiError> {
     let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
     let mut tx = s.db.begin().await?;
     let project_id = project_id_by_token(&mut tx, &token).await?;
@@ -223,15 +220,17 @@ pub async fn create_revision_round(
     State(s): State<AppState>,
     Path((token, milestone_id)): Path<(String, i64)>,
     JsonBody(b): JsonBody<CreateRevisionRoundBody>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<(StatusCode, Json<ClientProjectView>), ApiError> {
     let validated = b.validate()?;
     let mut tx = s.db.begin().await?;
     let project_id = project_id_by_token(&mut tx, &token).await?;
     let round_id = create_round(&mut tx, project_id, milestone_id, validated).await?;
     tx.commit().await?;
     let resp = view(&s, project_id).await?;
-    tokio::spawn(super::revision::run_scope_guard(
-        s.clone(),
+    tokio::spawn(super::scope_guard::run(
+        s.db.clone(),
+        s.llm.clone(),
+        s.llm_timeout,
         project_id,
         round_id,
     ));
@@ -243,7 +242,7 @@ pub async fn respond_revision_round(
     State(s): State<AppState>,
     Path((token, round_id)): Path<(String, i64)>,
     JsonBody(b): JsonBody<RespondRevisionRoundBody>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ClientProjectView>, ApiError> {
     let validated = b.validate()?;
     let mut tx = s.db.begin().await?;
     let project_id = project_id_by_token(&mut tx, &token).await?;
@@ -287,7 +286,7 @@ async fn payable_invoices(
 pub async fn create_payment(
     State(s): State<AppState>,
     Path((token, milestone_id)): Path<(String, i64)>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<(StatusCode, Json<ClientProjectView>), ApiError> {
     let project_id = project_id_by_token(&mut *s.db.acquire().await?, &token).await?;
     let exists: bool = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM milestones WHERE id = $1 AND project_id = $2) AS "exists!""#,
@@ -399,7 +398,7 @@ pub async fn create_payment(
 pub async fn simulate_payment(
     State(s): State<AppState>,
     Path((token, payment_id)): Path<(String, i64)>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<ClientProjectView>, ApiError> {
     if !s.payment_mode.is_sandbox() {
         return Err(ApiError(
             StatusCode::NOT_FOUND,

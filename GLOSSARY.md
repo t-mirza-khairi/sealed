@@ -68,6 +68,10 @@ _Avoid_: order, transaksi, payment
 Status Permintaan yang tidak disetujui Klien, baik pekerjaan di luar scope maupun Permintaan dalam scope yang biaya Putaran tambahannya ditolak. Freelancer tidak wajib mengerjakannya.
 _Avoid_: dibatalkan
 
+**Penjaga Scope**:
+Penelaah berbasis AI yang memberi saran label **Dalam scope** atau **Di luar scope**, alasan, serta usulan harga untuk setiap **Permintaan** dalam **Paket Revisi** sebelum dikonfirmasi **Freelancer**.
+_Avoid_: AI guard, scope reviewer
+
 ## Bukti
 
 **Paket Bukti**:
