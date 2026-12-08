@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import styles from "./auth-form.module.css";
 
 /**
@@ -228,11 +227,6 @@ export function SealedDeskArtwork() {
             </text>
           </g>
         </svg>
-
-        <div className={styles.pillStatusUnlocked} aria-hidden="true">
-          <Check size={13} strokeWidth={2.4} className={styles.pillIcon} />
-          <span>File asli terbuka · Lunas</span>
-        </div>
       </div>
 
       <div className={styles.visualCaption}>

@@ -1,49 +1,60 @@
 /* ==========================================================================
-   Sealed — Halaman Masuk & Daftar (Figma Make v9)
-   Token warna, tipografi, bentuk, dan aturan kontras mengikuti DESIGN.md
+   Sealed — Halaman Masuk & Daftar (Light Mode, Figma frame 11:176)
    ========================================================================== */
 
 .authRoot {
+  color-scheme: light;
+
   --seal-teal: #4ad0be;
   --seal-teal-deep: #158477;
   --ai-ink: #11786c;
-  --verified-green: #3b6d11;
-  --verified-green-deep: #27500a;
   --error: #b91c1c;
   --error-bg: rgba(185, 28, 28, 0.08);
   --error-border: rgba(185, 28, 28, 0.28);
 
   --desk-bg: #f5f5f7;
-  --frame-bg: #ffffff;
+  --frame-bg: #f5f5f7;
+  --card-bg: #ffffff;
   --ink-primary: #1d1d1f;
   --ink-muted: #6e6e73;
+  --ink-tab-inactive: #48484d;
   --paper-thermal: #fbfbfd;
   --paper-border: #d2d2d7;
   --paper-edge: #e5e5ea;
 
+  --cta-bg: #4abdd0;
+  --cta-bg-hover: #3caab9;
+  --cta-bg-active: #3297a6;
+  --cta-shadow:
+    0 6px 16px -4px rgba(74, 189, 208, 0.42),
+    0 2px 5px -1px rgba(29, 29, 31, 0.08);
+  --cta-shadow-hover:
+    0 8px 18px -4px rgba(74, 189, 208, 0.5),
+    0 3px 6px -1px rgba(29, 29, 31, 0.1);
+  --tab-active-shadow:
+    0 4px 12px -2px rgba(74, 189, 208, 0.42),
+    0 1px 3px rgba(29, 29, 31, 0.08);
+
   --input-bg: #f3f4f6;
   --input-bg-hover: #eceef1;
   --input-bg-focus: #ffffff;
-  --input-placeholder: #9ca3af;
-  --input-focus-border: #158477;
-  --input-focus-halo: rgba(21, 132, 119, 0.16);
+  --input-border: #d2d2d7;
+  --input-placeholder: #76767a;
+  --input-focus-border: #4abdd0;
+  --input-focus-halo: rgba(74, 189, 208, 0.22);
+  --input-icon-bg: #dff3f0;
+  --input-icon-ink: #11786c;
 
   --arc-outer: #d9f4f0;
   --arc-mid: #98e3d9;
   --arc-inner: #4ad0be;
   --visual-desc-ink: #2c2c2e;
-  --desk-arc-bg: rgba(74, 208, 190, 0.22);
-  --desk-arc-ring-tl: rgba(74, 208, 190, 0.11);
-  --desk-arc-ring-br: rgba(74, 208, 190, 0.09);
 
   --focus-ring: #1d1d1f;
-  --frame-shadow: 0 24px 60px -28px rgba(29, 29, 31, 0.16);
-  --track-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.06);
-  --key-light-bg: radial-gradient(
-    circle at 12% 10%,
-    rgba(255, 255, 255, 0.55) 0%,
-    transparent 52%
-  );
+  --card-shadow:
+    0 12px 32px -12px rgba(29, 29, 31, 0.12),
+    0 2px 8px -2px rgba(29, 29, 31, 0.05);
+  --track-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.04);
 
   position: relative;
   min-height: 100svh;
@@ -55,175 +66,63 @@
   text-rendering: optimizeLegibility;
 }
 
-@media (prefers-color-scheme: dark) {
-  .authRoot {
-    --seal-teal: #5ee0ce;
-    --ai-ink: #4ad0be;
-    --error: #f87171;
-    --error-bg: rgba(248, 113, 113, 0.12);
-    --error-border: rgba(248, 113, 113, 0.32);
-
-    --desk-bg: #1d1d1f;
-    --frame-bg: #242426;
-    --ink-primary: #f5f5f7;
-    --ink-muted: #aaaaaa;
-    --paper-thermal: #2c2c2e;
-    --paper-border: #3d3d42;
-    --paper-edge: #323236;
-
-    --input-bg: #2e2e32;
-    --input-bg-hover: #36363b;
-    --input-bg-focus: #26262a;
-    --input-placeholder: #8e8e93;
-    --input-focus-border: #4ad0be;
-    --input-focus-halo: rgba(74, 208, 190, 0.2);
-
-    --arc-outer: rgba(74, 208, 190, 0.08);
-    --arc-mid: rgba(74, 208, 190, 0.16);
-    --arc-inner: rgba(74, 208, 190, 0.28);
-    --visual-desc-ink: #d1d1d6;
-    --desk-arc-bg: rgba(74, 208, 190, 0.07);
-    --desk-arc-ring-tl: rgba(74, 208, 190, 0.035);
-    --desk-arc-ring-br: rgba(74, 208, 190, 0.035);
-
-    --focus-ring: #f5f5f7;
-    --frame-shadow: 0 28px 68px -28px rgba(0, 0, 0, 0.65);
-    --track-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
-    --key-light-bg: radial-gradient(
-      circle at 14% 12%,
-      rgba(74, 208, 190, 0.09) 0%,
-      transparent 52%
-    );
-  }
-}
-
 /* ==========================================================================
-   Lapisan Atmosfer Meja Kerja (pointer-events: none)
+   Bingkai Utama Full-Viewport
    ========================================================================== */
-
-.deskBackdrop {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 0;
-}
-
-.deskNoise {
-  position: absolute;
-  inset: 0;
-  opacity: 0.035;
-  background-image: radial-gradient(var(--ink-primary) 0.6px, transparent 0.6px);
-  background-size: 18px 18px;
-}
-
-.deskKeyLight {
-  position: absolute;
-  inset: 0;
-  background: var(--key-light-bg);
-}
-
-.deskArc {
-  position: absolute;
-  border-radius: 50%;
-  background: var(--desk-arc-bg);
-}
-
-.deskArcTl {
-  width: 480px;
-  height: 480px;
-  top: -190px;
-  left: -170px;
-  box-shadow: 0 0 0 84px var(--desk-arc-ring-tl);
-}
-
-.deskArcBr {
-  width: 420px;
-  height: 420px;
-  bottom: -210px;
-  right: -130px;
-  box-shadow: 0 0 0 72px var(--desk-arc-ring-br);
-}
-
-/* ==========================================================================
-   Shell & Bingkai Utama
-   ========================================================================== */
-
-.pageShell {
-  position: relative;
-  z-index: 1;
-  min-height: 100svh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-}
 
 .authFrame {
   width: 100%;
-  max-width: 1060px;
-  min-height: 620px;
+  min-height: 100svh;
   background-color: var(--frame-bg);
-  border: 1px solid var(--paper-edge);
-  border-radius: 16px;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  box-shadow: var(--frame-shadow);
 }
 
 .frameBody {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 556fr) minmax(0, 504fr);
 }
 
 /* ==========================================================================
-   Kolom Kiri — Form Autentikasi
+   Kolom Kiri — Kartu Putih Form Autentikasi
    ========================================================================== */
 
+.formColumn {
+  display: flex;
+  padding: 24px 12px 24px 24px;
+}
+
 .formPane {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 44px 48px;
-  background-color: var(--frame-bg);
+  padding: 40px 48px;
+  background-color: var(--card-bg);
+  border: 1px solid rgba(210, 210, 215, 0.45);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
 }
 
 .formContainer {
   width: 100%;
-  max-width: 384px;
+  max-width: 480px;
 }
 
-.brandLogoLink {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: 24px;
-  color: var(--ink-primary);
-  text-decoration: none;
-  font-size: 1.25rem;
-  min-height: 44px;
-  padding: 4px 2px;
-  border-radius: 6px;
-}
-
-.brandLogoLink:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-/* Segmented Pill Switcher dengan animasi geser & warna teal gelap (#158477 -> #11786C) */
+/* Segmented Pill Switcher */
 .authTabs {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
+  min-height: 58px;
   padding: 4px;
   border-radius: 9999px;
-  background-color: var(--desk-bg);
+  background-color: var(--frame-bg);
   border: 1px solid var(--paper-border);
   box-shadow: var(--track-shadow);
-  margin-bottom: 20px;
+  margin-bottom: 24px;
   isolation: isolate;
 }
 
@@ -234,13 +133,10 @@
   left: 4px;
   width: calc(50% - 4px);
   border-radius: 9999px;
-  background: linear-gradient(180deg, #158477 0%, #11786c 100%);
-  box-shadow:
-    0 6px 16px -4px rgba(17, 120, 108, 0.42),
-    0 2px 5px -1px rgba(29, 29, 31, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: var(--cta-bg);
+  box-shadow: var(--tab-active-shadow);
   transform: translateX(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
   z-index: 0;
   pointer-events: none;
@@ -256,19 +152,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 16px;
   border: none;
   border-radius: 9999px;
   background: transparent;
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: -0.005em;
-  color: var(--ink-muted);
+  color: var(--ink-tab-inactive);
   cursor: pointer;
-  transition: color 160ms ease;
+  transition: color 200ms ease;
 }
 
 .authTab:hover:not(.authTabActive) {
@@ -286,26 +182,99 @@
 }
 
 .formIntro {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+}
+
+.subtitleStack,
+.contextNoteStack,
+.btnLabelStack {
+  display: grid;
+  align-items: center;
+}
+
+.subtitleStack > *,
+.contextNoteStack > *,
+.btnLabelStack > * {
+  grid-area: 1 / 1;
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.swapItemActive {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.swapItemHiddenLeft {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.swapItemHiddenRight {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
 }
 
 .authSubtitle {
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.5;
+  font-size: 1rem;
+  line-height: 1.55;
   color: var(--ink-muted);
 }
 
 .authForm {
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 .fieldGroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.collapsibleField {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  margin-top: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 140ms ease,
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    margin-top 240ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.collapsibleFieldOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  margin-top: -4px;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease 55ms,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsibleInner {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 4px;
+  margin-inline: -4px;
+}
+
+.collapsibleBody {
+  padding: 4px 0 18px;
+}
+
+.collapsibleBody > .fieldGroup {
+  margin-bottom: 0;
 }
 
 .labelRow {
@@ -316,8 +285,8 @@
 }
 
 .fieldLabel {
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.9375rem;
+  font-weight: 600;
   line-height: 1.43;
   color: var(--ink-primary);
 }
@@ -325,16 +294,28 @@
 .fieldHint {
   font-size: 0.75rem;
   color: var(--ink-muted);
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 
-/* Input Field Soft-Filled: abu-abu lembut, tanpa ikon kiri, sudut 12px */
+.fieldHintVisible {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* Input Field Pill: abu-abu lembut, badge ikon bulat mint di kiri */
 .inputShell {
   display: flex;
   align-items: center;
-  min-height: 46px;
+  min-height: 54px;
+  padding-left: 8px;
+  padding-right: 6px;
   background-color: var(--input-bg);
-  border: 1.5px solid transparent;
-  border-radius: 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 9999px;
   transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
@@ -353,15 +334,28 @@
   box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
 }
 
+.inputIconBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--input-icon-bg);
+  color: var(--input-icon-ink);
+}
+
 .inputControl {
+  flex: 1;
   width: 100%;
   min-width: 0;
-  height: 44px;
-  padding: 0 16px;
+  height: 52px;
+  padding: 0 14px;
   border: none;
   background: transparent;
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5;
   color: var(--ink-primary);
 }
@@ -379,14 +373,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   flex-shrink: 0;
   border: none;
   background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
-  border-radius: 0 12px 12px 0;
+  border-radius: 9999px;
   transition: color 150ms ease;
 }
 
@@ -407,8 +401,9 @@
 }
 
 .formAlert {
-  padding: 10px 12px;
-  border-radius: 8px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 12px;
   border: 1px solid var(--error-border);
   background-color: var(--error-bg);
   color: var(--error);
@@ -416,12 +411,11 @@
   line-height: 1.43;
 }
 
-/* Tombol Aksi Selebar Input Field & Mengikuti State Pil Aktif */
+/* Tombol Aksi Pil Penuh */
 .actionStack {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 14px;
   margin-top: 8px;
 }
 
@@ -430,39 +424,33 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 46px;
+  height: 54px;
   padding: 0 24px;
   border: none;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #158477 0%, #11786c 100%);
-  box-shadow:
-    0 6px 16px -4px rgba(17, 120, 108, 0.42),
-    0 2px 5px -1px rgba(29, 29, 31, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  background: var(--cta-bg);
+  box-shadow: var(--cta-shadow);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.005em;
   cursor: pointer;
-  transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease, opacity 150ms ease;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms ease, opacity 150ms ease;
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #12776b 0%, #0e695e 100%);
-  box-shadow:
-    0 8px 18px -4px rgba(17, 120, 108, 0.48),
-    0 3px 6px -1px rgba(29, 29, 31, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: var(--cta-bg-hover);
+  box-shadow: var(--cta-shadow-hover);
 }
 
 .btnPrimary:active:not(:disabled) {
+  background: var(--cta-bg-active);
   transform: translateY(1px);
   box-shadow:
-    0 3px 10px -3px rgba(17, 120, 108, 0.36),
-    0 1px 3px rgba(29, 29, 31, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 3px 10px -3px rgba(74, 189, 208, 0.36),
+    0 1px 3px rgba(29, 29, 31, 0.1);
 }
 
 .btnPrimary:focus-visible {
@@ -471,49 +459,74 @@
 }
 
 .btnPrimary:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-.switchPrompt {
-  margin: 0;
-  font-size: 0.875rem;
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0;
   color: var(--ink-muted);
-  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1;
 }
 
-.textLink {
+.authDivider::before,
+.authDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--paper-edge);
+}
+
+.btnGoogle {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 0 2px;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ai-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.textLink:hover {
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 54px;
+  padding: 0 24px;
+  border: 1px solid var(--paper-border);
+  border-radius: 9999px;
+  background-color: var(--card-bg);
   color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;
 }
 
-.textLink:focus-visible {
+.btnGoogle:hover:not(:disabled) {
+  background-color: var(--frame-bg);
+  border-color: #b8b8bf;
+}
+
+.btnGoogle:active:not(:disabled) {
+  background-color: #eceef1;
+  transform: translateY(1px);
+}
+
+.btnGoogle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+.btnGoogle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .contextNote {
-  margin: 20px 0 0;
-  padding-top: 16px;
+  margin: 24px 0 0;
+  padding-top: 18px;
   border-top: 1px solid var(--paper-edge);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--ink-muted);
   text-align: center;
@@ -543,7 +556,7 @@
   justify-content: center;
   padding: 40px 32px;
   overflow: hidden;
-  background-color: var(--paper-thermal);
+  background-color: var(--frame-bg);
 }
 
 .concentricLayer {
@@ -586,34 +599,10 @@
   display: block;
 }
 
-.pillStatusUnlocked {
-  align-self: flex-start;
-  margin-top: -16px;
-  margin-left: 16px;
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  background-color: var(--verified-green);
-  border: 1px solid var(--verified-green-deep);
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.33;
-  white-space: nowrap;
-}
-
-.pillIcon {
-  flex-shrink: 0;
-}
-
 .visualCaption {
   position: relative;
   z-index: 1;
-  margin-top: 24px;
+  margin-top: 20px;
   text-align: center;
   max-width: 340px;
 }
@@ -636,40 +625,110 @@
    Responsif
    ========================================================================== */
 
+@media (min-width: 1280px) {
+  .artifactStage {
+    max-width: 460px;
+  }
+}
+
 @media (max-width: 899px) {
   .frameBody {
     grid-template-columns: 1fr;
   }
 
+  .formColumn {
+    padding: 16px;
+  }
+
   .formPane {
-    padding: 36px 24px;
+    padding: 32px 24px;
   }
 
   .visualPane {
-    border-top: 1px solid var(--paper-edge);
-    padding: 32px 24px;
+    padding: 28px 24px 36px;
   }
 }
 
 @media (max-width: 639px) {
-  .pageShell {
+  .formColumn {
     padding: 12px;
-    align-items: stretch;
   }
 
-  .authFrame {
-    min-height: auto;
+  .formPane {
+    padding: 28px 20px;
     border-radius: 12px;
+  }
+
+  .authTabs {
+    min-height: 54px;
+    margin-bottom: 20px;
+  }
+
+  .authTab {
+    min-height: 44px;
+    font-size: 0.9375rem;
+  }
+
+  .fieldGroup {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .collapsibleBody {
+    padding: 4px 0 14px;
+  }
+
+  .formAlert {
+    margin-bottom: 14px;
+  }
+
+  .inputShell {
+    min-height: 50px;
+    padding-left: 7px;
+    padding-right: 4px;
+  }
+
+  .inputIconBadge {
+    width: 34px;
+    height: 34px;
+  }
+
+  .inputControl {
+    height: 48px;
+    padding: 0 12px;
+  }
+
+  .passwordToggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .btnPrimary {
+    height: 50px;
+  }
+
+  .authDivider {
+    margin: 16px 0;
+  }
+
+  .btnGoogle {
+    height: 50px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .authTabsIndicator,
   .authTab,
+  .collapsibleField,
+  .collapsibleFieldOpen,
+  .subtitleStack > *,
+  .contextNoteStack > *,
+  .btnLabelStack > *,
+  .fieldHint,
   .inputShell,
   .passwordToggle,
   .btnPrimary,
-  .textLink {
+  .btnGoogle {
     animation: none !important;
     transition: none !important;
   }
