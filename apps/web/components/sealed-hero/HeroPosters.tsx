@@ -1,7 +1,7 @@
 "use client";
 
 import styles from "./hero.module.css";
-import { POSTER_STAGE_HEIGHT, POSTER_STAGE_WIDTH, desktopPosterPath, posterPath } from "./posters";
+import { POSTER_STAGE_HEIGHT, POSTER_STAGE_WIDTH, type PosterTheme, desktopPosterPath, posterPath } from "./posters";
 import { STEPS } from "./timeline";
 
 const STEP_INDICES = Array.from({ length: STEPS.length }, (_, i) => i);
@@ -10,9 +10,11 @@ const STEP_INDICES = Array.from({ length: STEPS.length }, (_, i) => i);
 export default function HeroPosters({
   step,
   preloadAll,
+  forceTheme,
 }: {
   step: number;
   preloadAll: boolean;
+  forceTheme?: PosterTheme;
 }) {
   const indices = preloadAll ? STEP_INDICES : [0];
   return (
@@ -29,14 +31,18 @@ export default function HeroPosters({
             >
               {/* Jalur canvas: poster tahap 1 desktop memakai kamera desktop agar tidak melompat saat canvas siap. */}
               {i === 0 && !preloadAll && (
-                <>
-                  <source srcSet={desktopPosterPath("dark")} media="(min-width: 768px) and (prefers-color-scheme: dark)" />
-                  <source srcSet={desktopPosterPath("light")} media="(min-width: 768px)" />
-                </>
+                forceTheme ? (
+                  <source srcSet={desktopPosterPath(forceTheme)} media="(min-width: 768px)" />
+                ) : (
+                  <>
+                    <source srcSet={desktopPosterPath("dark")} media="(min-width: 768px) and (prefers-color-scheme: dark)" />
+                    <source srcSet={desktopPosterPath("light")} media="(min-width: 768px)" />
+                  </>
+                )
               )}
-              <source srcSet={posterPath(i, "dark")} media="(prefers-color-scheme: dark)" />
+              {!forceTheme && <source srcSet={posterPath(i, "dark")} media="(prefers-color-scheme: dark)" />}
               <img
-                src={posterPath(i, "light")}
+                src={posterPath(i, forceTheme ?? "light")}
                 alt=""
                 width={POSTER_STAGE_WIDTH}
                 height={POSTER_STAGE_HEIGHT}

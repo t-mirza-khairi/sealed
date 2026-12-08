@@ -148,3 +148,84 @@
     width: min(100vw, calc(100svh * 880 / 560), 1188px);
   }
 }
+
+/* Override khusus landing berlatar video gelap agar teks & kontrol HTML tetap kontras di mode terang maupun gelap. */
+.hero.videoStage {
+  --hero-ink: #f5f5f7;
+  --hero-ink-muted: #d1d1d6;
+  --hero-chrome-on-ink: #1d1d1f;
+  --hero-rail-track: rgba(245, 245, 247, 0.24);
+  --hero-rail-dot: rgba(245, 245, 247, 0.54);
+  --hero-rail-active: #4ad0be;
+  --hero-btn-primary-hover: #e2e2e7;
+  --hero-btn-secondary-bg: rgba(20, 19, 18, 0.56);
+  --hero-btn-secondary-border: rgba(245, 245, 247, 0.36);
+  --hero-btn-secondary-hover: rgba(245, 245, 247, 0.16);
+  --hero-video-control-bg: rgba(20, 19, 18, 0.58);
+  --hero-video-control-border: rgba(245, 245, 247, 0.28);
+  --hero-video-control-hover: rgba(245, 245, 247, 0.16);
+}
+
+.videoBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-color: #121110;
+  pointer-events: none;
+  user-select: none;
+}
+
+.videoMedia {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54% 100%;
+  transform: scale(1.2);
+  transform-origin: 50% 100%;
+  filter: brightness(0.84) saturate(0.94);
+}
+
+@media (min-width: 768px) {
+  .videoMedia {
+    object-position: 48% 100%;
+    transform: scale(1.2);
+    transform-origin: 42% 100%;
+  }
+}
+
+@media (min-width: 768px) and (min-aspect-ratio: 2/1) {
+  .videoMedia {
+    transform: scale(1.08);
+    transform-origin: 44% 100%;
+  }
+}
+
+.videoScrim {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 15, 14, 0.94) 0%,
+    rgba(16, 15, 14, 0.72) 15%,
+    rgba(16, 15, 14, 0.34) 34%,
+    rgba(16, 15, 14, 0.32) 60%,
+    rgba(16, 15, 14, 0.74) 84%,
+    rgba(16, 15, 14, 0.92) 100%
+  );
+}
+
+.videoVignette {
+  background:
+    radial-gradient(ellipse 58% 46% at 14% 92%, rgba(14, 13, 12, 0.62) 0%, transparent 72%),
+    radial-gradient(ellipse 84% 78% at 50% 48%, transparent 40%, rgba(12, 11, 10, 0.56) 100%);
+}
+
+.outroScrim {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 15, 14, 0.18) 0%,
+    rgba(16, 15, 14, 0.68) 28%,
+    rgba(16, 15, 14, 0.84) 100%
+  );
+}

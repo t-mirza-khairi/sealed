@@ -37,7 +37,7 @@ export default function ProgressRail({ step, sectionRef }: { step: number; secti
                 {/* Label visual; nama aksesibelnya sudah di aria-label. Desktop saja: di mobile rail horizontal di atas caption. */}
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-md bg-[var(--hero-ink)] px-2 py-1 text-xs text-[var(--hero-desk-base)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:block"
+                  className="pointer-events-none absolute right-full mr-2 hidden whitespace-nowrap rounded-md bg-[var(--hero-ink)] px-2 py-1 text-xs text-[var(--hero-chrome-on-ink,var(--hero-desk-base))] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 md:block"
                 >
                   {s.caption}
                 </span>

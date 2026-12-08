@@ -277,6 +277,8 @@ export default function HeroCanvas({
   qrDataUrl,
   visible = true,
   preserveDrawingBuffer = false,
+  showDeskSurface = true,
+  forceDarkRoom = false,
   onReady,
 }: {
   progress: MotionValue<number>;
@@ -285,17 +287,20 @@ export default function HeroCanvas({
   qrDataUrl: string;
   visible?: boolean;
   preserveDrawingBuffer?: boolean;
+  showDeskSurface?: boolean;
+  forceDarkRoom?: boolean;
   onReady?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const motionRef = useRef<HeroMotionState>({ ...INITIAL_HERO_MOTION });
   const dark = useSyncExternalStore(...DARK_STORE);
+  const effectiveDark = forceDarkRoom || dark;
   const finePointer = useSyncExternalStore(...FINE_POINTER_STORE);
   const pageVisible = useSyncExternalStore(subscribeVisibility, getPageVisible, getServerPageVisible);
   const active = inView && pageVisible;
   const idleActive = isIdleActive({ variant, finePointer, inView, pageVisible });
-  const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[dark ? "dark" : "light"]);
+  const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[effectiveDark ? "dark" : "light"]);
   const readyNotifiedRef = useRef(false);
   const briefReadyRef = useRef(false);
   const canvasCreatedRef = useRef(false);
@@ -324,8 +329,8 @@ export default function HeroCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    setTheme(readHeroTheme(containerRef.current, dark));
-  }, [dark]);
+    setTheme(readHeroTheme(forceDarkRoom ? null : containerRef.current, effectiveDark));
+  }, [effectiveDark, forceDarkRoom]);
 
   return (
     <div ref={containerRef} aria-hidden className={`absolute inset-0 ${visible ? "opacity-100" : "opacity-0"}`}>
@@ -382,7 +387,7 @@ export default function HeroCanvas({
             {theme.rimLightIntensity > 0 && (
               <directionalLight position={[-LIGHT_POS[0], -LIGHT_POS[1], LIGHT_POS[2] * 0.4]} color="#cfe4ff" intensity={theme.rimLightIntensity} />
             )}
-            <DeskSurface3D />
+            {showDeskSurface && <DeskSurface3D />}
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
               <planeGeometry args={[14, 14]} />
               <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />

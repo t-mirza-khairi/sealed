@@ -1,0 +1,676 @@
+/* ==========================================================================
+   Sealed — Halaman Masuk & Daftar (Figma Make v9)
+   Token warna, tipografi, bentuk, dan aturan kontras mengikuti DESIGN.md
+   ========================================================================== */
+
+.authRoot {
+  --seal-teal: #4ad0be;
+  --seal-teal-deep: #158477;
+  --ai-ink: #11786c;
+  --verified-green: #3b6d11;
+  --verified-green-deep: #27500a;
+  --error: #b91c1c;
+  --error-bg: rgba(185, 28, 28, 0.08);
+  --error-border: rgba(185, 28, 28, 0.28);
+
+  --desk-bg: #f5f5f7;
+  --frame-bg: #ffffff;
+  --ink-primary: #1d1d1f;
+  --ink-muted: #6e6e73;
+  --paper-thermal: #fbfbfd;
+  --paper-border: #d2d2d7;
+  --paper-edge: #e5e5ea;
+
+  --input-bg: #f3f4f6;
+  --input-bg-hover: #eceef1;
+  --input-bg-focus: #ffffff;
+  --input-placeholder: #9ca3af;
+  --input-focus-border: #158477;
+  --input-focus-halo: rgba(21, 132, 119, 0.16);
+
+  --arc-outer: #d9f4f0;
+  --arc-mid: #98e3d9;
+  --arc-inner: #4ad0be;
+  --visual-desc-ink: #2c2c2e;
+  --desk-arc-bg: rgba(74, 208, 190, 0.22);
+  --desk-arc-ring-tl: rgba(74, 208, 190, 0.11);
+  --desk-arc-ring-br: rgba(74, 208, 190, 0.09);
+
+  --focus-ring: #1d1d1f;
+  --frame-shadow: 0 24px 60px -28px rgba(29, 29, 31, 0.16);
+  --track-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.06);
+  --key-light-bg: radial-gradient(
+    circle at 12% 10%,
+    rgba(255, 255, 255, 0.55) 0%,
+    transparent 52%
+  );
+
+  position: relative;
+  min-height: 100svh;
+  color: var(--ink-primary);
+  background-color: var(--desk-bg);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  .authRoot {
+    --seal-teal: #5ee0ce;
+    --ai-ink: #4ad0be;
+    --error: #f87171;
+    --error-bg: rgba(248, 113, 113, 0.12);
+    --error-border: rgba(248, 113, 113, 0.32);
+
+    --desk-bg: #1d1d1f;
+    --frame-bg: #242426;
+    --ink-primary: #f5f5f7;
+    --ink-muted: #aaaaaa;
+    --paper-thermal: #2c2c2e;
+    --paper-border: #3d3d42;
+    --paper-edge: #323236;
+
+    --input-bg: #2e2e32;
+    --input-bg-hover: #36363b;
+    --input-bg-focus: #26262a;
+    --input-placeholder: #8e8e93;
+    --input-focus-border: #4ad0be;
+    --input-focus-halo: rgba(74, 208, 190, 0.2);
+
+    --arc-outer: rgba(74, 208, 190, 0.08);
+    --arc-mid: rgba(74, 208, 190, 0.16);
+    --arc-inner: rgba(74, 208, 190, 0.28);
+    --visual-desc-ink: #d1d1d6;
+    --desk-arc-bg: rgba(74, 208, 190, 0.07);
+    --desk-arc-ring-tl: rgba(74, 208, 190, 0.035);
+    --desk-arc-ring-br: rgba(74, 208, 190, 0.035);
+
+    --focus-ring: #f5f5f7;
+    --frame-shadow: 0 28px 68px -28px rgba(0, 0, 0, 0.65);
+    --track-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    --key-light-bg: radial-gradient(
+      circle at 14% 12%,
+      rgba(74, 208, 190, 0.09) 0%,
+      transparent 52%
+    );
+  }
+}
+
+/* ==========================================================================
+   Lapisan Atmosfer Meja Kerja (pointer-events: none)
+   ========================================================================== */
+
+.deskBackdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.deskNoise {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: radial-gradient(var(--ink-primary) 0.6px, transparent 0.6px);
+  background-size: 18px 18px;
+}
+
+.deskKeyLight {
+  position: absolute;
+  inset: 0;
+  background: var(--key-light-bg);
+}
+
+.deskArc {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--desk-arc-bg);
+}
+
+.deskArcTl {
+  width: 480px;
+  height: 480px;
+  top: -190px;
+  left: -170px;
+  box-shadow: 0 0 0 84px var(--desk-arc-ring-tl);
+}
+
+.deskArcBr {
+  width: 420px;
+  height: 420px;
+  bottom: -210px;
+  right: -130px;
+  box-shadow: 0 0 0 72px var(--desk-arc-ring-br);
+}
+
+/* ==========================================================================
+   Shell & Bingkai Utama
+   ========================================================================== */
+
+.pageShell {
+  position: relative;
+  z-index: 1;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.authFrame {
+  width: 100%;
+  max-width: 1060px;
+  min-height: 620px;
+  background-color: var(--frame-bg);
+  border: 1px solid var(--paper-edge);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--frame-shadow);
+}
+
+.frameBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+}
+
+/* ==========================================================================
+   Kolom Kiri — Form Autentikasi
+   ========================================================================== */
+
+.formPane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 48px;
+  background-color: var(--frame-bg);
+}
+
+.formContainer {
+  width: 100%;
+  max-width: 384px;
+}
+
+.brandLogoLink {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 24px;
+  color: var(--ink-primary);
+  text-decoration: none;
+  font-size: 1.25rem;
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: 6px;
+}
+
+.brandLogoLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Segmented Pill Switcher dengan animasi geser & warna teal gelap (#158477 -> #11786C) */
+.authTabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding: 4px;
+  border-radius: 9999px;
+  background-color: var(--desk-bg);
+  border: 1px solid var(--paper-border);
+  box-shadow: var(--track-shadow);
+  margin-bottom: 20px;
+  isolation: isolate;
+}
+
+.authTabsIndicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #158477 0%, #11786c 100%);
+  box-shadow:
+    0 6px 16px -4px rgba(17, 120, 108, 0.42),
+    0 2px 5px -1px rgba(29, 29, 31, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateX(0);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.authTabs[data-active-mode="register"] .authTabsIndicator {
+  transform: translateX(100%);
+}
+
+.authTab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.authTab:hover:not(.authTabActive) {
+  color: var(--ink-primary);
+}
+
+.authTabActive {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.authTab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.formIntro {
+  margin-bottom: 20px;
+}
+
+.authSubtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.43;
+  color: var(--ink-primary);
+}
+
+.fieldHint {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+/* Input Field Soft-Filled: abu-abu lembut, tanpa ikon kiri, sudut 12px */
+.inputShell {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  background-color: var(--input-bg);
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.inputShell:hover {
+  background-color: var(--input-bg-hover);
+}
+
+.inputShell:focus-within {
+  background-color: var(--input-bg-focus);
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-halo);
+}
+
+.inputShellError {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+}
+
+.inputControl {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+
+.inputControl::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.inputControl:focus {
+  outline: none;
+}
+
+.passwordToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  border-radius: 0 12px 12px 0;
+  transition: color 150ms ease;
+}
+
+.passwordToggle:hover {
+  color: var(--ink-primary);
+}
+
+.passwordToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--error);
+}
+
+.formAlert {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error);
+  font-size: 0.875rem;
+  line-height: 1.43;
+}
+
+/* Tombol Aksi Selebar Input Field & Mengikuti State Pil Aktif */
+.actionStack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #158477 0%, #11786c 100%);
+  box-shadow:
+    0 6px 16px -4px rgba(17, 120, 108, 0.42),
+    0 2px 5px -1px rgba(29, 29, 31, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease, opacity 150ms ease;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #12776b 0%, #0e695e 100%);
+  box-shadow:
+    0 8px 18px -4px rgba(17, 120, 108, 0.48),
+    0 3px 6px -1px rgba(29, 29, 31, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.btnPrimary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 3px 10px -3px rgba(17, 120, 108, 0.36),
+    0 1px 3px rgba(29, 29, 31, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.btnPrimary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.switchPrompt {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ai-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.textLink:hover {
+  color: var(--ink-primary);
+}
+
+.textLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.contextNote {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-edge);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.contextNoteLink {
+  color: var(--ai-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.contextNoteLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Kolom Kanan — Lengkung Konsentris & Adegan Meja Kerja Tersegel
+   ========================================================================== */
+
+.visualPane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 32px;
+  overflow: hidden;
+  background-color: var(--paper-thermal);
+}
+
+.concentricLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.concentricSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcOuter {
+  fill: var(--arc-outer);
+}
+
+.arcMid {
+  fill: var(--arc-mid);
+}
+
+.arcInner {
+  fill: var(--arc-inner);
+}
+
+.artifactStage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.deskIllustration {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pillStatusUnlocked {
+  align-self: flex-start;
+  margin-top: -16px;
+  margin-left: 16px;
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background-color: var(--verified-green);
+  border: 1px solid var(--verified-green-deep);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.33;
+  white-space: nowrap;
+}
+
+.pillIcon {
+  flex-shrink: 0;
+}
+
+.visualCaption {
+  position: relative;
+  z-index: 1;
+  margin-top: 24px;
+  text-align: center;
+  max-width: 340px;
+}
+
+.visualTitle {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.visualDesc {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--visual-desc-ink);
+}
+
+/* ==========================================================================
+   Responsif
+   ========================================================================== */
+
+@media (max-width: 899px) {
+  .frameBody {
+    grid-template-columns: 1fr;
+  }
+
+  .formPane {
+    padding: 36px 24px;
+  }
+
+  .visualPane {
+    border-top: 1px solid var(--paper-edge);
+    padding: 32px 24px;
+  }
+}
+
+@media (max-width: 639px) {
+  .pageShell {
+    padding: 12px;
+    align-items: stretch;
+  }
+
+  .authFrame {
+    min-height: auto;
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authTabsIndicator,
+  .authTab,
+  .inputShell,
+  .passwordToggle,
+  .btnPrimary,
+  .textLink {
+    animation: none !important;
+    transition: none !important;
+  }
+}
