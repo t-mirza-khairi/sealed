@@ -290,7 +290,7 @@ paths:
       summary: Freelancer mengonfirmasi label final dan harga setiap Permintaan
       description: |
         Hanya saat status Paket Revisi `awaiting_freelancer`. Paket memakai 1 Putaran jika minimal
-        satu item berlabel final `in_scope` dan kuota masih ada. Jika semua `in_scope` dan kuota ada,
+        satu Permintaan berlabel final `in_scope` dan kuota masih ada. Jika semua `in_scope` dan kuota ada,
         paket melompat ke `done` dan Milestone kembali `in_progress`. Jika kuota habis dan ada `in_scope`,
         biaya Putaran tambahan muncul untuk persetujuan Klien.
       security: [{ session: [] }]
@@ -409,9 +409,9 @@ paths:
       - $ref: "#/components/parameters/RoundId"
     post:
       tags: [Klien]
-      summary: Klien menyetujui atau menolak item di luar scope dan biaya Putaran tambahan
+      summary: Klien menyetujui atau menolak Permintaan di luar scope dan biaya Putaran tambahan
       description: |
-        Hanya saat status Paket Revisi `awaiting_client`. Bila minimal satu item disetujui, terbentuk
+        Hanya saat status Paket Revisi `awaiting_client`. Bila minimal satu disetujui, terbentuk
         satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone. Bila biaya Putaran tambahan
         ditolak, semua Permintaan `in_scope` ikut `rejected` dan Putaran tidak terpakai. Setelah paket
         `done`, Milestone kembali ke `in_progress`.
@@ -738,7 +738,7 @@ components:
               id: { type: integer, format: int64 }
               final_label: { type: string, enum: [in_scope, out_of_scope] }
               final_reason: { type: [string, "null"], maxLength: 1000 }
-              final_price: { type: [integer, "null"], format: int64, minimum: 1 }
+              final_price: { type: [integer, "null"], format: int64, minimum: 1, maximum: 1000000000000 }
 
     RespondRevisionRoundBody:
       type: object

@@ -654,6 +654,7 @@ struct LockedRound {
     status: String,
     extra_round_price: Option<i64>,
     extra_round_status: Option<String>,
+    contract_approved_name: Option<String>,
 }
 
 /// Kunci baris `milestones` lalu `revision_rounds` untuk transisi status yang aman dari balapan.
@@ -678,9 +679,12 @@ async fn lock_round(
     sqlx::query!("SELECT id FROM milestones WHERE id = $1 FOR UPDATE", milestone_id)
         .fetch_one(&mut *conn)
         .await?;
-    sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR UPDATE", project_id)
-        .fetch_one(&mut *conn)
-        .await?;
+    let contract_approved_name: Option<String> = sqlx::query_scalar!(
+        "SELECT contract_approved_name FROM projects WHERE id = $1 FOR UPDATE",
+        project_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
     let row = sqlx::query!(
         "SELECT status, extra_round_price, extra_round_status
          FROM revision_rounds WHERE id = $1 FOR UPDATE",
@@ -694,6 +698,7 @@ async fn lock_round(
         status: row.status,
         extra_round_price: row.extra_round_price,
         extra_round_status: row.extra_round_status,
+        contract_approved_name,
     })
 }
 
@@ -932,7 +937,7 @@ impl RespondRevisionRoundBody {
     }
 }
 
-/// Klien memilih Setuju atau Tolak per item (`out_of_scope` dan biaya Putaran tambahan).
+/// Klien memilih Setuju atau Tolak per Permintaan (`out_of_scope` dan biaya Putaran tambahan).
 pub async fn respond_round(
     tx: &mut Transaction<'_, Postgres>,
     project_id: i64,
@@ -1084,8 +1089,12 @@ pub async fn respond_round(
     .execute(&mut *conn)
     .await?;
     sqlx::query!(
-        "UPDATE milestones SET status = 'in_progress' WHERE id = $1",
+        "UPDATE milestones
+         SET status = 'in_progress',
+             pending_addendum_upload = pending_addendum_upload OR $2
+         WHERE id = $1",
         round.milestone_id,
+        addendum_id.is_some(),
     )
     .execute(&mut *conn)
     .await?;
@@ -1095,6 +1104,8 @@ pub async fn respond_round(
         project_id,
         evidence::ADDENDUM_RESPONDED,
         &json!({
+            "approved_by": "pemegang link proyek",
+            "client_name": round.contract_approved_name,
             "milestone_id": round.milestone_id,
             "round_id": round_id,
             "addendum_id": addendum_id,

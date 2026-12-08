@@ -706,6 +706,8 @@ async fn quota_exhausted_adds_extra_round_fee_and_rejecting_it_rejects_in_scope_
     .unwrap();
     assert_eq!(ev.kind, "addendum_responded");
     let ev_payload: Value = serde_json::from_str(&ev.payload).unwrap();
+    assert_eq!(ev_payload["approved_by"], "pemegang link proyek");
+    assert_eq!(ev_payload["client_name"], "Budi");
     assert_eq!(ev_payload["extra_round_decision"], "rejected");
     assert_eq!(ev_payload["items"].as_array().unwrap().len(), 3);
     assert_eq!(ev_payload["items"][1]["decision"], "rejected");
@@ -827,9 +829,24 @@ async fn rejecting_all_items_creates_no_addendum_and_records_evidence() {
     .unwrap();
     assert_eq!(ev.kind, "addendum_responded");
     let payload: Value = serde_json::from_str(&ev.payload).unwrap();
+    assert_eq!(payload["approved_by"], "pemegang link proyek");
+    assert_eq!(payload["client_name"], "Budi");
     assert_eq!(payload["round_id"], round_id);
     assert_eq!(payload["addendum_id"], Value::Null);
     assert_eq!(payload["items"][0]["decision"], "rejected");
+
+    // Tanpa Addendum yang disetujui, Freelancer dapat mengirim ulang Milestone tanpa unggahan baru.
+    assert_eq!(
+        app.send(
+            "POST",
+            &format!("/api/projects/{}/milestones/{}/submit", p.id, p.concept_id),
+            None,
+            Some(&p.cookie),
+        )
+        .await
+        .status,
+        200
+    );
 
     // Respon kedua ditolak 409.
     assert_eq!(

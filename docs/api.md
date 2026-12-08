@@ -260,7 +260,7 @@ Freelancer mengonfirmasi label final, alasan opsional, dan harga final setiap Pe
 }
 ```
 
-- Semua Permintaan di Paket Revisi wajib disertakan tepat satu kali; `out_of_scope` wajib memiliki `final_price` ≥ 1, sedangkan `in_scope` harus `final_price: null`.
+- Semua Permintaan di Paket Revisi wajib disertakan tepat satu kali; `out_of_scope` wajib memiliki `final_price` 1..1.000.000.000.000, sedangkan `in_scope` harus `final_price: null`.
 - Paket memakai 1 Putaran bila minimal satu Permintaan berlabel final `in_scope` dan kuota masih ada; paket yang hanya berisi `out_of_scope` tidak memakai Putaran.
 - Bila semua `in_scope` dan kuota masih ada, paket melompat ke `done` dan Milestone kembali ke `in_progress`.
 - Bila kuota habis dan ada `in_scope`, `extra_round_price` (dari Kontrak) dan `extra_round_status: "pending"` muncul untuk persetujuan Klien.
@@ -319,7 +319,7 @@ Klien mengirim satu Paket Revisi (kumpulan pin di gambar preview + catatan umum 
 
 ### `POST /api/p/{token}/revision-rounds/{round_id}/respond`
 
-Klien memilih Setuju (`"approved"`) atau Tolak (`"rejected"`) per item `out_of_scope` dan biaya Putaran tambahan (jika `extra_round_status` = `"pending"`).
+Klien memilih Setuju (`"approved"`) atau Tolak (`"rejected"`) per Permintaan `out_of_scope` dan biaya Putaran tambahan (jika `extra_round_status` = `"pending"`).
 
 ```json
 {
@@ -329,7 +329,7 @@ Klien memilih Setuju (`"approved"`) atau Tolak (`"rejected"`) per item `out_of_s
 ```
 
 - `extra_round` wajib dikirim bila dan hanya bila Paket Revisi memiliki biaya Putaran tambahan (`extra_round_status` = `"pending"`).
-- Bila minimal satu item disetujui, terbentuk satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone tempat Paket Revisi dikirim.
+- Bila minimal satu disetujui, terbentuk satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone tempat Paket Revisi dikirim.
 - Bila biaya Putaran tambahan ditolak, semua Permintaan `in_scope` pada paket itu ikut berstatus `rejected` dan Putaran tidak terpakai.
 - Setelah paket `done`, Milestone kembali ke `in_progress`; Klien baru bisa menyetujui Milestone setelah Freelancer mengirim ulang Milestone.
 - Sukses 200: sama dengan `GET /api/p/{token}`. 400 bila keputusan tidak valid/tidak lengkap; 404 bila token atau paket tidak ditemukan; 409 bila status paket bukan `awaiting_client`.

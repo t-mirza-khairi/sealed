@@ -234,7 +234,7 @@ pub async fn list_addendums(
             items.push(AddendumItemView {
                 kind: "extra_round".into(),
                 item_id: None,
-                description: "Putaran revisi tambahan".into(),
+                description: "Putaran tambahan".into(),
                 amount: a.extra_round_price.unwrap_or(0),
             });
         }
@@ -275,6 +275,7 @@ struct MilestoneRow {
     contract_status: String,
     project_name: String,
     is_final: bool,
+    pending_addendum_upload: bool,
     files: i64,
 }
 
@@ -293,6 +294,7 @@ async fn fetch(
             r#"SELECT m.status, p.contract_status, p.name AS project_name,
                       (m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id))
                         AS "is_final!",
+                      m.pending_addendum_upload,
                       (SELECT count(*) FROM files WHERE milestone_id = m.id) AS "files!"
                FROM milestones m JOIN projects p ON p.id = m.project_id
                WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3 FOR UPDATE OF m"#,
@@ -308,6 +310,7 @@ async fn fetch(
             r#"SELECT m.status, p.contract_status, p.name AS project_name,
                       (m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id))
                         AS "is_final!",
+                      m.pending_addendum_upload,
                       (SELECT count(*) FROM files WHERE milestone_id = m.id) AS "files!"
                FROM milestones m JOIN projects p ON p.id = m.project_id
                WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3"#,
@@ -435,7 +438,8 @@ pub async fn upload(
     }
 
     let mut tx = s.db.begin().await?;
-    check_uploadable(&fetch(&mut tx, &user, project_id, milestone_id, true).await?)?;
+    let locked = fetch(&mut tx, &user, project_id, milestone_id, true).await?;
+    check_uploadable(&locked)?;
     let kind = if is_image { "image" } else { "attachment" };
     let size = bytes.len() as i64;
     let file_id: i64 = sqlx::query_scalar!(
@@ -451,6 +455,14 @@ pub async fn upload(
     )
     .fetch_one(&mut *tx)
     .await?;
+    if locked.pending_addendum_upload {
+        sqlx::query!(
+            "UPDATE milestones SET pending_addendum_upload = false WHERE id = $1",
+            milestone_id,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
     let sha256_hex: String = sha256.iter().map(|b| format!("{b:02x}")).collect();
     evidence::append(
         &mut tx,
@@ -506,8 +518,12 @@ pub async fn submit(
     Path((project_id, milestone_id)): Path<(i64, i64)>,
 ) -> Result<Json<Vec<MilestoneView<FreelancerRevisionRoundView>>>, ApiError> {
     let mut tx = s.db.begin().await?;
-    let MilestoneRow { status, files, .. } =
-        fetch(&mut tx, &user, project_id, milestone_id, true).await?;
+    let MilestoneRow {
+        status,
+        pending_addendum_upload,
+        files,
+        ..
+    } = fetch(&mut tx, &user, project_id, milestone_id, true).await?;
     if status != "in_progress" {
         return Err(ApiError(
             StatusCode::CONFLICT,
@@ -520,17 +536,7 @@ pub async fn submit(
             "Unggah hasil dulu sebelum mengirim Milestone.",
         ));
     }
-    let has_post_addendum_file: bool = sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-               SELECT 1 FROM files
-               WHERE milestone_id = $1
-                 AND created_at >= COALESCE((SELECT max(created_at) FROM addendums WHERE milestone_id = $1), '-infinity'::timestamptz)
-           ) AS "exists!""#,
-        milestone_id,
-    )
-    .fetch_one(&mut *tx)
-    .await?;
-    if !has_post_addendum_file {
+    if pending_addendum_upload {
         return Err(ApiError(
             StatusCode::CONFLICT,
             "Unggah hasil Addendum dulu sebelum mengirim ulang Milestone.",
