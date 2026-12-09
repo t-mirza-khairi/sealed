@@ -11,16 +11,19 @@ use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{
-    load,
-    milestone::{self, ApproveMilestoneBody},
-    required,
-    revision::{create_round, respond_round, CreateRevisionRoundBody, RespondRevisionRoundBody},
+    load, required,
     snapshot::{self, ClientProjectView},
     Project,
 };
 use crate::{
     error::{ApiError, JsonBody},
-    evidence, payment, token, AppState,
+    evidence,
+    milestone::{self, ApproveMilestoneBody},
+    payment,
+    revision::{
+        create_round, respond_round, scope_guard, CreateRevisionRoundBody, RespondRevisionRoundBody,
+    },
+    token, AppState,
 };
 
 fn not_found() -> ApiError {
@@ -162,7 +165,7 @@ pub async fn create_revision_round(
         Ok(create_round(tx, project_id, milestone_id, validated).await?)
     })
     .await?;
-    tokio::spawn(super::scope_guard::run(
+    tokio::spawn(scope_guard::run(
         s.db.clone(),
         s.llm.clone(),
         s.llm_timeout,

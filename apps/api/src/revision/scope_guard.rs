@@ -7,8 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
-use super::load;
-use crate::llm::LlmClient;
+use crate::{llm::LlmClient, project::load};
 
 const FALLBACK_AI_NOTE: &str = "AI tidak tersedia, silakan beri label manual";
 const MAX_AI_CALLS_PER_PROJECT: i32 = 20;

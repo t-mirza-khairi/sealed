@@ -1,11 +1,13 @@
-pub use project::recover_awaiting_revision_rounds;
+pub use revision::recover_awaiting_revision_rounds;
 
 pub mod auth;
 pub mod error;
 pub mod evidence;
 pub mod llm;
+pub mod milestone;
 pub mod payment;
 pub mod project;
+pub mod revision;
 pub mod token;
 pub mod watermark;
 
