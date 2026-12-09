@@ -30,7 +30,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 
 function GoogleBadgeIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82Z"
         fill="#4285F4"
@@ -53,7 +53,7 @@ function GoogleBadgeIcon() {
 
 function MailBadgeIcon() {
   return (
-    <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         fillRule="evenodd"
         clipRule="evenodd"
@@ -66,7 +66,7 @@ function MailBadgeIcon() {
 
 function LockBadgeIcon() {
   return (
-    <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true">
       <path
         fillRule="evenodd"
         clipRule="evenodd"
@@ -276,7 +276,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             </label>
                             <div className={`${styles.inputShell} ${isRegister && fieldErrors.fullName ? styles.inputShellError : ""}`}>
                               <span className={styles.inputIconBadge} aria-hidden="true">
-                                <User size={17} strokeWidth={2.2} />
+                                <User size={15} strokeWidth={2.2} />
                               </span>
                               <input
                                 ref={fullNameRef}
@@ -348,7 +348,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             </label>
                             <div className={`${styles.inputShell} ${isRegister && fieldErrors.phone ? styles.inputShellError : ""}`}>
                               <span className={styles.inputIconBadge} aria-hidden="true">
-                                <Phone size={17} strokeWidth={2.2} />
+                                <Phone size={15} strokeWidth={2.2} />
                               </span>
                               <input
                                 ref={phoneRef}
@@ -414,7 +414,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                           aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                           aria-pressed={showPassword}
                         >
-                          {showPassword ? <EyeOff size={20} strokeWidth={1.8} aria-hidden /> : <Eye size={20} strokeWidth={1.8} aria-hidden />}
+                          {showPassword ? <EyeOff size={18} strokeWidth={1.8} aria-hidden /> : <Eye size={18} strokeWidth={1.8} aria-hidden />}
                         </button>
                       </div>
                       {fieldErrors.password && (
@@ -467,9 +467,9 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                                 aria-pressed={showConfirmPassword}
                               >
                                 {showConfirmPassword ? (
-                                  <EyeOff size={20} strokeWidth={1.8} aria-hidden />
+                                  <EyeOff size={18} strokeWidth={1.8} aria-hidden />
                                 ) : (
-                                  <Eye size={20} strokeWidth={1.8} aria-hidden />
+                                  <Eye size={18} strokeWidth={1.8} aria-hidden />
                                 )}
                               </button>
                             </div>
