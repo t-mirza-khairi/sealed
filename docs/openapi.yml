@@ -112,6 +112,53 @@ paths:
               schema: { $ref: "#/components/schemas/CurrentUser" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/auth/google:
+    get:
+      tags: [Akun]
+      summary: Mulai alur masuk/daftar dengan Google OAuth2 (PKCE)
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [login, register]
+            default: login
+      responses:
+        "303":
+          description: Redirect ke halaman persetujuan Google dengan cookie `oauth_state`, atau kembali ke `/{mode}?error=google_not_configured` bila belum dikonfigurasi
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie:
+              description: "`oauth_state=<state>; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600`"
+              schema: { type: string }
+
+  /api/auth/google/callback:
+    get:
+      tags: [Akun]
+      summary: Callback Google OAuth2
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema: { type: string }
+        - name: state
+          in: query
+          required: false
+          schema: { type: string }
+        - name: error
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "303":
+          description: Redirect ke `/dashboard` dengan cookie sesi saat sukses, atau ke `/{mode}?error=google_cancelled|google_failed|google_not_configured`
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie: { $ref: "#/components/headers/SetSession" }
+
   /api/projects:
     post:
       tags: [Proyek Freelancer]

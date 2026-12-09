@@ -79,16 +79,17 @@ pub async fn end(s: &AppState, headers: &HeaderMap) -> Result<String, ApiError> 
     Ok(format!("{COOKIE}=; {COOKIE_ATTRS}; Max-Age=0"))
 }
 
-fn token_from(headers: &HeaderMap) -> Option<String> {
+pub(super) fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let prefix = format!("{name}=");
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
-        .find_map(|c| {
-            c.trim()
-                .strip_prefix(&format!("{COOKIE}="))
-                .map(str::to_owned)
-        })
+        .find_map(|c| c.trim().strip_prefix(&prefix).map(str::to_owned))
         .filter(|t| !t.is_empty())
+}
+
+fn token_from(headers: &HeaderMap) -> Option<String> {
+    cookie_value(headers, COOKIE)
 }

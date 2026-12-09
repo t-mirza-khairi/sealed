@@ -19,6 +19,7 @@ use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
 use crate::{
+    auth::google::GoogleOAuthClient,
     llm::LlmClient,
     payment::{PaymentGateway, PaymentMode},
 };
@@ -35,6 +36,7 @@ pub struct Config {
     pub link_token_key: [u8; 32],
     pub payment_mode: PaymentMode,
     pub midtrans_server_key: String,
+    pub google_redirect_uri: Option<String>,
 }
 
 impl Config {
@@ -62,6 +64,10 @@ impl Config {
                 .unwrap_or_default()
                 .trim()
                 .to_owned(),
+            google_redirect_uri: std::env::var("GOOGLE_REDIRECT_URI")
+                .ok()
+                .map(|s| s.trim().to_owned())
+                .filter(|s| !s.is_empty()),
         })
     }
 }
@@ -119,6 +125,8 @@ pub struct AppState {
     pub payment: Arc<dyn PaymentGateway>,
     pub payment_mode: PaymentMode,
     pub midtrans_server_key: String,
+    pub google_oauth: Option<Arc<dyn GoogleOAuthClient>>,
+    pub google_redirect_uri: Option<String>,
 }
 
 pub fn router(state: AppState) -> Router {

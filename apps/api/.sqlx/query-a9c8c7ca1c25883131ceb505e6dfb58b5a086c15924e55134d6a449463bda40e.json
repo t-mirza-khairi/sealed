@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (full_name, email, phone, password_hash, role, google_sub)\n         VALUES ($1, $2, '', '', 'freelancer', $3)\n         ON CONFLICT (email) DO NOTHING\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a9c8c7ca1c25883131ceb505e6dfb58b5a086c15924e55134d6a449463bda40e"
+}
