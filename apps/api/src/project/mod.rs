@@ -203,3 +203,43 @@ fn check_price(price: i64) -> Result<(), ApiError> {
     }
     Ok(())
 }
+
+impl From<revision::PolicyError> for ApiError {
+    fn from(e: revision::PolicyError) -> Self {
+        match e {
+            revision::PolicyError::InvalidInput(msg) => ApiError(StatusCode::BAD_REQUEST, msg),
+            revision::PolicyError::Conflict(msg) => ApiError(StatusCode::CONFLICT, msg),
+        }
+    }
+}
+
+impl From<revision::RevisionError> for ApiError {
+    fn from(e: revision::RevisionError) -> Self {
+        match e {
+            revision::RevisionError::Policy(p) => p.into(),
+            revision::RevisionError::NotFound(msg) => ApiError(StatusCode::NOT_FOUND, msg),
+            revision::RevisionError::Db(err) => err.into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::revision::{PolicyError, RevisionError};
+    use super::*;
+
+    #[test]
+    fn revision_errors_map_to_expected_http_statuses() {
+        let invalid: ApiError = PolicyError::InvalidInput("bad").into();
+        assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+        assert_eq!(invalid.1, "bad");
+
+        let conflict: ApiError = RevisionError::from(PolicyError::Conflict("busy")).into();
+        assert_eq!(conflict.0, StatusCode::CONFLICT);
+        assert_eq!(conflict.1, "busy");
+
+        let missing: ApiError = RevisionError::NotFound("gone").into();
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        assert_eq!(missing.1, "gone");
+    }
+}
