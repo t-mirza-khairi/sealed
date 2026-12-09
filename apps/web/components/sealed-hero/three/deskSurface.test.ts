@@ -1,95 +1,49 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as THREE from "three";
+import { BRIEF_FOLIO_BOX, BRIEF_REST_OFFSET_Z, CARD_BOXES, WORLD_UNIT, boxSizeToThree, elementToThree, poseAt } from "../pose.ts";
+import { createBriefFolioGeometry } from "./briefGeometry.ts";
 import {
-  BRIEF_BOARD_BOX,
-  CARD_BOXES,
-  SCENE_PERSPECTIVE,
-  SCENE_SIZE,
-  WORLD_UNIT,
-  applyCameraIdleOffset,
-  cameraToThree,
-  elementToThree,
-  idleOffsetAt,
-  poseAt,
-  stageScaleForViewport,
-  type CameraPose,
-  type CardBox,
-  type ElementPose,
-} from "../pose.ts";
-import { STEPS } from "../timeline.ts";
-import {
-  DESK_COFFEE_RING,
-  DESK_COFFEE_RING_Z,
   DESK_SHADOW_Z,
-  DESK_SURFACE_Z,
-  createCoffeeRingTexture,
+  DESK_TOP_Z,
+  STUDIO_DESK,
+  createCoffeeMugGeometries,
+  createDeskMatGeometries,
   createDeskWoodTexture,
-  generateCoffeeRingTextureData,
+  createLaptopGeometries,
   generateDeskWoodTextureData,
 } from "./deskSurface.ts";
 
-function projectCardCorner(
-  cx: number,
-  cy: number,
-  box: CardBox,
-  el: ElementPose,
-  cam: CameraPose,
-  vw: number,
-  vh: number,
-): readonly [number, number] {
-  const pose = elementToThree(el, box);
-  let x = (cx - box.width / 2) * WORLD_UNIT * pose.scale;
-  let y = -(cy - box.height / 2) * WORLD_UNIT * pose.scale;
-  let z = 0;
+const HERO_CANVAS_PATH = join(dirname(fileURLToPath(import.meta.url)), "HeroCanvas.tsx");
 
-  const [rx, ry, rz] = pose.rotation;
-  [x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)];
-  [x, z] = [x * Math.cos(ry) + z * Math.sin(ry), -x * Math.sin(ry) + z * Math.cos(ry)];
-  [y, z] = [y * Math.cos(rx) - z * Math.sin(rx), y * Math.sin(rx) + z * Math.cos(rx)];
-
-  return projectWorldPoint(x + pose.position[0], y + pose.position[1], z + pose.position[2], cam, vw, vh);
-}
-
-function projectWorldPoint(
-  wx: number,
-  wy: number,
-  wz: number,
-  cam: CameraPose,
-  vw: number,
-  vh: number,
-): readonly [number, number] {
-  const c = cameraToThree(cam);
-  let x = wx - c.position[0];
-  let y = wy - c.position[1];
-  let z = wz - c.position[2];
-
-  const [crx, cry] = c.rotation;
-  [x, z] = [x * Math.cos(-cry) + z * Math.sin(-cry), -x * Math.sin(-cry) + z * Math.cos(-cry)];
-  [y, z] = [y * Math.cos(-crx) - z * Math.sin(-crx), y * Math.sin(-crx) + z * Math.cos(-crx)];
-
-  const d = SCENE_PERSPECTIVE * WORLD_UNIT;
-  const ox = (c.perspectiveOriginX / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
-  const oyDown = (c.perspectiveOriginY / 100 - 0.5) * SCENE_SIZE * WORLD_UNIT;
-  const scale = stageScaleForViewport(vw, vh);
-  return [
-    vw / 2 + scale * ((ox + (x * d) / -z) / WORLD_UNIT),
-    vh / 2 + scale * ((oyDown + (-y * d) / -z) / WORLD_UNIT),
-  ];
+function assertFiniteGeometry(geom: THREE.BufferGeometry, label: string): THREE.Box3 {
+  const pos = geom.attributes.position;
+  assert.ok(pos.count > 0, `${label} must have vertices`);
+  for (let i = 0; i < pos.count; i++) {
+    assert.ok(
+      Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)),
+      `${label} has non-finite vertex at ${i}`,
+    );
+  }
+  geom.computeBoundingBox();
+  return geom.boundingBox!.clone();
 }
 
 test("generateDeskWoodTextureData is deterministic, non-flat, non-opaque, tileable, and theme-sensitive", () => {
   const size = 64;
-  const lightColors = { grain: "#b8afa3", highlight: "#ffffff" };
-  const darkColors = { grain: "#0e0e10", highlight: "#343230" };
+  const lightColors = { grain: STUDIO_DESK.grain, highlight: STUDIO_DESK.grainHighlight };
+  const altColors = { grain: "#94a3a0", highlight: "#eef3f4" };
 
   const a = generateDeskWoodTextureData(size, lightColors);
   const b = generateDeskWoodTextureData(size, lightColors);
-  const dark = generateDeskWoodTextureData(size, darkColors);
+  const alt = generateDeskWoodTextureData(size, altColors);
 
   assert.equal(a.length, size * size * 4);
   assert.deepEqual(a, b);
-  assert.notDeepEqual(a, dark);
+  assert.notDeepEqual(a, alt);
 
   let minAlpha = 255;
   let maxAlpha = 0;
@@ -120,182 +74,153 @@ test("generateDeskWoodTextureData is deterministic, non-flat, non-opaque, tileab
   assert.ok(maxWrapDiff < 40, `wood tile seam discontinuity too high: ${maxWrapDiff}`);
 });
 
-test("generateCoffeeRingTextureData is deterministic, white-RGB mask with clear center, clear outer edge, and uneven rim", () => {
-  const size = 128;
-  const a = generateCoffeeRingTextureData(size);
-  const b = generateCoffeeRingTextureData(size);
-
-  assert.equal(a.length, size * size * 4);
-  assert.deepEqual(a, b);
-
-  const half = size / 2;
-  let centerSum = 0;
-  let centerCount = 0;
-  let rimMax = 0;
-  const sectorMax = new Array<number>(8).fill(0);
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      assert.equal(a[idx], 255);
-      assert.equal(a[idx + 1], 255);
-      assert.equal(a[idx + 2], 255);
-      const alpha = a[idx + 3];
-
-      const nx = (x + 0.5 - half) / half;
-      const ny = (y + 0.5 - half) / half;
-      const r = Math.hypot(nx, ny);
-
-      if (r < 0.25) {
-        centerSum += alpha;
-        centerCount++;
-      }
-      if (r >= 0.94) {
-        assert.equal(alpha, 0, `outer edge must stay clear at r=${r.toFixed(3)}`);
-      }
-      if (r >= 0.6 && r <= 0.84) {
-        rimMax = Math.max(rimMax, alpha);
-        const angle = (Math.atan2(ny, nx) + Math.PI) / (2 * Math.PI);
-        const sector = Math.min(7, Math.floor(angle * 8));
-        sectorMax[sector] = Math.max(sectorMax[sector], alpha);
-      }
-    }
-  }
-
-  assert.ok(centerSum / centerCount < 12, `ring center not clear enough: avg=${centerSum / centerCount}`);
-  assert.ok(rimMax > 80, `coffee ring rim too faint: max=${rimMax}`);
-  const variation = Math.max(...sectorMax) - Math.min(...sectorMax);
-  assert.ok(variation > 25, `coffee ring rim too uniform across angles: variation=${variation}`);
-});
-
-test("createDeskWoodTexture and createCoffeeRingTexture configure Three.js textures and dispose cleanly", () => {
-  const wood = createDeskWoodTexture({ grain: "#b8afa3", highlight: "#ffffff" }, 64);
-  const ring = createCoffeeRingTexture(64);
+test("createDeskWoodTexture configures Three.js texture and disposes cleanly", () => {
+  const wood = createDeskWoodTexture({ grain: STUDIO_DESK.grain, highlight: STUDIO_DESK.grainHighlight }, 64);
 
   assert.ok(wood instanceof THREE.DataTexture);
-  assert.ok(ring instanceof THREE.DataTexture);
   assert.equal(wood.wrapS, THREE.RepeatWrapping);
   assert.equal(wood.wrapT, THREE.RepeatWrapping);
   assert.equal(wood.colorSpace, THREE.SRGBColorSpace);
 
   let woodDisposed = false;
-  let ringDisposed = false;
   wood.addEventListener("dispose", () => {
     woodDisposed = true;
   });
-  ring.addEventListener("dispose", () => {
-    ringDisposed = true;
-  });
-
   wood.dispose();
-  ring.dispose();
   assert.equal(woodDisposed, true);
-  assert.equal(ringDisposed, true);
 });
 
-test("desk surface sits behind coffee ring which sits behind shadow plane", () => {
-  assert.ok(DESK_SURFACE_Z < DESK_COFFEE_RING_Z);
-  assert.ok(DESK_COFFEE_RING_Z < DESK_SHADOW_Z);
+test("STUDIO_DESK defines 24 x 9.6 horizontal room-width desk, mint matte mat, and stacked Z layers below shadow plane", () => {
+  assert.equal(STUDIO_DESK.tableW, 24);
+  assert.equal(STUDIO_DESK.tableH, 9.6);
+  assert.equal(STUDIO_DESK.matFill, "#e2f4f1");
+  assert.equal(STUDIO_DESK.matBorder, "#b4e1d9");
+
+  const { tableZ, grainZ, backEdgeZ, backShadowZ, matBorderZ, matZ } = STUDIO_DESK.layers;
+  assert.ok(tableZ < grainZ);
+  assert.ok(grainZ < backEdgeZ);
+  assert.ok(backEdgeZ < backShadowZ);
+  assert.ok(backShadowZ < matBorderZ);
+  assert.ok(matBorderZ < matZ);
+  assert.ok(matZ < DESK_TOP_Z);
+  assert.ok(DESK_TOP_Z < DESK_SHADOW_Z);
 });
 
-test("coffee ring never sits underneath any visible card across desktop viewports, shots, and parallax", () => {
-  const viewports = [
-    [1024, 768],
-    [1280, 720],
-    [1440, 900],
-    [1920, 1080],
-  ] as const;
-  const pSamples = [
-    ...new Set([...STEPS.map((s) => s.captionAt), ...Array.from({ length: 51 }, (_, i) => i / 50)]),
-  ];
-  const offsets = [
-    idleOffsetAt({ x: 0, y: 0 }, 0, "desktop", true),
-    idleOffsetAt({ x: -1, y: -1 }, 0, "desktop", true),
-    idleOffsetAt({ x: 1, y: -1 }, 0, "desktop", true),
-    idleOffsetAt({ x: -1, y: 1 }, 0, "desktop", true),
-    idleOffsetAt({ x: 1, y: 1 }, 0, "desktop", true),
-  ];
+test("desk mat, open laptop, and hollow ceramic mug build deterministic finite bounded geometries", () => {
+  const matA = createDeskMatGeometries();
+  const matB = createDeskMatGeometries();
+  assert.deepEqual(matA.matGeo.attributes.position.array, matB.matGeo.attributes.position.array);
+  const matBox = assertFiniteGeometry(matA.matGeo, "deskMat");
+  const borderBox = assertFiniteGeometry(matA.matBorderGeo, "deskMatBorder");
+  assert.ok(Math.abs(matBox.max.x - matBox.min.x - STUDIO_DESK.matW) < 1e-4);
+  assert.ok(Math.abs(matBox.max.y - matBox.min.y - STUDIO_DESK.matH) < 1e-4);
+  assert.ok(borderBox.max.x > matBox.max.x && borderBox.max.y > matBox.max.y);
 
-  const [wx, wy, wz] = DESK_COFFEE_RING.position;
-  const radius = DESK_COFFEE_RING.radius;
+  const laptopA = createLaptopGeometries();
+  const laptopB = createLaptopGeometries();
+  assert.deepEqual(laptopA.baseGeo.attributes.position.array, laptopB.baseGeo.attributes.position.array);
+  assert.deepEqual(laptopA.lidGeo.attributes.position.array, laptopB.lidGeo.attributes.position.array);
+  const baseBox = assertFiniteGeometry(laptopA.baseGeo, "laptopBase");
+  const lidBox = assertFiniteGeometry(laptopA.lidGeo, "laptopLid");
+  assert.ok(baseBox.max.x - baseBox.min.x >= STUDIO_DESK.laptop.baseW);
+  assert.ok(lidBox.min.y >= -0.02 && lidBox.max.y >= STUDIO_DESK.laptop.lidH);
 
-  for (const [vw, vh] of viewports) {
-    // Pastikan cincin kopi tampak di bidang awal saat hero dibuka.
-    const [initX, initY] = projectWorldPoint(wx, wy, wz, poseAt(0, "desktop").camera, vw, vh);
-    assert.ok(
-      initX >= 0 && initX <= vw && initY >= 0 && initY <= vh,
-      `coffee ring off-screen at p=0 for ${vw}x${vh}: (${initX.toFixed(1)}, ${initY.toFixed(1)})`,
-    );
+  const mugA = createCoffeeMugGeometries();
+  const mugB = createCoffeeMugGeometries();
+  assert.deepEqual(mugA.cupGeo.attributes.position.array, mugB.cupGeo.attributes.position.array);
+  assert.deepEqual(mugA.saucerGeo.attributes.position.array, mugB.saucerGeo.attributes.position.array);
+  const cupBox = assertFiniteGeometry(mugA.cupGeo, "coffeeCup");
+  const saucerBox = assertFiniteGeometry(mugA.saucerGeo, "coffeeSaucer");
+  // Cangkir dan tatakan berdiri dari z >= 0 menghadap +Z di atas meja horizontal.
+  assert.ok(saucerBox.min.z >= -1e-6 && saucerBox.max.z > 0.05);
+  assert.ok(cupBox.min.z >= 0.02 && cupBox.max.z >= STUDIO_DESK.mug.cupHeight - 1e-4);
+  assert.ok(Math.abs(saucerBox.max.x - STUDIO_DESK.mug.saucerRadius) < 1e-3);
 
-    for (const p of pSamples) {
-      const s = poseAt(p, "desktop");
-      const cards: ReadonlyArray<readonly [string, CardBox, ElementPose]> = [
-        ["brief", BRIEF_BOARD_BOX, s.brief],
-        [
-          "offer0",
-          { ...CARD_BOXES.offers[0], top: CARD_BOXES.offers[0].top - 80, height: CARD_BOXES.offers[0].height + 80 },
-          s.offers[0],
-        ],
-        [
-          "offer1",
-          { ...CARD_BOXES.offers[1], top: CARD_BOXES.offers[1].top - 100, height: CARD_BOXES.offers[1].height + 100 },
-          s.offers[1],
-        ],
-        [
-          "offer2",
-          { ...CARD_BOXES.offers[2], top: CARD_BOXES.offers[2].top - 80, height: CARD_BOXES.offers[2].height + 80 },
-          s.offers[2],
-        ],
-        ["contract", CARD_BOXES.contract, s.contract],
-        ["addendum", CARD_BOXES.addendum, s.addendum],
-        ["preview", CARD_BOXES.preview, s.preview],
-        ["invoice", CARD_BOXES.invoice, s.invoice],
-        ["evidence", CARD_BOXES.evidence, s.evidence],
-      ];
-
-      for (const off of offsets) {
-        const cam = applyCameraIdleOffset(s.camera, off);
-        let rMinX = Infinity;
-        let rMaxX = -Infinity;
-        let rMinY = Infinity;
-        let rMaxY = -Infinity;
-        for (let a = 0; a < 16; a++) {
-          const th = (a / 16) * Math.PI * 2;
-          const [sx, sy] = projectWorldPoint(wx + Math.cos(th) * radius, wy + Math.sin(th) * radius, wz, cam, vw, vh);
-          rMinX = Math.min(rMinX, sx);
-          rMaxX = Math.max(rMaxX, sx);
-          rMinY = Math.min(rMinY, sy);
-          rMaxY = Math.max(rMaxY, sy);
-        }
-
-        for (const [name, box, el] of cards) {
-          if (el.opacity <= 0.01) continue;
-          let cMinX = Infinity;
-          let cMaxX = -Infinity;
-          let cMinY = Infinity;
-          let cMaxY = -Infinity;
-          for (const [cx, cy] of [
-            [0, 0],
-            [box.width, 0],
-            [0, box.height],
-            [box.width, box.height],
-          ]) {
-            const [sx, sy] = projectCardCorner(cx, cy, box, el, cam, vw, vh);
-            cMinX = Math.min(cMinX, sx);
-            cMaxX = Math.max(cMaxX, sx);
-            cMinY = Math.min(cMinY, sy);
-            cMaxY = Math.max(cMaxY, sy);
-          }
-
-          const dx = Math.max(0, Math.max(cMinX - rMaxX, rMinX - cMaxX));
-          const dy = Math.max(0, Math.max(cMinY - rMaxY, rMinY - cMaxY));
-          const clearance = Math.hypot(dx, dy);
-          assert.ok(
-            clearance >= 10,
-            `coffee ring overlaps/crowds ${name} at ${vw}x${vh} p=${p.toFixed(2)}: clearance=${clearance.toFixed(1)}px`,
-          );
-        }
-      }
-    }
+  for (const g of [
+    matA.matGeo,
+    matA.matBorderGeo,
+    matB.matGeo,
+    matB.matBorderGeo,
+    laptopA.baseGeo,
+    laptopA.lidGeo,
+    laptopB.baseGeo,
+    laptopB.lidGeo,
+    mugA.cupGeo,
+    mugA.saucerGeo,
+    mugB.cupGeo,
+    mugB.saucerGeo,
+  ]) {
+    g.dispose();
   }
+});
+
+test("resting Brief folio sits inside the desk mat and clears both the left laptop and right coffee mug", () => {
+  const brief0 = elementToThree(poseAt(0, "desktop").brief, CARD_BOXES.brief);
+  const [folioW, folioH] = boxSizeToThree(BRIEF_FOLIO_BOX);
+  const briefMinX = brief0.position[0] - folioW / 2;
+  const briefMaxX = brief0.position[0] + folioW / 2;
+  const briefMinY = brief0.position[1] - folioH / 2;
+  const briefMaxY = brief0.position[1] + folioH / 2;
+
+  // Kartu Brief (dengan alas folio) duduk utuh di dalam desk mat mint matte pada p = 0.
+  const matMinX = STUDIO_DESK.matX - STUDIO_DESK.matW / 2;
+  const matMaxX = STUDIO_DESK.matX + STUDIO_DESK.matW / 2;
+  const matMinY = STUDIO_DESK.matY - STUDIO_DESK.matH / 2;
+  const matMaxY = STUDIO_DESK.matY + STUDIO_DESK.matH / 2;
+  assert.ok(briefMinX > matMinX && briefMaxX < matMaxX, `Brief X [${briefMinX}, ${briefMaxX}] outside mat`);
+  assert.ok(briefMinY > matMinY && briefMaxY < matMaxY, `Brief Y [${briefMinY}, ${briefMaxY}] outside mat`);
+
+  // Punggung folio menapak rapat tepat di atas bidang bayangan & DESK_TOP_Z saat p = 0 tanpa tenggelam ke meja.
+  const [cardW, cardH] = boxSizeToThree(CARD_BOXES.brief);
+  const folioGeo = createBriefFolioGeometry(cardW, cardH);
+  folioGeo.computeBoundingBox();
+  const folioBackWorldZ = folioGeo.boundingBox!.min.z + BRIEF_REST_OFFSET_Z;
+  folioGeo.dispose();
+  assert.ok(
+    folioBackWorldZ > DESK_SHADOW_Z && folioBackWorldZ - DESK_TOP_Z < 0.01,
+    `resting folio back z=${folioBackWorldZ} should sit cleanly above DESK_SHADOW_Z=${DESK_SHADOW_Z} and DESK_TOP_Z=${DESK_TOP_Z}`,
+  );
+
+  // Clearance laptop kiri terhadap tepi kiri folio Brief.
+  const { pos: [lx], rotZ, scale: ls, baseW, baseD } = STUDIO_DESK.laptop;
+  const laptopHalfExtentX = (baseW / 2) * ls * Math.abs(Math.cos(rotZ)) + (baseD / 2) * ls * Math.abs(Math.sin(rotZ));
+  const laptopRightX = lx + laptopHalfExtentX;
+  assert.ok(
+    briefMinX - laptopRightX >= 0.4,
+    `laptop too close to Brief folio: gap=${(briefMinX - laptopRightX).toFixed(3)}`,
+  );
+
+  // Clearance cangkir kopi kanan terhadap tepi kanan folio Brief.
+  const { pos: [mx], scale: ms, saucerRadius } = STUDIO_DESK.mug;
+  const mugLeftX = mx - saucerRadius * ms;
+  assert.ok(
+    mugLeftX - briefMaxX >= 0.4,
+    `coffee mug too close to Brief folio: gap=${(mugLeftX - briefMaxX).toFixed(3)}`,
+  );
+
+  // Pastikan prop sudut masih berada di atas permukaan meja (`24 × 9.6`).
+  const tableMinY = STUDIO_DESK.backEdgeY - STUDIO_DESK.tableH;
+  assert.ok(STUDIO_DESK.laptop.pos[1] < STUDIO_DESK.backEdgeY && STUDIO_DESK.laptop.pos[1] > tableMinY);
+  assert.ok(STUDIO_DESK.mug.pos[1] < STUDIO_DESK.backEdgeY && STUDIO_DESK.mug.pos[1] > tableMinY);
+  assert.ok(Math.abs(lx) + laptopHalfExtentX < STUDIO_DESK.tableW / 2);
+  assert.ok(Math.abs(mx) + saucerRadius * ms < STUDIO_DESK.tableW / 2);
+  assert.ok(briefMaxY - briefMinY > 150 * WORLD_UNIT);
+});
+
+test("HeroCanvas keeps DeskSurface3D and shadow plane outside StoryStageLiftGroup and hides corner props on mobile", () => {
+  const src = readFileSync(HERO_CANVAS_PATH, "utf8");
+  const deskIdx = src.indexOf("<DeskSurface3D");
+  const shadowIdx = src.indexOf("<shadowMaterial");
+  const liftOpenIdx = src.indexOf("<StoryStageLiftGroup");
+  const liftCloseIdx = src.indexOf("</StoryStageLiftGroup>");
+  const briefIdx = src.indexOf("<BriefCard3D");
+  const evidenceIdx = src.indexOf("<EvidenceCard3D");
+
+  assert.ok(deskIdx > 0 && shadowIdx > 0 && liftOpenIdx > 0 && liftCloseIdx > liftOpenIdx);
+  assert.ok(deskIdx < liftOpenIdx, "DeskSurface3D must render outside StoryStageLiftGroup");
+  assert.ok(shadowIdx < liftOpenIdx, "shadow catcher plane must render outside StoryStageLiftGroup");
+  assert.ok(briefIdx > liftOpenIdx && briefIdx < liftCloseIdx, "BriefCard3D must sit inside StoryStageLiftGroup");
+  assert.ok(evidenceIdx > liftOpenIdx && evidenceIdx < liftCloseIdx, "EvidenceCard3D must sit inside StoryStageLiftGroup");
+  assert.match(src, /showDesktopProps\s*=\s*variant\s*===\s*"desktop"/);
+  assert.match(src, /<DeskSurface3D\s+showProps=\{showDesktopProps\}\s*\/>/);
 });

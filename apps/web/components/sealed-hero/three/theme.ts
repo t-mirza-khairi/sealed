@@ -14,9 +14,8 @@ export type HeroTheme = {
   penNib: string;
   /** Tinta stempel karet (Terkunci, Lunas) di atas kertas. */
   stampInk: string;
-  cork: string;
-  boardWood: string;
-  pinHead: string;
+  briefFolio: string;
+  briefClip: string;
   envelope: string;
   envelopeFlap: string;
   envelopeInner: string;
@@ -53,8 +52,6 @@ export type HeroTheme = {
   shadowOpacity: number;
   deskGrain: string;
   deskHighlight: string;
-  coffeeRing: string;
-  coffeeRingOpacity: number;
   paperSheenIntensity: number;
   paperBumpScale: number;
 };
@@ -73,9 +70,8 @@ export const HERO_THEME = {
   penBody: "#1e293b",
   penNib: "#85683d",
   stampInk: "#0051a8",
-  cork: "#c4935c",
-  boardWood: "#8a6440",
-  pinHead: "#b3261e",
+  briefFolio: "#e6ecee",
+  briefClip: "#cfd6dc",
   envelope: "#dcc49c",
   envelopeFlap: "#d3b98d",
   envelopeInner: "#bd9f70",
@@ -112,8 +108,6 @@ export const HERO_THEME = {
   shadowOpacity: 0.24,
   deskGrain: "#c4bab0",
   deskHighlight: "#ffffff",
-  coffeeRing: "#7a5233",
-  coffeeRingOpacity: 0.24,
   paperSheenIntensity: 0.45,
   paperBumpScale: 0.008,
 } as const satisfies HeroTheme;
@@ -122,7 +116,6 @@ export const HERO_CSS_COLOR_VARS = [
   ["deskBase", "--hero-desk-base"],
   ["deskGrain", "--hero-desk-grain"],
   ["deskHighlight", "--hero-desk-highlight"],
-  ["coffeeRing", "--hero-coffee-ring"],
   ["paper", "--hero-paper"],
   ["paperBorder", "--hero-paper-border"],
   ["paperEdge", "--hero-paper-edge"],

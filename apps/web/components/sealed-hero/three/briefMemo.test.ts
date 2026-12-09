@@ -1,26 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type * as THREE from "three";
-import { BRIEF_BOARD_BOX, CARD_BOXES } from "../pose.ts";
-import {
-  createBoardFrameGeometry,
-  createCorkBoardGeometry,
-  createPushPinGeometry,
-  generateCorkTextureData,
-} from "./briefGeometry.ts";
-import { PAPER_THICKNESS } from "./paperMaterial.ts";
+import { BRIEF_FOLIO_BOX, BRIEF_REST_OFFSET_Z, CARD_BOXES, boxSizeToThree } from "../pose.ts";
+import { BRIEF_CLIP, BRIEF_FOLIO, createBriefClipGeometry, createBriefFolioGeometry } from "./briefGeometry.ts";
+import { DESK_SHADOW_Z, DESK_TOP_Z } from "./deskSurface.ts";
+import { PAPER_FRONT_Z, PAPER_THICKNESS } from "./paperMaterial.ts";
 import { BRIEF_CONTENT } from "./stageCopy.ts";
 import { HERO_THEME, contrastRatio } from "./theme.ts";
 
-/** Deterministik, tanpa NaN, UV di [0,1]; mengembalikan bounding box. */
+const BRIEF_CARD_PATH = join(dirname(fileURLToPath(import.meta.url)), "BriefCard3D.tsx");
+
+/** Deterministik, tanpa NaN; mengembalikan bounding box. */
 function checkGeometry(make: () => THREE.BufferGeometry): THREE.Box3 {
   const a = make();
   const b = make();
   assert.deepEqual(a.attributes.position.array, b.attributes.position.array);
-  for (const name of ["position", "normal", "uv"] as const) {
+  for (const name of ["position", "normal"] as const) {
     for (const v of a.attributes[name].array) assert.ok(Number.isFinite(v), `${name} has ${v}`);
   }
-  for (const v of a.attributes.uv.array) assert.ok(v >= 0 && v <= 1, `uv ${v}`);
   a.computeBoundingBox();
   const box = a.boundingBox!.clone();
   a.dispose();
@@ -28,71 +28,84 @@ function checkGeometry(make: () => THREE.BufferGeometry): THREE.Box3 {
   return box;
 }
 
-function assertBox(box: THREE.Box3, min: number[], max: number[]) {
-  [box.min.x, box.min.y, box.min.z].forEach((v, i) => assert.ok(Math.abs(v - min[i]) < 1e-5, `min[${i}] ${v} != ${min[i]}`));
-  [box.max.x, box.max.y, box.max.z].forEach((v, i) => assert.ok(Math.abs(v - max[i]) < 1e-5, `max[${i}] ${v} != ${max[i]}`));
-}
+const [CARD_W, CARD_H] = boxSizeToThree(CARD_BOXES.brief);
 
-/** Papan duduk di antara muka belakang memo dan bidang bayangan meja (z = -0.06). */
-const BOARD_FRONT = -PAPER_THICKNESS / 2;
+test("minimalist Brief folio sits flush behind white paper and rests on DESK_TOP_Z without sinking", () => {
+  const box = checkGeometry(() => createBriefFolioGeometry(CARD_W, CARD_H));
+  const expectedHalfW = (CARD_W + BRIEF_FOLIO.margin * 2) / 2 + BRIEF_FOLIO.bevel;
+  const expectedHalfH = (CARD_H + BRIEF_FOLIO.margin * 2) / 2 + BRIEF_FOLIO.bevel;
 
-test("cork board sits right behind the memo and above the desk", () => {
-  const box = checkGeometry(() => createCorkBoardGeometry(2.4, 2));
-  assert.ok(Math.abs(box.min.x + 1.2) < 1e-5 && Math.abs(box.min.y + 1) < 1e-5);
-  assert.ok(Math.abs(box.max.x - 1.2) < 1e-5 && Math.abs(box.max.y - 1) < 1e-5);
-  assert.ok(box.max.z <= BOARD_FRONT + 1e-6, `front ${box.max.z}`);
-  assert.ok(box.min.z > -0.06, `back ${box.min.z} sinks into the desk`);
+  assert.ok(Math.abs(box.min.x + expectedHalfW) < 1e-4, `min.x ${box.min.x}`);
+  assert.ok(Math.abs(box.max.x - expectedHalfW) < 1e-4, `max.x ${box.max.x}`);
+  assert.ok(Math.abs(box.min.y + expectedHalfH) < 1e-4, `min.y ${box.min.y}`);
+  assert.ok(Math.abs(box.max.y - expectedHalfH) < 1e-4, `max.y ${box.max.y}`);
+  // Muka depan folio menempel di belakang kertas (-PAPER_THICKNESS / 2).
+  assert.ok(box.max.z <= -PAPER_THICKNESS / 2 + 1e-5, `folio front ${box.max.z}`);
+  // Di ruang lokal maupun posisi diam p=0 (+BRIEF_REST_OFFSET_Z), punggung folio duduk rapat di atas bidang bayangan & meja tanpa tenggelam.
+  assert.ok(box.min.z > DESK_SHADOW_Z, `folio back ${box.min.z} sinks below shadow plane`);
+  const restingBackZ = box.min.z + BRIEF_REST_OFFSET_Z;
+  assert.ok(
+    restingBackZ > DESK_SHADOW_Z && restingBackZ - DESK_TOP_Z < 0.01,
+    `resting folio back z=${restingBackZ} must sit cleanly on desk without sinking (DESK_SHADOW_Z=${DESK_SHADOW_Z}, DESK_TOP_Z=${DESK_TOP_Z})`,
+  );
 });
 
-test("board frame rings the cork at its outer size without covering the memo face", () => {
-  const box = checkGeometry(() => createBoardFrameGeometry(2.4, 2, 0.08));
-  assert.ok(Math.abs(box.min.x + 1.2) < 1e-5 && Math.abs(box.max.x - 1.2) < 1e-5);
-  assert.ok(Math.abs(box.min.y + 1) < 1e-5 && Math.abs(box.max.y - 1) < 1e-5);
-  assert.ok(box.min.z > -0.06 && box.max.z < PAPER_THICKNESS / 2, `z [${box.min.z}, ${box.max.z}]`);
+test("silver Brief clip sits centered on the top edge in front of the paper face", () => {
+  const box = checkGeometry(() => createBriefClipGeometry(CARD_H));
+  const expectedHalfW = BRIEF_CLIP.width / 2 + BRIEF_CLIP.bevel;
+
+  assert.ok(Math.abs(box.min.x + expectedHalfW) < 1e-4);
+  assert.ok(Math.abs(box.max.x - expectedHalfW) < 1e-4);
+  assert.ok(box.min.y > CARD_H / 2 - 0.05 && box.max.y > CARD_H / 2, `clip y [${box.min.y}, ${box.max.y}]`);
+  assert.ok(box.max.z > PAPER_FRONT_Z, `clip max.z ${box.max.z} must protrude above paper front`);
 });
 
-test("push pin stands on its base along +z with the given radius and height", () => {
-  assertBox(checkGeometry(() => createPushPinGeometry(0.1, 0.18)), [-0.1, -0.1, 0], [0.1, 0.1, 0.18]);
+test("brief folio box wraps the Brief card cleanly and clears the incoming offers row", () => {
+  const card = CARD_BOXES.brief;
+  const folio = BRIEF_FOLIO_BOX;
+  const ratio = card.height / card.width;
+  assert.ok(ratio > 0.7 && ratio < 1.414, `brief ratio ${ratio}`);
+  const margin = card.left - folio.left;
+  assert.equal(margin, 7);
+  assert.equal(card.top - folio.top, margin);
+  assert.equal(folio.width, card.width + 2 * margin);
+  assert.equal(folio.height, card.height + 2 * margin);
+  // Folio tidak boleh menabrak baris Penawaran yang masuk saat Brief masih di meja.
+  assert.ok(folio.top + folio.height < CARD_BOXES.offers[0].top);
 });
 
-test("cork texture is deterministic, opaque, and not flat", () => {
-  const a = generateCorkTextureData(64);
-  assert.deepEqual(a, generateCorkTextureData(64));
-  const reds = a.filter((_, i) => i % 4 === 0);
-  assert.ok(Math.max(...reds) - Math.min(...reds) > 40, "cork grain too flat");
-  assert.ok(a.every((v, i) => i % 4 !== 3 || v === 255));
-});
-
-test("brief memo box is a memo sheet inset inside its board", () => {
-  const memo = CARD_BOXES.brief;
-  const board = BRIEF_BOARD_BOX;
-  const ratio = memo.height / memo.width;
-  assert.ok(ratio > 0.7 && ratio < 1.414, `memo ratio ${ratio}`);
-  const margin = memo.left - board.left;
-  assert.ok(margin > 0);
-  assert.equal(memo.top - board.top, margin);
-  assert.equal(board.width, memo.width + 2 * margin);
-  assert.equal(board.height, memo.height + 2 * margin);
-  // Papan tidak boleh menabrak baris Penawaran yang masuk saat Brief masih di meja.
-  assert.ok(board.top + board.height < CARD_BOXES.offers[0].top);
-});
-
-test("brief copy lists the work needed, keeps budget label equal to its amount, and uses GLOSSARY terms", () => {
+test("brief copy lists work needed, keeps budget consistent, uses GLOSSARY terms, and avoids cork/pushpin/sticky remnants", () => {
   assert.equal(BRIEF_CONTENT.eyebrow, "Brief · Papan Brief");
+  assert.equal(BRIEF_CONTENT.tag, "BRIEF");
+  assert.equal(BRIEF_CONTENT.board, "Papan Brief");
+  assert.equal(BRIEF_CONTENT.openLabel, "Terbuka");
   assert.equal(BRIEF_CONTENT.title, "Logo kedai Kopi Senja");
+  assert.equal(BRIEF_CONTENT.needsLabel, "KEBUTUHAN");
   assert.ok(BRIEF_CONTENT.needs.length >= 2);
   assert.equal(BRIEF_CONTENT.budget, 1_200_000);
   assert.ok(BRIEF_CONTENT.budgetLabel.includes(`Rp${BRIEF_CONTENT.budget.toLocaleString("id-ID")}`));
+  assert.equal(BRIEF_CONTENT.clientInitials, "KS");
+  assert.equal(BRIEF_CONTENT.clientName, "Kopi Senja");
+  assert.equal(BRIEF_CONTENT.clientCity, "Semarang");
   assert.ok(BRIEF_CONTENT.client.startsWith("Klien:"));
+
   const allText = JSON.stringify(BRIEF_CONTENT).toLowerCase();
   for (const banned of ["saldo", "dana ditahan", "escrow", "lowongan", "job post"]) {
     assert.ok(!allText.includes(banned), `brief copy must not contain "${banned}"`);
   }
+
+  const cardSrc = readFileSync(BRIEF_CARD_PATH, "utf8");
+  for (const legacy of ["CorkBoard", "createCorkBoardGeometry", "createPushPinGeometry", "#FFE27A", "CATATAN KLIEN"]) {
+    assert.ok(!cardSrc.includes(legacy), `BriefCard3D must not retain legacy "${legacy}"`);
+  }
 });
 
-test("memo inks keep >= 4.5:1 and the pin and cork stand out from the paper", () => {
-  assert.ok(contrastRatio(HERO_THEME.cardInk, HERO_THEME.paper) >= 4.5, "ink");
-  assert.ok(contrastRatio(HERO_THEME.cardMuted, HERO_THEME.paper) >= 4.5, "muted");
-  assert.ok(contrastRatio(HERO_THEME.pinHead, HERO_THEME.paper) >= 3, "pin");
-  assert.ok(contrastRatio(HERO_THEME.cork, HERO_THEME.paper) >= 1.5, "cork");
+test("minimalist Brief inks and teal pills keep WCAG AA >= 4.5:1 contrast", () => {
+  assert.ok(contrastRatio(HERO_THEME.cardInk, HERO_THEME.paper) >= 4.5, "ink on paper");
+  assert.ok(contrastRatio(HERO_THEME.cardMuted, HERO_THEME.paper) >= 4.5, "muted on paper");
+  assert.ok(contrastRatio("#11786c", "#dff3f0") >= 4.5, "BRIEF pill ink on #dff3f0");
+  assert.ok(contrastRatio("#11786c", "#e7f5f2") >= 4.5, "Terbuka pill ink on #e7f5f2");
+  assert.ok(contrastRatio("#158477", HERO_THEME.paper) >= 4.5, "footer status ink on paper");
+  assert.ok(contrastRatio(HERO_THEME.cardInk, "#f5f9f8") >= 4.5, "budget amount ink on budget box");
+  assert.ok(contrastRatio(HERO_THEME.cardMuted, "#f5f9f8") >= 4.5, "budget heading ink on budget box");
 });

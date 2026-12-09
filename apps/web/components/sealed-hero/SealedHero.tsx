@@ -36,13 +36,12 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
-// Satu warna per babak cerita: Brief (gabus), Kontrak & preview (teal), Revisi & Addendum (amber), Tagihan sampai Paket Bukti (hijau).
+// Satu warna per babak cerita: Brief & Kontrak & preview (teal), Revisi & Addendum (amber), Tagihan sampai Paket Bukti (hijau).
 const WASH_STOPS = [0, 0.15, 0.2, 0.36, 0.4, 0.62, 0.68, 1];
-const CORK = "rgb(196, 147, 92)";
 const TEAL = "rgb(74, 208, 190)";
 const AMBER = "rgb(255, 159, 10)";
 const GREEN = "rgb(52, 199, 89)";
-const WASH_COLORS = [CORK, CORK, TEAL, TEAL, AMBER, AMBER, GREEN, GREEN];
+const WASH_COLORS = [TEAL, TEAL, TEAL, TEAL, AMBER, AMBER, GREEN, GREEN];
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 

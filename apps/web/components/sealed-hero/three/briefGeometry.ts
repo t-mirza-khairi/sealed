@@ -1,71 +1,60 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { PAPER_THICKNESS, smoothValueNoise } from "./paperMaterial.ts";
+import { PAPER_FRONT_Z, PAPER_THICKNESS, createRoundedRectShape } from "./paperMaterial.ts";
 
-/** Muka papan menempel di belakang memo; tebalnya dijaga di atas bidang bayangan meja (z = -0.06). */
-const BOARD_FRONT_Z = -PAPER_THICKNESS / 2;
-const CORK_THICKNESS = 0.02;
-const FRAME_THICKNESS = 0.034;
+/** Spesifikasi alas folio matte tipis di belakang kartu Brief. */
+export const BRIEF_FOLIO = {
+  /** Tambahan lebar & tinggi per sisi (unit dunia; 0.07 = 7px di ruang pose). */
+  margin: 0.07,
+  thickness: 0.018,
+  radius: 0.085,
+  bevel: 0.005,
+  color: "#e6ecee",
+} as const;
 
-export function createCorkBoardGeometry(width: number, height: number): THREE.BoxGeometry {
-  const geom = new THREE.BoxGeometry(width, height, CORK_THICKNESS);
-  geom.translate(0, 0, BOARD_FRONT_Z - CORK_THICKNESS / 2);
+/** Spesifikasi klip logam silver tipis di tepi atas kartu Brief. */
+export const BRIEF_CLIP = {
+  width: 0.54,
+  height: 0.075,
+  depth: 0.02,
+  radius: 0.032,
+  bevel: 0.004,
+  yOffset: 0.018,
+  zOffset: -0.002,
+  color: "#cfd6dc",
+} as const;
+
+/**
+ * Alas folio matte tipis di belakang lembar Brief.
+ * Duduk rapat tepat di belakang muka belakang kertas (`-PAPER_THICKNESS / 2`) tanpa menembus meja.
+ */
+export function createBriefFolioGeometry(cardWidth: number, cardHeight: number): THREE.ExtrudeGeometry {
+  const folioW = cardWidth + BRIEF_FOLIO.margin * 2;
+  const folioH = cardHeight + BRIEF_FOLIO.margin * 2;
+  const geom = new THREE.ExtrudeGeometry(createRoundedRectShape(folioW, folioH, BRIEF_FOLIO.radius), {
+    depth: BRIEF_FOLIO.thickness,
+    bevelEnabled: true,
+    bevelThickness: BRIEF_FOLIO.bevel,
+    bevelSize: BRIEF_FOLIO.bevel,
+    bevelSegments: 2,
+    curveSegments: 10,
+  });
+  geom.translate(0, 0, -PAPER_THICKNESS / 2 - BRIEF_FOLIO.thickness - BRIEF_FOLIO.bevel);
   return geom;
 }
 
-/** Bingkai kayu empat bilah selebar `rail`, sisi luarnya = `width` × `height`, sedikit menonjol dari gabus. */
-export function createBoardFrameGeometry(width: number, height: number, rail: number): THREE.BufferGeometry {
-  const z = BOARD_FRONT_Z - CORK_THICKNESS + FRAME_THICKNESS / 2;
-  const bars = [
-    [width, rail, 0, (height - rail) / 2],
-    [width, rail, 0, -(height - rail) / 2],
-    [rail, height - 2 * rail, -(width - rail) / 2, 0],
-    [rail, height - 2 * rail, (width - rail) / 2, 0],
-  ].map(([w, h, x, y]) => new THREE.BoxGeometry(w, h, FRAME_THICKNESS).translate(x, y, z));
-  const frame = mergeGeometries(bars);
-  for (const bar of bars) bar.dispose();
-  return frame;
-}
-
-/** Profil peniti papan (radius, tinggi) sebagai fraksi: flensa, pinggang, lalu kepala berkubah datar. */
-const PIN_PROFILE: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [0.78, 0],
-  [0.8, 0.14],
-  [0.46, 0.22],
-  [0.4, 0.55],
-  [0.55, 0.66],
-  [1, 0.72],
-  [1, 0.88],
-  [0.82, 0.97],
-  [0, 1],
-];
-
-/** Peniti tekan yang berdiri di alasnya (z = 0) menghadap +z. */
-export function createPushPinGeometry(radius: number, height: number): THREE.LatheGeometry {
-  const geom = new THREE.LatheGeometry(
-    PIN_PROFILE.map(([r, h]) => new THREE.Vector2(r * radius, h * height)),
-    32,
+/** Klip logam silver tipis di tepi atas lembar Brief. */
+export function createBriefClipGeometry(cardHeight: number): THREE.ExtrudeGeometry {
+  const geom = new THREE.ExtrudeGeometry(
+    createRoundedRectShape(BRIEF_CLIP.width, BRIEF_CLIP.height, BRIEF_CLIP.radius),
+    {
+      depth: BRIEF_CLIP.depth,
+      bevelEnabled: true,
+      bevelThickness: BRIEF_CLIP.bevel,
+      bevelSize: BRIEF_CLIP.bevel,
+      bevelSegments: 2,
+      curveSegments: 8,
+    },
   );
-  geom.rotateX(Math.PI / 2);
+  geom.translate(0, cardHeight / 2 + BRIEF_CLIP.yOffset, PAPER_FRONT_Z + BRIEF_CLIP.zOffset);
   return geom;
-}
-
-/** Butiran gabus deterministik (abu-abu terang, dikalikan warna tema) dengan bintik pori yang lebih gelap. */
-export function generateCorkTextureData(size = 256): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    const v = y / size;
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const clump = smoothValueNoise(u * 12, v * 12, 131, 12);
-      const grain = smoothValueNoise(u * 48, v * 48, 151, 48);
-      const pore = smoothValueNoise(u * 80, v * 80, 173, 80);
-      const shade = Math.round(205 + clump * 30 + grain * 20 - (pore > 0.62 ? (pore - 0.62) * 220 : 0));
-      const idx = (y * size + x) * 4;
-      data.fill(Math.max(0, Math.min(255, shade)), idx, idx + 3);
-      data[idx + 3] = 255;
-    }
-  }
-  return data;
 }

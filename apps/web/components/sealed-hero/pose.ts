@@ -21,7 +21,7 @@ export type CardBox = {
 };
 
 export const CARD_BOXES = {
-  // Lembar memo; papan gabus di belakangnya adalah `BRIEF_BOARD_BOX`.
+  // Lembar kartu Brief; alas folio di belakangnya adalah `BRIEF_FOLIO_BOX`.
   brief: { left: 45, top: -26, width: 210, height: 168 },
   offers: [
     // Badan amplop; slip dan tutupnya menjulur ke atas (lihat `three/envelope.ts`).
@@ -49,14 +49,14 @@ export const CARD_BOXES = {
   evidence: CardBox;
 };
 
-const BRIEF_BOARD_MARGIN = 16;
+const BRIEF_FOLIO_MARGIN = 7;
 
-/** Jejak luar papan gabus Brief: memo ditambah margin rata, sepusat dengan `CARD_BOXES.brief`. */
-export const BRIEF_BOARD_BOX: CardBox = {
-  left: CARD_BOXES.brief.left - BRIEF_BOARD_MARGIN,
-  top: CARD_BOXES.brief.top - BRIEF_BOARD_MARGIN,
-  width: CARD_BOXES.brief.width + 2 * BRIEF_BOARD_MARGIN,
-  height: CARD_BOXES.brief.height + 2 * BRIEF_BOARD_MARGIN,
+/** Jejak luar alas folio Brief: lembar Brief ditambah margin folio rata, sepusat dengan `CARD_BOXES.brief`. */
+export const BRIEF_FOLIO_BOX: CardBox = {
+  left: CARD_BOXES.brief.left - BRIEF_FOLIO_MARGIN,
+  top: CARD_BOXES.brief.top - BRIEF_FOLIO_MARGIN,
+  width: CARD_BOXES.brief.width + 2 * BRIEF_FOLIO_MARGIN,
+  height: CARD_BOXES.brief.height + 2 * BRIEF_FOLIO_MARGIN,
 };
 
 /** Pusat staples logam relatif pusat lembar Addendum (px): pojok kiri atas, di atas lembar Kontrak. */
@@ -434,7 +434,7 @@ type Shot = { fx: number; fy: number; z: number; rotateX: number; rotateY: numbe
  * Kamera bergerak selama gerak tahap (captionAt → restAt) lalu diam sampai tahap berikutnya.
  */
 export const DESKTOP_SHOTS: readonly Shot[] = [
-  { fx: 0, fy: -80, z: 120, rotateX: 16, rotateY: -22 }, // Brief di papan gabus
+  { fx: 0, fy: -80, z: 120, rotateX: 16, rotateY: -22 }, // kartu Brief di atas folio
   { fx: 0, fy: 120, z: -40, rotateX: 20, rotateY: -8 }, // tiga amplop Penawaran
   { fx: 0, fy: -5, z: 110, rotateX: 10, rotateY: -16 }, // Kontrak dan stempel Terkunci
   { fx: -30, fy: 0, z: 40, rotateX: 12, rotateY: -12 }, // Preview tersegel
@@ -1090,4 +1090,142 @@ export function isIdleActive({
   pageVisible: boolean;
 }): boolean {
   return variant === "desktop" && finePointer && inView && pageVisible;
+}
+
+/** Offset Z awal kartu Brief agar punggung folio (-0.052) menapak tepat di atas bidang bayangan & meja (`DESK_SHADOW_Z = -0.06`) tanpa tenggelam saat p = 0. */
+export const BRIEF_REST_OFFSET_Z = -0.007;
+
+/** Transformasi angkat khusus grup item cerita (Brief -> Paket Bukti) di atas meja studio horizontal. */
+export type StoryStageLift = {
+  /** 0 saat menempel diam di meja (p = 0), naik ke 1 saat item cerita terangkat penuh (p >= 0.065). */
+  readonly lift: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly offsetZ: number;
+  /** 0 -> 0.70 rad (desktop) / 0.64 rad (mobile) agar item cerita menegak menghadap pembaca. */
+  readonly rotateXRad: number;
+  readonly rotateZRad: number;
+  /** True hanya saat panggung masih diam menempel di meja (p < 0.003). */
+  readonly isRestingOnDesk: boolean;
+};
+
+/** Bidikan duduk kamera awal di atas meja studio horizontal pada p = 0. */
+export const DESK_REST_SHOT = {
+  desktop: { x: 185, y: 122, z: -25, rotateX: 52, rotateY: 0, perspectiveOriginX: 52, perspectiveOriginY: 52 },
+  mobile: { x: 0, y: 145, z: 10, rotateX: 48, rotateY: 0, perspectiveOriginX: 50, perspectiveOriginY: 50 },
+} as const satisfies Record<"desktop" | "mobile", CameraPose>;
+
+/**
+ * Kurva angkat khusus panggung item cerita (Brief -> Paket Bukti).
+ * Meja studio & prop sudut berada di luar grup ini sehingga selalu diam menapak horizontal.
+ */
+export function storyStageLiftAt(p: number, variant: PoseVariant = "desktop"): StoryStageLift {
+  const progress = clamp01(p);
+  const u = sg(progress, 0.002, 0.065);
+  const isRestingOnDesk = progress < 0.003;
+  const isMobile = variant !== "desktop";
+
+  const offersLift = sg(progress, 0.07, 0.13) * (1 - sg(progress, 0.18, 0.24));
+  const midStageLift = sg(progress, 0.16, 0.25);
+  const evidenceLift = sg(progress, 0.89, 0.96);
+
+  const stageYOffset = offersLift * 0.55 + midStageLift * 0.35 + evidenceLift * 0.85;
+  const stageZBoost = offersLift * 0.22 + midStageLift * 0.36 + evidenceLift * 0.3;
+
+  const targetRotX = isMobile ? 0.64 : 0.7;
+  const baseLiftY = isMobile ? -0.92 : -1.02;
+  const baseLiftZ = isMobile ? 0.95 : 1.04;
+
+  return {
+    lift: u,
+    offsetX: 0,
+    offsetY: lerp(0, baseLiftY, u) + stageYOffset + 0,
+    offsetZ: lerp(BRIEF_REST_OFFSET_Z, baseLiftZ, u) + stageZBoost + 0,
+    rotateXRad: lerp(0, targetRotX, u) + 0,
+    rotateZRad: 0,
+    isRestingOnDesk,
+  };
+}
+
+function mixCameraPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
+  return {
+    x: lerp(a.x, b.x, t) + 0,
+    y: lerp(a.y, b.y, t) + 0,
+    z: lerp(a.z, b.z, t) + 0,
+    rotateX: lerp(a.rotateX, b.rotateX, t) + 0,
+    rotateY: lerp(a.rotateY, b.rotateY, t) + 0,
+    perspectiveOriginX: lerp(a.perspectiveOriginX, b.perspectiveOriginX, t) + 0,
+    perspectiveOriginY: lerp(a.perspectiveOriginY, b.perspectiveOriginY, t) + 0,
+  };
+}
+
+function horizontalDesktopCamera(p: number): CameraPose {
+  const i = stepAt(p);
+  const from = DESKTOP_SHOTS[Math.max(0, i - 1)];
+  const to = DESKTOP_SHOTS[i];
+  const t = i === 0 ? 1 : sg(p, STEPS[i].captionAt, STEPS[i].restAt);
+
+  const fx = lerp(from.fx, to.fx, t);
+  const fy = lerp(from.fy, to.fy, t);
+  const dz = lerp(from.z, to.z, t);
+  const drx = lerp(from.rotateX, to.rotateX, t);
+  const dry = lerp(from.rotateY, to.rotateY, t);
+
+  return {
+    x: -fx * 0.85 + 0,
+    y: 175 - fy * 0.92 + 0,
+    z: 75 + (dz - 100) * 0.52 + 0,
+    rotateX: 50 + (drx - 12) * 0.25 + 0,
+    rotateY: Math.max(-5, Math.min(5, dry * 0.24)) + 0,
+    perspectiveOriginX: 50,
+    perspectiveOriginY: 52,
+  };
+}
+
+function horizontalMobileCamera(p: number): CameraPose {
+  const i = stepAt(p);
+  const from = DESKTOP_SHOTS[Math.max(0, i - 1)];
+  const to = DESKTOP_SHOTS[i];
+  const t = i === 0 ? 1 : sg(p, STEPS[i].captionAt, STEPS[i].restAt);
+  const dz = lerp(from.z, to.z, t);
+
+  return {
+    x: 0,
+    y: 145 - lerp(0, 22, sg(p, 0.88, 1)) + 0,
+    z: 10 + (dz - 80) * 0.32 + 0,
+    rotateX: lerp(48, 46, p) + 0,
+    rotateY: lerp(0, -2.5, sg(p, 0.06, 0.5)) * (1 - sg(p, 0.85, 1)) + 0,
+    perspectiveOriginX: 50,
+    perspectiveOriginY: 50,
+  };
+}
+
+/**
+ * Koreografi kamera 11 tahap di atas meja studio horizontal:
+ * - Pada p = 0: bidikan `DESK_REST_SHOT` datar di atas meja.
+ * - Pada p = 0 -> 0.065: bertransisi mulus ke koreografi 11 tahap (pan Addendum/QRIS, dolly zoom Pin & AI chip, orbit lembut)
+ *   sambil menjaga `rotateX` desktop di 48°–54° dan `rotateY` di ±5° (mobile 48°->46°, x=0).
+ */
+export function studioCameraAt(p: number, variant: PoseVariant = "desktop"): CameraPose {
+  const progress = clamp01(p);
+  const isMobile = variant !== "desktop";
+  const storyCam = isMobile ? horizontalMobileCamera(progress) : horizontalDesktopCamera(progress);
+  const t = sg(progress, 0.002, 0.065);
+  if (t >= 1) return storyCam;
+  const restShot = isMobile ? DESK_REST_SHOT.mobile : DESK_REST_SHOT.desktop;
+  return mixCameraPose(restShot, storyCam, t);
+}
+
+/**
+ * Redam paralaks kursor di panggung meja studio:
+ * - Mati total (ZERO_IDLE_OFFSET) saat kartu masih diam di atas meja (`isRestingOnDesk`).
+ * - Aktif lembut (0.45x X, 0.55x Y) setelah panggung cerita terangkat.
+ */
+export function studioIdleCameraOffset(offset: IdleOffset, lift: StoryStageLift): IdleOffset {
+  if (lift.isRestingOnDesk) return ZERO_IDLE_OFFSET;
+  return {
+    ...offset,
+    cameraRotateX: offset.cameraRotateX * 0.45 + 0,
+    cameraRotateY: offset.cameraRotateY * 0.55 + 0,
+  };
 }

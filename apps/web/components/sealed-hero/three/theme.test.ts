@@ -167,7 +167,7 @@ test("QRIS phone body, screen, and scan accent tokens are valid distinct hex col
   assert.ok(scanContrast >= 4.5, `phoneScanAccent contrast ${scanContrast.toFixed(2)} < 4.5`);
 });
 
-test("HERO_THEME defines Light Mode studio lighting, hashThread, and subtle coffeeRing tokens", () => {
+test("HERO_THEME defines Light Mode studio lighting, hashThread, and minimalist Brief folio/clip tokens", () => {
   assert.equal(HERO_THEME.ambientIntensity, 1.48);
   assert.equal(HERO_THEME.keyLightIntensity, 1.95);
   assert.equal(HERO_THEME.keyLightColor, "#fffdf9");
@@ -182,9 +182,10 @@ test("HERO_THEME defines Light Mode studio lighting, hashThread, and subtle coff
   assert.ok(relativeLuminance(HERO_THEME.deskBase) > 0.8, "Light Mode deskBase must stay bright");
   assert.equal(HERO_THEME.paper.toLowerCase(), "#ffffff");
 
-  assert.match(HERO_THEME.coffeeRing, /^#[0-9a-fA-F]{6}$/);
-  assert.ok(
-    HERO_THEME.coffeeRingOpacity > 0 && HERO_THEME.coffeeRingOpacity <= 0.5,
-    `coffeeRingOpacity out of (0, 0.5]: ${HERO_THEME.coffeeRingOpacity}`,
-  );
+  assert.equal(HERO_THEME.briefFolio, "#e6ecee");
+  assert.equal(HERO_THEME.briefClip, "#cfd6dc");
+  assert.equal("cork" in HERO_THEME, false);
+  assert.equal("boardWood" in HERO_THEME, false);
+  assert.equal("pinHead" in HERO_THEME, false);
+  assert.equal("coffeeRing" in HERO_THEME, false);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Lightformer, SoftShadows } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
@@ -14,9 +14,11 @@ import {
   idleOffsetAt,
   isIdleActive,
   keyLightPosition,
-  poseAt,
   stageFovForViewport,
   stageScaleForViewport,
+  storyStageLiftAt,
+  studioCameraAt,
+  studioIdleCameraOffset,
   type PoseVariant,
 } from "../pose";
 import AddendumCard3D from "./AddendumCard3D";
@@ -94,13 +96,18 @@ function CameraRig({
   const targetPointerRef = useRef({ x: 0, y: 0 });
   const currentPointerRef = useRef({ x: 0, y: 0 });
   const scrollIdleRef = useRef(true);
-  const breatheWeightRef = useRef(1);
+  const breatheWeightRef = useRef(0);
   const timeRef = useRef(0);
 
   const applyRig = useCallback(
     (p: number) => {
-      const offset = motionRef.current.offset;
-      const cam = cameraToThree(applyCameraIdleOffset(poseAt(p, variantRef.current).camera, offset));
+      const liftState = storyStageLiftAt(p, variantRef.current);
+      // Di p = 0 (menempel di meja), matikan paralaks agar meja & kartu Brief diam mantap.
+      // Setelah terangkat (p > 0), aktifkan paralaks lembut agar adegan terasa hidup saat kursor bergerak.
+      const camOffset = studioIdleCameraOffset(motionRef.current.offset, liftState);
+      const camPose = studioCameraAt(p, variantRef.current);
+      const cam = cameraToThree(applyCameraIdleOffset(camPose, camOffset));
+
       camera.position.set(cam.position[0], cam.position[1], cam.position[2]);
       camera.rotation.set(cam.rotation[0], cam.rotation[1], cam.rotation[2], cam.order);
 
@@ -114,7 +121,8 @@ function CameraRig({
       }
 
       if (lightRef.current) {
-        const lightPos = keyLightPosition(LIGHT_DISTANCE, offset);
+        const lightOffset = liftState.isRestingOnDesk ? ZERO_IDLE_OFFSET : motionRef.current.offset;
+        const lightPos = keyLightPosition(LIGHT_DISTANCE, lightOffset);
         lightRef.current.position.set(lightPos[0], lightPos[1], lightPos[2]);
       }
     },
@@ -149,7 +157,7 @@ function CameraRig({
       targetPointerRef.current = { x: 0, y: 0 };
       currentPointerRef.current = { x: 0, y: 0 };
       scrollIdleRef.current = true;
-      breatheWeightRef.current = 1;
+      breatheWeightRef.current = 0;
       timeRef.current = 0;
       motionRef.current.offset = ZERO_IDLE_OFFSET;
       if (activeRef.current) invalidate();
@@ -166,7 +174,9 @@ function CameraRig({
         x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
         y: ((e.clientY - rect.top) / rect.height) * 2 - 1,
       };
-      invalidate();
+      if (!storyStageLiftAt(progress.get(), variantRef.current).isRestingOnDesk) {
+        invalidate();
+      }
     };
 
     const resetPointer = () => {
@@ -184,7 +194,7 @@ function CameraRig({
       document.documentElement.removeEventListener("pointerleave", resetPointer);
       window.removeEventListener("blur", resetPointer);
     };
-  }, [idleActive, containerRef, motionRef, invalidate]);
+  }, [idleActive, containerRef, motionRef, progress, invalidate]);
 
   // SoftShadows memodifikasi shader shadow map di useEffect; pastikan frame pertama & ganti tema di-render ulang saat aktif.
   useEffect(() => {
@@ -196,7 +206,9 @@ function CameraRig({
   useFrame((_, delta) => {
     const p = progress.get();
     motionRef.current.activeCard = activeCardAt(p);
-    if (idleActiveRef.current) {
+    const liftState = storyStageLiftAt(p, variantRef.current);
+
+    if (idleActiveRef.current && !liftState.isRestingOnDesk) {
       const dt = Math.min(delta, 0.1);
       const alpha = 1 - Math.exp(-dt * 8);
       currentPointerRef.current.x += (targetPointerRef.current.x - currentPointerRef.current.x) * alpha;
@@ -216,12 +228,51 @@ function CameraRig({
       };
       invalidate();
     } else {
+      breatheWeightRef.current = 0;
       motionRef.current.offset = ZERO_IDLE_OFFSET;
     }
+
     applyRig(p);
   });
 
   return null;
+}
+
+/**
+ * Mengangkat HANYA item cerita (Brief -> Paket Bukti) dari permukaan meja horizontal
+ * dan menegakkannya menghadap pembaca, sementara meja studio & prop tetap diam menapak di tempat.
+ */
+function StoryStageLiftGroup({
+  progress,
+  variant,
+  children,
+}: {
+  progress: MotionValue<number>;
+  variant: PoseVariant;
+  children: ReactNode;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const variantRef = useRef(variant);
+  variantRef.current = variant;
+
+  const applyLift = useCallback(() => {
+    const g = groupRef.current;
+    if (!g) return;
+    const { offsetX, offsetY, offsetZ, rotateXRad, rotateZRad } = storyStageLiftAt(
+      progress.get(),
+      variantRef.current,
+    );
+    g.position.set(offsetX, offsetY, offsetZ);
+    g.rotation.set(rotateXRad, 0, rotateZRad);
+  }, [progress]);
+
+  useLayoutEffect(() => {
+    applyLift();
+  }, [applyLift, variant]);
+
+  useFrame(applyLift);
+
+  return <group ref={groupRef}>{children}</group>;
 }
 
 /** Environment lighting studio terang prosedural dari Lightformer drei tanpa file HDR. */
@@ -291,6 +342,7 @@ export default function HeroCanvas({
   const pageVisible = useSyncExternalStore(subscribeVisibility, getPageVisible, getServerPageVisible);
   const active = inView && pageVisible;
   const idleActive = isIdleActive({ variant, finePointer, inView, pageVisible });
+  const showDesktopProps = variant === "desktop";
   const [theme, setTheme] = useState<HeroTheme>(HERO_THEME);
   const readyNotifiedRef = useRef(false);
   const briefReadyRef = useRef(false);
@@ -344,7 +396,7 @@ export default function HeroCanvas({
           scheduleReady();
         }}
       >
-        <SoftShadows size={75} samples={20} focus={0} />
+        <SoftShadows size={65} samples={16} focus={0} />
         <HeroThemeContext value={theme}>
           <HeroMotionContext value={motionRef}>
             <HeroEnvironment intensity={theme.environmentIntensity} />
@@ -366,34 +418,42 @@ export default function HeroCanvas({
               intensity={theme.keyLightIntensity}
               castShadow
               shadow-mapSize={[1024, 1024]}
-              shadow-camera-near={5}
-              shadow-camera-far={17}
-              shadow-camera-left={-5.5}
-              shadow-camera-right={5.5}
-              shadow-camera-top={5.5}
-              shadow-camera-bottom={-5.5}
+              shadow-camera-near={2}
+              shadow-camera-far={22}
+              shadow-camera-left={-7.5}
+              shadow-camera-right={7.5}
+              shadow-camera-top={7.5}
+              shadow-camera-bottom={-7.5}
               shadow-bias={-0.0005}
               shadow-normalBias={0.02}
             />
-            <DeskSurface3D />
+
+            {/* Meja studio & prop sudut berada di luar StoryStageLiftGroup: selalu diam menapak horizontal */}
+            <DeskSurface3D showProps={showDesktopProps} />
+
+            {/* Bidang penerima bayangan di atas alas meja, tetap di luar grup angkat */}
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
-              <planeGeometry args={[14, 14]} />
+              <planeGeometry args={[18, 18]} />
               <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
             </mesh>
-            <BriefCard3D
-              progress={progress}
-              variant={variant}
-              onReady={() => {
-                briefReadyRef.current = true;
-                scheduleReady();
-              }}
-            />
-            <OfferCards3D progress={progress} variant={variant} />
-            <ContractCard3D progress={progress} variant={variant} />
-            <PreviewCard3D progress={progress} variant={variant} />
-            <AddendumCard3D progress={progress} variant={variant} />
-            <InvoiceCard3D qrDataUrl={qrDataUrl} progress={progress} variant={variant} />
-            <EvidenceCard3D progress={progress} variant={variant} />
+
+            {/* Hanya panggung item cerita yang terangkat dan menegak menghadap pembaca saat scroll */}
+            <StoryStageLiftGroup progress={progress} variant={variant}>
+              <BriefCard3D
+                progress={progress}
+                variant={variant}
+                onReady={() => {
+                  briefReadyRef.current = true;
+                  scheduleReady();
+                }}
+              />
+              <OfferCards3D progress={progress} variant={variant} />
+              <ContractCard3D progress={progress} variant={variant} />
+              <PreviewCard3D progress={progress} variant={variant} />
+              <AddendumCard3D progress={progress} variant={variant} />
+              <InvoiceCard3D qrDataUrl={qrDataUrl} progress={progress} variant={variant} />
+              <EvidenceCard3D progress={progress} variant={variant} />
+            </StoryStageLiftGroup>
           </HeroMotionContext>
         </HeroThemeContext>
       </Canvas>
