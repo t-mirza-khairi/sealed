@@ -200,7 +200,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <div className={styles.authRoot}>
+    <div className={styles.authRoot} data-mode={activeMode}>
       <main className={styles.authFrame} aria-label="Autentikasi Sealed">
           <div className={styles.frameBody}>
             <div className={styles.formColumn}>
