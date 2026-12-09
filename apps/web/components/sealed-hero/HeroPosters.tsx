@@ -1,20 +1,18 @@
 "use client";
 
 import styles from "./hero.module.css";
-import { POSTER_STAGE_HEIGHT, POSTER_STAGE_WIDTH, type PosterTheme, desktopPosterPath, posterPath } from "./posters";
+import { POSTER_STAGE_HEIGHT, POSTER_STAGE_WIDTH, desktopPosterPath, posterPath } from "./posters";
 import { STEPS } from "./timeline";
 
 const STEP_INDICES = Array.from({ length: STEPS.length }, (_, i) => i);
 
-/** Jalur cadangan statis: tampil sebelum canvas siap (tahap 1), tanpa WebGL, atau saat reduced-motion (crossfade). */
+/** Jalur cadangan statis Light Mode: tampil sebelum canvas siap (tahap 1), tanpa WebGL, atau saat reduced-motion (crossfade). */
 export default function HeroPosters({
   step,
   preloadAll,
-  forceTheme,
 }: {
   step: number;
   preloadAll: boolean;
-  forceTheme?: PosterTheme;
 }) {
   const indices = preloadAll ? STEP_INDICES : [0];
   return (
@@ -30,19 +28,9 @@ export default function HeroPosters({
               }`}
             >
               {/* Jalur canvas: poster tahap 1 desktop memakai kamera desktop agar tidak melompat saat canvas siap. */}
-              {i === 0 && !preloadAll && (
-                forceTheme ? (
-                  <source srcSet={desktopPosterPath(forceTheme)} media="(min-width: 768px)" />
-                ) : (
-                  <>
-                    <source srcSet={desktopPosterPath("dark")} media="(min-width: 768px) and (prefers-color-scheme: dark)" />
-                    <source srcSet={desktopPosterPath("light")} media="(min-width: 768px)" />
-                  </>
-                )
-              )}
-              {!forceTheme && <source srcSet={posterPath(i, "dark")} media="(prefers-color-scheme: dark)" />}
+              {i === 0 && !preloadAll && <source srcSet={desktopPosterPath()} media="(min-width: 768px)" />}
               <img
-                src={posterPath(i, forceTheme ?? "light")}
+                src={posterPath(i)}
                 alt=""
                 width={POSTER_STAGE_WIDTH}
                 height={POSTER_STAGE_HEIGHT}

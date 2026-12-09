@@ -35,7 +35,6 @@ import { DESK_SHADOW_Z } from "./deskSurface";
 const LIGHT_DISTANCE = 10;
 const LIGHT_POS = keyLightPosition(LIGHT_DISTANCE);
 const SCROLL_IDLE_MS = 180;
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 const FINE_POINTER_QUERY = "(pointer: fine)";
 
 function createMediaQueryStore(query: string, serverSnapshot: boolean) {
@@ -50,7 +49,6 @@ function createMediaQueryStore(query: string, serverSnapshot: boolean) {
   ] as const;
 }
 
-const DARK_STORE = createMediaQueryStore(DARK_QUERY, false);
 const FINE_POINTER_STORE = createMediaQueryStore(FINE_POINTER_QUERY, false);
 
 function subscribeVisibility(onChange: () => void) {
@@ -226,14 +224,14 @@ function CameraRig({
   return null;
 }
 
-/** Environment lighting prosedural dari Lightformer drei tanpa file HDR; intensitas mengikuti tema. */
+/** Environment lighting studio terang prosedural dari Lightformer drei tanpa file HDR. */
 function HeroEnvironment({ intensity }: { intensity: number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const [virtualScene] = useState(() => {
     const s = new THREE.Scene();
-    s.background = new THREE.Color("#1a1816");
+    s.background = new THREE.Color("#eef3f4");
     return s;
   });
 
@@ -261,10 +259,9 @@ function HeroEnvironment({ intensity }: { intensity: number }) {
 
   return createPortal(
     <group>
-      <Lightformer form="rect" intensity={2.8} color="#fff8ee" position={[-5, 5, 6]} scale={[5, 3, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.8} color="#eef4ff" position={[5, 4, 4]} scale={[4, 1.4, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[0.8, 2.2, 7]} scale={[3.5, 1.2, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={0.6} color="#f0e4d2" position={[0, -5, 4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={3.0} color="#ffffff" position={[-5, 5, 6]} scale={[6, 4, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.8} color="#e2f7f4" position={[5, 4, 4]} scale={[5, 2.2, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.1} color="#fffaf2" position={[0, -5, 4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
     </group>,
     virtualScene,
   );
@@ -277,8 +274,6 @@ export default function HeroCanvas({
   qrDataUrl,
   visible = true,
   preserveDrawingBuffer = false,
-  showDeskSurface = true,
-  forceDarkRoom = false,
   onReady,
 }: {
   progress: MotionValue<number>;
@@ -287,20 +282,16 @@ export default function HeroCanvas({
   qrDataUrl: string;
   visible?: boolean;
   preserveDrawingBuffer?: boolean;
-  showDeskSurface?: boolean;
-  forceDarkRoom?: boolean;
   onReady?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const motionRef = useRef<HeroMotionState>({ ...INITIAL_HERO_MOTION });
-  const dark = useSyncExternalStore(...DARK_STORE);
-  const effectiveDark = forceDarkRoom || dark;
   const finePointer = useSyncExternalStore(...FINE_POINTER_STORE);
   const pageVisible = useSyncExternalStore(subscribeVisibility, getPageVisible, getServerPageVisible);
   const active = inView && pageVisible;
   const idleActive = isIdleActive({ variant, finePointer, inView, pageVisible });
-  const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[effectiveDark ? "dark" : "light"]);
+  const [theme, setTheme] = useState<HeroTheme>(HERO_THEME);
   const readyNotifiedRef = useRef(false);
   const briefReadyRef = useRef(false);
   const canvasCreatedRef = useRef(false);
@@ -329,8 +320,8 @@ export default function HeroCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    setTheme(readHeroTheme(forceDarkRoom ? null : containerRef.current, effectiveDark));
-  }, [effectiveDark, forceDarkRoom]);
+    setTheme(readHeroTheme(containerRef.current));
+  }, []);
 
   return (
     <div ref={containerRef} aria-hidden className={`absolute inset-0 ${visible ? "opacity-100" : "opacity-0"}`}>
@@ -384,10 +375,7 @@ export default function HeroCanvas({
               shadow-bias={-0.0005}
               shadow-normalBias={0.02}
             />
-            {theme.rimLightIntensity > 0 && (
-              <directionalLight position={[-LIGHT_POS[0], -LIGHT_POS[1], LIGHT_POS[2] * 0.4]} color="#cfe4ff" intensity={theme.rimLightIntensity} />
-            )}
-            {showDeskSurface && <DeskSurface3D />}
+            <DeskSurface3D />
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
               <planeGeometry args={[14, 14]} />
               <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />

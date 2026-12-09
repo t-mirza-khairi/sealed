@@ -13,7 +13,7 @@ export type HeroVariantId = "A" | "B" | "C";
  * ke keluarga teal /login dengan kontras WCAG AA >= 4.5:1.
  */
 export const PROTOTYPE_TEAL_THEME: HeroTheme = {
-  ...HERO_THEME.light,
+  ...HERO_THEME,
   deskBase: "#f5f5f7",
   deskGrain: "#c4bab0",
   deskHighlight: "#ffffff",

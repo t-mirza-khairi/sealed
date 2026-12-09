@@ -90,12 +90,9 @@ test("brief copy lists the work needed, keeps budget label equal to its amount, 
   }
 });
 
-test("memo inks keep >= 4.5:1 and the pin and cork stand out from the paper in light and dark", () => {
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    assert.ok(contrastRatio(theme.cardInk, theme.paper) >= 4.5, `${mode} ink`);
-    assert.ok(contrastRatio(theme.cardMuted, theme.paper) >= 4.5, `${mode} muted`);
-    assert.ok(contrastRatio(theme.pinHead, theme.paper) >= 3, `${mode} pin`);
-    assert.ok(contrastRatio(theme.cork, theme.paper) >= 1.5, `${mode} cork`);
-  }
+test("memo inks keep >= 4.5:1 and the pin and cork stand out from the paper", () => {
+  assert.ok(contrastRatio(HERO_THEME.cardInk, HERO_THEME.paper) >= 4.5, "ink");
+  assert.ok(contrastRatio(HERO_THEME.cardMuted, HERO_THEME.paper) >= 4.5, "muted");
+  assert.ok(contrastRatio(HERO_THEME.pinHead, HERO_THEME.paper) >= 3, "pin");
+  assert.ok(contrastRatio(HERO_THEME.cork, HERO_THEME.paper) >= 1.5, "cork");
 });

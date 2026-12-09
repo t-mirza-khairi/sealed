@@ -104,18 +104,15 @@ test("physical lighting changes across both back and front faces during invoice 
   assert.ok(p64 > 90 && p66 > 90 && p66 < p64);
   assert.ok(p69 < 90 && p69 > p72 && p72 === 0);
 
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    const backStart = litPaperLuminance(theme, normalAt(p64, -1), KEY_LIGHT_THREE);
-    const backMid = litPaperLuminance(theme, normalAt(p66, -1), KEY_LIGHT_THREE);
-    const frontMid = litPaperLuminance(theme, normalAt(p69, 1), KEY_LIGHT_THREE);
-    const frontEnd = litPaperLuminance(theme, normalAt(p72, 1), KEY_LIGHT_THREE);
+  const backStart = litPaperLuminance(HERO_THEME, normalAt(p64, -1), KEY_LIGHT_THREE);
+  const backMid = litPaperLuminance(HERO_THEME, normalAt(p66, -1), KEY_LIGHT_THREE);
+  const frontMid = litPaperLuminance(HERO_THEME, normalAt(p69, 1), KEY_LIGHT_THREE);
+  const frontEnd = litPaperLuminance(HERO_THEME, normalAt(p72, 1), KEY_LIGHT_THREE);
 
-    assert.notEqual(backStart, backMid, `${mode} back face luminance must change during first half of flip`);
-    assert.ok(backMid > backStart, `${mode} back face turning toward top-left light must brighten`);
-    assert.notEqual(frontMid, frontEnd, `${mode} front face luminance must change during second half of flip`);
-    assert.ok(frontEnd > frontMid, `${mode} front face turning from right toward viewer must brighten`);
-  }
+  assert.notEqual(backStart, backMid, "back face luminance must change during first half of flip");
+  assert.ok(backMid > backStart, "back face turning toward top-left light must brighten");
+  assert.notEqual(frontMid, frontEnd, "front face luminance must change during second half of flip");
+  assert.ok(frontEnd > frontMid, "front face turning from right toward viewer must brighten");
 });
 
 function projectCornerThree(

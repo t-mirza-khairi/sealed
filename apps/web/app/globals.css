@@ -1,18 +1,10 @@
 @import "tailwindcss";
 
-/* Kanvas halaman = meja hero (--hero-desk-base / --hero-ink di hero.module.css), agar overscroll,
-   scrollbar, dan halaman lain tidak jatuh ke putih bawaan browser. */
+/* Kanvas halaman terkunci di Light Mode seragam dengan /login dan meja hero (--hero-desk-base / --hero-ink). */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page-bg: #f5f5f7;
   --page-ink: #1d1d1f;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page-bg: #1d1d1f;
-    --page-ink: #f5f5f7;
-  }
 }
 
 @layer base {

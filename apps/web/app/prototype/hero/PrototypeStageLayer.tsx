@@ -63,7 +63,7 @@ export function PrototypeStageLayer({
   return (
     <div aria-hidden className="absolute inset-0">
       {showPosters && (
-        <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} forceTheme="light" />
+        <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} />
       )}
       {mountCanvas && (
         <CanvasErrorBoundary

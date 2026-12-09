@@ -1,13 +1,24 @@
 .hero {
+  color-scheme: light;
+
   --hero-desk-base: #f5f5f7;
-  --hero-desk-grain: #b8afa3;
+  --hero-desk-grain: #c4bab0;
   --hero-desk-highlight: #ffffff;
   --hero-coffee-ring: #7a5233;
   --hero-ink: #1d1d1f;
-  --hero-ink-muted: #6e6e73;
-  --hero-rail-track: rgba(29, 29, 31, 0.18);
+  --hero-ink-muted: #5c5c61;
+  --hero-rail-track: rgba(29, 29, 31, 0.14);
   --hero-rail-dot: #8e8e93;
-  --hero-rail-active: #007aff;
+  --hero-rail-active: #158477;
+
+  --hero-accent: #4ad0be;
+  --hero-cta-bg: #158477;
+  --hero-cta-bg-hover: #11786c;
+  --hero-cta-bg-active: #0e6359;
+  --hero-cta-ink: #ffffff;
+  --hero-btn-secondary-bg: #ffffff;
+  --hero-btn-secondary-border: #d2d2d7;
+  --hero-btn-secondary-hover: #f0f2f4;
 
   --hero-paper: #ffffff;
   --hero-paper-border: #d2d2d7;
@@ -16,17 +27,17 @@
   --hero-paper-highlight: rgba(255, 255, 255, 0.88);
   --hero-paper-sheen: rgba(255, 255, 255, 0.55);
   --hero-card-ink: #1d1d1f;
-  --hero-card-muted: #48484d;
+  --hero-card-muted: #3f3f44;
   --hero-envelope: #dcc49c;
   --hero-envelope-flap: #d3b98d;
   --hero-envelope-inner: #bd9f70;
   --hero-thermal-paper: #fbfbfd;
   --hero-thermal-edge: #d2d2d7;
   --hero-thermal-ink: #1d1d1f;
-  --hero-thermal-muted: #48484d;
+  --hero-thermal-muted: #3f3f44;
   --hero-shadow-color: #1d1d1f;
   --hero-grain-opacity: 0.04;
-  --hero-wash-opacity: 0.16;
+  --hero-wash-opacity: 0.14;
 
   --hero-key-light: radial-gradient(
     ellipse 72% 65% at 14% 8%,
@@ -40,82 +51,21 @@
     rgba(29, 29, 31, 0.14) 100%
   );
 
-  --hero-success: #3b6d11;
+  --hero-success: #34630f;
   --hero-success-deep: #27500a;
-  --hero-success-border: #3b6d11;
-  --hero-success-pill-bg: #3b6d11;
+  --hero-success-border: #34630f;
+  --hero-success-pill-bg: #34630f;
   --hero-success-pill-border: #27500a;
   --hero-success-pill-ink: #ffffff;
   --hero-stamp-blend: multiply;
 
   --hero-ai-bg: #ffffff;
-  --hero-ai-border: #007aff;
-  --hero-ai-ink: #0066cc;
-  --hero-ai-confirmed-bg: #0062cc;
-  --hero-ai-confirmed-border: #004c99;
+  --hero-ai-border: #4ad0be;
+  --hero-ai-ink: #11786c;
+  --hero-ai-confirmed-bg: #158477;
+  --hero-ai-confirmed-border: #0e6359;
   --hero-ai-confirmed-ink: #ffffff;
-  --hero-hash-thread: #007aff;
-}
-
-@media (prefers-color-scheme: dark) {
-  .hero {
-    --hero-desk-base: #1d1d1f;
-    --hero-desk-grain: #0e0e10;
-    --hero-desk-highlight: #343230;
-    --hero-coffee-ring: #8c623d;
-    --hero-ink: #f5f5f7;
-    --hero-ink-muted: #aaaaaa;
-    --hero-rail-track: rgba(245, 245, 247, 0.2);
-    --hero-rail-dot: #8e8e93;
-    --hero-rail-active: #0a84ff;
-
-    --hero-paper: #ffffff;
-    --hero-paper-border: #d2d2d7;
-    --hero-paper-edge: #e5e5ea;
-    --hero-paper-edge-deep: #aaaaaa;
-    --hero-paper-highlight: rgba(255, 255, 255, 0.6);
-    --hero-paper-sheen: rgba(255, 255, 255, 0.4);
-    --hero-card-ink: #1d1d1f;
-    --hero-card-muted: #48484d;
-    --hero-envelope: #dcc49c;
-    --hero-envelope-flap: #d3b98d;
-    --hero-envelope-inner: #bd9f70;
-    --hero-thermal-paper: #fbfbfd;
-    --hero-thermal-edge: #d2d2d7;
-    --hero-thermal-ink: #1d1d1f;
-    --hero-thermal-muted: #48484d;
-    --hero-shadow-color: #000000;
-    --hero-grain-opacity: 0.045;
-    --hero-wash-opacity: 0.2;
-
-    --hero-key-light: radial-gradient(
-      ellipse 64% 58% at 13% 8%,
-      rgba(255, 255, 255, 0.12) 0%,
-      rgba(255, 255, 255, 0.05) 42%,
-      transparent 74%
-    );
-    --hero-vignette: radial-gradient(
-      ellipse 76% 72% at 46% 44%,
-      transparent 32%,
-      rgba(0, 0, 0, 0.64) 100%
-    );
-
-    --hero-success: #3b6d11;
-    --hero-success-deep: #27500a;
-    --hero-success-border: #3b6d11;
-    --hero-success-pill-bg: #3b6d11;
-    --hero-success-pill-border: #27500a;
-    --hero-success-pill-ink: #ffffff;
-    --hero-stamp-blend: normal;
-
-    --hero-ai-bg: #2c2c2e;
-    --hero-ai-border: #0a84ff;
-    --hero-ai-ink: #64a8ff;
-    --hero-ai-confirmed-bg: #0062cc;
-    --hero-ai-confirmed-border: #004c99;
-    --hero-ai-confirmed-ink: #ffffff;
-    --hero-hash-thread: #0a84ff;
-  }
+  --hero-hash-thread: #158477;
 }
 
 .desk {
@@ -147,85 +97,4 @@
   .posterFrame {
     width: min(100vw, calc(100svh * 880 / 560), 1188px);
   }
-}
-
-/* Override khusus landing berlatar video gelap agar teks & kontrol HTML tetap kontras di mode terang maupun gelap. */
-.hero.videoStage {
-  --hero-ink: #f5f5f7;
-  --hero-ink-muted: #d1d1d6;
-  --hero-chrome-on-ink: #1d1d1f;
-  --hero-rail-track: rgba(245, 245, 247, 0.24);
-  --hero-rail-dot: rgba(245, 245, 247, 0.54);
-  --hero-rail-active: #4ad0be;
-  --hero-btn-primary-hover: #e2e2e7;
-  --hero-btn-secondary-bg: rgba(20, 19, 18, 0.56);
-  --hero-btn-secondary-border: rgba(245, 245, 247, 0.36);
-  --hero-btn-secondary-hover: rgba(245, 245, 247, 0.16);
-  --hero-video-control-bg: rgba(20, 19, 18, 0.58);
-  --hero-video-control-border: rgba(245, 245, 247, 0.28);
-  --hero-video-control-hover: rgba(245, 245, 247, 0.16);
-}
-
-.videoBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background-color: #121110;
-  pointer-events: none;
-  user-select: none;
-}
-
-.videoMedia {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 54% 100%;
-  transform: scale(1.2);
-  transform-origin: 50% 100%;
-  filter: brightness(0.84) saturate(0.94);
-}
-
-@media (min-width: 768px) {
-  .videoMedia {
-    object-position: 48% 100%;
-    transform: scale(1.2);
-    transform-origin: 42% 100%;
-  }
-}
-
-@media (min-width: 768px) and (min-aspect-ratio: 2/1) {
-  .videoMedia {
-    transform: scale(1.08);
-    transform-origin: 44% 100%;
-  }
-}
-
-.videoScrim {
-  background: linear-gradient(
-    180deg,
-    rgba(16, 15, 14, 0.94) 0%,
-    rgba(16, 15, 14, 0.72) 15%,
-    rgba(16, 15, 14, 0.34) 34%,
-    rgba(16, 15, 14, 0.32) 60%,
-    rgba(16, 15, 14, 0.74) 84%,
-    rgba(16, 15, 14, 0.92) 100%
-  );
-}
-
-.videoVignette {
-  background:
-    radial-gradient(ellipse 58% 46% at 14% 92%, rgba(14, 13, 12, 0.62) 0%, transparent 72%),
-    radial-gradient(ellipse 84% 78% at 50% 48%, transparent 40%, rgba(12, 11, 10, 0.56) 100%);
-}
-
-.outroScrim {
-  background: linear-gradient(
-    180deg,
-    rgba(16, 15, 14, 0.18) 0%,
-    rgba(16, 15, 14, 0.68) 28%,
-    rgba(16, 15, 14, 0.84) 100%
-  );
 }

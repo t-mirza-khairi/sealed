@@ -121,10 +121,7 @@ test("Addendum nominal is the same as its Tagihan", () => {
   assert.equal(ADDENDUM_CONTENT.amountLabel, `+ Rp${bill.amount.toLocaleString("id-ID")}`);
 });
 
-test("staple metal stands out from paper in light and dark modes", () => {
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    const ratio = contrastRatio(theme.stapleMetal, theme.paper);
-    assert.ok(ratio >= 3, `${mode} staple contrast ${ratio.toFixed(2)} < 3`);
-  }
+test("staple metal stands out from paper in Light Mode", () => {
+  const ratio = contrastRatio(HERO_THEME.stapleMetal, HERO_THEME.paper);
+  assert.ok(ratio >= 3, `staple contrast ${ratio.toFixed(2)} < 3`);
 });
