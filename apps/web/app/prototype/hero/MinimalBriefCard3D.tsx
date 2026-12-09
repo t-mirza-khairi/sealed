@@ -159,7 +159,7 @@ export default function MinimalBriefCard3D({
     };
   }, [shapes]);
 
-  const totalTexts = 13;
+  const totalTexts = 13 + BRIEF_CONTENT.needs.length;
   const onLineSync = (key: string) => {
     syncedRef.current.add(key);
     if (!reportedRef.current && syncedRef.current.size >= totalTexts) {
