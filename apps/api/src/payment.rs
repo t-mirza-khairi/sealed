@@ -10,7 +10,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 
 use crate::{
     error::{ApiError, JsonBody},
-    evidence, project, token, AppState,
+    evidence, token, AppState,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -289,7 +289,7 @@ pub async fn create_for_milestone(
     project_id: i64,
     milestone_id: i64,
 ) -> Result<bool, ApiError> {
-    project::milestone::ensure_exists(&mut *s.db.acquire().await?, project_id, milestone_id)
+    crate::milestone::ensure_exists(&mut *s.db.acquire().await?, project_id, milestone_id)
         .await?;
 
     let candidate_invoices =
@@ -337,7 +337,7 @@ pub async fn create_for_milestone(
         })?;
 
     let mut tx = s.db.begin().await?;
-    project::milestone::lock(&mut tx, project_id, milestone_id).await?;
+    crate::milestone::lock(&mut tx, project_id, milestone_id).await?;
 
     let still_payable = payable_invoices(&mut tx, milestone_id, Some(&candidate_ids)).await?;
 

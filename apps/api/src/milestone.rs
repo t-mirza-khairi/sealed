@@ -13,17 +13,22 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::{
-    required,
+use crate::{
+    auth::CurrentUser,
+    error::ApiError,
+    evidence, payment,
+    project::{
+        required,
+        snapshot::{self, file_view, FileRow, FileView, FreelancerRevisionRoundView, MilestoneView},
+        Milestone,
+    },
     revision::{has_active_round, PolicyError, RevisionError},
-    snapshot::{self, file_view, FileRow, FileView, FreelancerRevisionRoundView, MilestoneView},
-    Milestone,
+    token, watermark, AppState,
 };
-use crate::{auth::CurrentUser, error::ApiError, evidence, payment, token, watermark, AppState};
 
 pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
 
-pub(super) async fn replace(
+pub(crate) async fn replace(
     conn: &mut PgConnection,
     project_id: i64,
     milestones: &[Milestone],
@@ -97,7 +102,7 @@ pub(crate) async fn lock(
 }
 
 /// Kunci Milestone `submitted` yang tidak punya Paket Revisi aktif sebelum membuat Paket Revisi baru.
-pub(super) async fn lock_for_revision_round(
+pub(crate) async fn lock_for_revision_round(
     conn: &mut PgConnection,
     project_id: i64,
     milestone_id: i64,
@@ -127,7 +132,7 @@ pub(super) async fn lock_for_revision_round(
     Ok(())
 }
 
-pub(super) struct LockedRound {
+pub(crate) struct LockedRound {
     pub milestone_id: i64,
     pub status: String,
     pub extra_round_price: Option<i64>,
@@ -137,7 +142,7 @@ pub(super) struct LockedRound {
 
 /// Kunci berurutan `milestones -> projects -> revision_rounds` agar transisi Paket Revisi dan
 /// pembukaan ulang Milestone bebas deadlock terhadap upload, kirim, maupun persetujuan.
-pub(super) async fn lock_round_chain(
+pub(crate) async fn lock_round_chain(
     conn: &mut PgConnection,
     project_id: i64,
     round_id: i64,
@@ -178,7 +183,7 @@ pub(super) async fn lock_round_chain(
 }
 
 /// Kembalikan Milestone ke `in_progress` setelah Paket Revisi selesai.
-pub(super) async fn reopen(
+pub(crate) async fn reopen(
     conn: &mut PgConnection,
     milestone_id: i64,
     require_addendum_upload: bool,
@@ -486,7 +491,7 @@ pub struct ApproveMilestoneBody {
 
 /// Klien menyetujui Milestone `submitted`: Milestone terkunci dan Tagihannya terbit. Milestone
 /// konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) sekaligus memilih gambar.
-pub(super) async fn approve(
+pub(crate) async fn approve(
     tx: &mut Transaction<'_, Postgres>,
     project_id: i64,
     milestone_id: i64,

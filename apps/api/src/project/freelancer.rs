@@ -9,14 +9,15 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
 use super::{
-    check_price, defaults, is_valid_price, link, load, milestone, required,
-    revision::{confirm_round, ConfirmRevisionRoundBody},
+    check_price, defaults, is_valid_price, link, load, required,
     snapshot::{self, FreelancerProjectView},
     Milestone, Project, Scope,
 };
 use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
+    milestone,
+    revision::{confirm_round, ConfirmRevisionRoundBody},
     token, AppState,
 };
 

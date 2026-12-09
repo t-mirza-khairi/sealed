@@ -2,14 +2,22 @@
 //! Inti kebijakan (kuota, matriks `ConfirmPlan`, kalkulasi Addendum, dan validasi item)
 //! dipisahkan dari transaksi `sqlx` agar bisa diuji in-process tanpa ketergantungan HTTP.
 
+pub use scope_guard::recover_awaiting_revision_rounds;
+
+pub mod scope_guard;
+
 use std::collections::{HashMap, HashSet};
 
+use axum::http::StatusCode;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::{is_valid_price, milestone, trim_required};
-use crate::{evidence, payment};
+use crate::{
+    error::ApiError,
+    evidence, milestone, payment,
+    project::{is_valid_price, trim_required},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyError {
@@ -41,7 +49,26 @@ fn policy_required(v: &str, max: usize, msg: &'static str) -> Result<String, Pol
 }
 
 /// Sisa kuota Putaran proyek (tidak pernah negatif).
-pub(super) fn remaining_quota(revision_quota: i32, used_quota: i64) -> i32 {
+impl From<PolicyError> for ApiError {
+    fn from(e: PolicyError) -> Self {
+        match e {
+            PolicyError::InvalidInput(msg) => ApiError(StatusCode::BAD_REQUEST, msg),
+            PolicyError::Conflict(msg) => ApiError(StatusCode::CONFLICT, msg),
+        }
+    }
+}
+
+impl From<RevisionError> for ApiError {
+    fn from(e: RevisionError) -> Self {
+        match e {
+            RevisionError::Policy(p) => p.into(),
+            RevisionError::NotFound(msg) => ApiError(StatusCode::NOT_FOUND, msg),
+            RevisionError::Db(err) => err.into(),
+        }
+    }
+}
+
+pub(crate) fn remaining_quota(revision_quota: i32, used_quota: i64) -> i32 {
     let used = used_quota.max(0);
     (i64::from(revision_quota) - used).clamp(0, i64::from(i32::MAX)) as i32
 }
@@ -804,6 +831,21 @@ mod tests {
             final_reason: None,
             final_price,
         }
+    }
+
+    #[test]
+    fn revision_errors_map_to_expected_http_statuses() {
+        let invalid: ApiError = PolicyError::InvalidInput("bad").into();
+        assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+        assert_eq!(invalid.1, "bad");
+
+        let conflict: ApiError = RevisionError::from(PolicyError::Conflict("busy")).into();
+        assert_eq!(conflict.0, StatusCode::CONFLICT);
+        assert_eq!(conflict.1, "busy");
+
+        let missing: ApiError = RevisionError::NotFound("gone").into();
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        assert_eq!(missing.1, "gone");
     }
 
     #[test]
