@@ -40,7 +40,9 @@ Format `<tipe>/<area>-<fitur>`, misalnya `feat/api-paket-revisi`, `fix/api-webho
 - Tipe: `feat`, `fix`, `refactor`, `test`, `chore`, `docs`.
 - Area: `api` untuk backend, `web` untuk frontend.
 - Fitur: istilah dari `GLOSSARY.md` dalam kebab-case; tambahkan nomor issue di akhir bila ada (`feat/api-kontrak-12`).
-- Cabang dari `main`, merge lewat PR kecil.
+- Jangan bercabang langsung dari `main` dan jangan merge PR fitur langsung ke `main` (merge ke `main` memicu deploy otomatis).
+- Cabang dari branch integrasi sesuai area (`main` → `backend` → branch fitur `api`/infra, atau `main` → `frontend` → branch fitur `web`), lalu merge lewat PR kecil ke branch integrasi tersebut sebelum digabung ke `main`.
+- Bila kontributor meminta merge ke `main`, tanyakan dan pastikan dulu apakah memang ingin memperbarui produksi sekarang atau hanya menambah fitur kecil yang belum perlu di-deploy ulang (jika belum, arahkan ke `backend` atau `frontend`).
 
 ## Agent skills
 
