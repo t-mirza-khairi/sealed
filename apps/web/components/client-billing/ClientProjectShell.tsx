@@ -1,0 +1,380 @@
+"use client";
+
+import { useState } from "react";
+import {
+  FileText,
+  Layers,
+  Link2,
+  Lock,
+  Receipt,
+  ShieldCheck,
+} from "lucide-react";
+import { Logo } from "@/components/Logo";
+import { BillingWorkspace } from "./BillingWorkspace";
+import {
+  BILLING_COPY,
+  CATEGORY_LABELS,
+  MILESTONE_STATUS_LABELS,
+  deriveEvidenceTimeline,
+  deriveProjectMonogram,
+  formatRupiah,
+  summarizeProjectBilling,
+} from "./billingModel";
+import type { ClientProjectView, ContractScope } from "./types";
+
+type ClientProjectShellProps = {
+  token: string;
+  initialProject: ClientProjectView;
+  initialTab?: string;
+};
+
+const SCOPE_LABELS: Array<{ key: keyof ContractScope; label: string }> = [
+  { key: "deliverable", label: "1. Hasil akhir" },
+  { key: "initial_concepts", label: "2. Konsep awal" },
+  { key: "format", label: "3. Format file" },
+  { key: "revision_quota", label: "4. Kuota Putaran" },
+  { key: "milestones_payment", label: "5. Pembagian Milestone" },
+  { key: "deadline", label: "6. Tenggat pengerjaan" },
+  { key: "exclusions", label: "7. Tidak termasuk" },
+  { key: "usage_rights", label: "8. Hak pakai" },
+];
+
+function resolveDefaultTab(project: ClientProjectView, initialTab?: string): string {
+  if (initialTab === "kontrak" || initialTab === "tagihan" || initialTab === "paket-bukti") {
+    return initialTab;
+  }
+  const hasInvoices = project.milestones.some((m) => m.invoices.length > 0);
+  if (hasInvoices) return "tagihan";
+  if (project.contract.status === "sent") return "kontrak";
+  const submittedMs = project.milestones.find((m) => m.status === "submitted");
+  if (submittedMs) return `milestone-${submittedMs.id}`;
+  return "tagihan";
+}
+
+export function ClientProjectShell({
+  token,
+  initialProject,
+  initialTab,
+}: ClientProjectShellProps) {
+  const [project, setProject] = useState<ClientProjectView>(initialProject);
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    resolveDefaultTab(initialProject, initialTab),
+  );
+
+  const summary = summarizeProjectBilling(project);
+  const progressPercent = Math.round((summary.completedSteps / summary.totalSteps) * 100);
+  const monogram = deriveProjectMonogram(project.name);
+  const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const timeline = deriveEvidenceTimeline(project);
+
+  const totalInvoicesCount = project.milestones.reduce((acc, m) => acc + m.invoices.length, 0);
+  const billingBadge = summary.allFinalApprovedAndPaid
+    ? "Lunas"
+    : summary.activeQrCount > 0
+    ? `${summary.activeQrCount} QR`
+    : `${totalInvoicesCount}`;
+
+  const navItems = [
+    {
+      key: "kontrak",
+      label: "Kontrak",
+      badge: project.contract.status === "approved" ? "Terkunci" : "Menunggu",
+      done: project.contract.status === "approved",
+      icon: FileText,
+    },
+    ...project.milestones.map((ms, idx) => ({
+      key: `milestone-${ms.id}`,
+      label: `${idx + 1}. ${ms.title}`,
+      badge:
+        ms.status === "approved"
+          ? "Disetujui"
+          : ms.status === "submitted"
+          ? "Tinjau"
+          : `${ms.percent}%`,
+      done: ms.status === "approved",
+      icon: Layers,
+    })),
+    {
+      key: "tagihan",
+      label: "Tagihan",
+      badge: billingBadge,
+      done: summary.allFinalApprovedAndPaid,
+      icon: Receipt,
+    },
+    {
+      key: "paket-bukti",
+      label: "Paket Bukti",
+      badge: `${timeline.length}`,
+      done: false,
+      icon: ShieldCheck,
+    },
+  ];
+
+  const selectedMilestone = project.milestones.find(
+    (m) => `milestone-${m.id}` === activeTab,
+  );
+
+  return (
+    <div className="grid min-h-svh grid-cols-1 bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light] lg:grid-cols-[280px_1fr]">
+      {/* Header & Navigasi Mobile (< lg) */}
+      <header className="border-b border-[#e5e5ea] bg-white lg:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <Logo className="text-base text-[#1d1d1f]" />
+          <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
+            Tanpa Login
+          </span>
+        </div>
+
+        <div className="px-4 pb-3">
+          <p className="text-sm font-semibold text-[#1d1d1f]">{project.name}</p>
+          <p className="text-xs text-[#6e6e73]">{categoryLabel}</p>
+
+          <nav
+            aria-label="Navigasi bagian proyek"
+            className="mt-3 flex gap-2 overflow-x-auto pb-1"
+          >
+            {navItems.map((item) => {
+              const isActive = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setActiveTab(item.key)}
+                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
+                    isActive
+                      ? "border-[#1d1d1f] bg-[#1d1d1f] text-[#f5f5f7]"
+                      : "border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
+                      isActive
+                        ? "bg-[#48484d] text-[#4ad0be]"
+                        : "bg-[#f5f5f7] text-[#6e6e73]"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      {/* Sidebar Desktop (280px, sesuai Figma v4 tanpa avatar profil) */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <Logo className="text-lg text-[#1d1d1f]" />
+            <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
+              Tanpa Login
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-2.5">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#dcc49c] bg-[#f3ece1] text-[13px] font-bold text-[#6b4a21]">
+              {monogram}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-[#1d1d1f]">{project.name}</p>
+              <p className="truncate text-xs text-[#6e6e73]">{categoryLabel}</p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#6e6e73]">Kemajuan proyek</span>
+              <span
+                className={`font-mono font-medium tabular-nums ${
+                  summary.allFinalApprovedAndPaid ? "text-[#27500a]" : "text-[#1d1d1f]"
+                }`}
+              >
+                {summary.completedSteps}/{summary.totalSteps}
+              </span>
+            </div>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-[#e5e5ea]">
+              <div
+                className={`h-full rounded-full transition-all duration-200 motion-reduce:transition-none ${
+                  summary.allFinalApprovedAndPaid ? "bg-[#3b6d11]" : "bg-[#4ad0be]"
+                }`}
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          <nav aria-label="Bagian proyek Klien" className="space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setActiveTab(item.key)}
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
+                    isActive
+                      ? "bg-[#1d1d1f] text-[#f5f5f7]"
+                      : "text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                  }`}
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2.5">
+                    <Icon
+                      size={16}
+                      className={isActive ? "text-[#4ad0be]" : "text-[#6e6e73]"}
+                      aria-hidden
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
+                      isActive
+                        ? "bg-[#48484d] text-[#4ad0be]"
+                        : item.done
+                        ? "bg-[#eef6e7] text-[#27500a]"
+                        : "bg-[#f5f5f7] text-[#6e6e73]"
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Footer tanpa avatar profil */}
+        <div className="mt-6 space-y-1 border-t border-[#e5e5ea] pt-3.5">
+          <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1d1d1f]">
+            <Link2 size={14} className="shrink-0 text-[#6e6e73]" aria-hidden />
+            <span className="truncate">Link proyek privat · {project.client_name}</span>
+          </p>
+          <p className="text-xs text-[#6e6e73]">{BILLING_COPY.privateLinkFooter}</p>
+        </div>
+      </aside>
+
+      {/* Kanvas Utama */}
+      <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-8">
+        <div className="mx-auto max-w-[920px]">
+          {activeTab === "tagihan" && (
+            <BillingWorkspace
+              token={token}
+              project={project}
+              onProjectUpdate={setProject}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {activeTab === "kontrak" && (
+            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-2xl font-semibold text-[#1d1d1f]">Kontrak Proyek</h1>
+                  <p className="text-xs text-[#6e6e73]">
+                    Nilai Kontrak {formatRupiah(project.contract.price)} · Sisa Putaran{" "}
+                    {project.remaining_revision_quota} dari {project.contract.revision_quota}
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#eef6e7] px-3 py-1 text-xs font-medium text-[#27500a]">
+                  {project.contract.status === "approved" ? "Terkunci" : "Menunggu persetujuan"}
+                </span>
+              </div>
+              <dl className="grid gap-3 border-t border-[#e5e5ea] pt-4 sm:grid-cols-2">
+                {SCOPE_LABELS.map((item) => (
+                  <div key={item.key} className="space-y-1">
+                    <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
+                    <dd className="text-sm text-[#1d1d1f]">
+                      {project.contract.scope[item.key]}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          {selectedMilestone && (
+            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-2xl font-semibold text-[#1d1d1f]">
+                    Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
+                  </h1>
+                  <p className="text-xs text-[#6e6e73]">
+                    Status: {MILESTONE_STATUS_LABELS[selectedMilestone.status] ?? selectedMilestone.status} ·{" "}
+                    {selectedMilestone.files.length} berkas
+                  </p>
+                </div>
+                {selectedMilestone.invoices.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("tagihan")}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1d1d1f] px-4 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                  >
+                    Lihat Tagihan &amp; QRIS →
+                  </button>
+                )}
+              </div>
+
+              {selectedMilestone.files.length === 0 ? (
+                <p className="text-sm text-[#6e6e73]">Belum ada file unggahan di Milestone ini.</p>
+              ) : (
+                <ul className="grid gap-3 sm:grid-cols-2">
+                  {selectedMilestone.files.map((file) => (
+                    <li
+                      key={file.id}
+                      className="space-y-2 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                    >
+                      {file.preview_url && (
+                        <img
+                          src={file.preview_url}
+                          alt={file.name}
+                          className="h-44 w-full rounded-lg object-cover"
+                        />
+                      )}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-medium text-[#1d1d1f]">{file.name}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[#6e6e73]">
+                          <Lock size={12} aria-hidden />
+                          {file.locked ? "Terkunci" : "Terbuka"}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {activeTab === "paket-bukti" && (
+            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
+              <h1 className="text-2xl font-semibold text-[#1d1d1f]">Paket Bukti</h1>
+              {timeline.length === 0 ? (
+                <p className="text-sm text-[#6e6e73]">Belum ada peristiwa tercatat.</p>
+              ) : (
+                <ol className="space-y-3 border-t border-[#e5e5ea] pt-4">
+                  {timeline.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f5f5f7] pb-3 last:border-b-0 last:pb-0"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-[#1d1d1f]">{ev.title}</p>
+                        <p className="text-xs text-[#6e6e73]">{ev.timeLabel}</p>
+                      </div>
+                      <span className="rounded-full bg-[#eefaf8] px-2.5 py-0.5 font-mono text-xs font-medium text-[#11786c]">
+                        {ev.codeTag}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
