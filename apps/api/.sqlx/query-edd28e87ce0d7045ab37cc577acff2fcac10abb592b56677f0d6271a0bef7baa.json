@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO invoices (milestone_id, addendum_id, amount)\n                 VALUES ($1, $2, $3) RETURNING id",
+  "query": "INSERT INTO invoices (milestone_id, addendum_id, amount)\n         VALUES ($1, $2, $3) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -20,5 +20,5 @@
       false
     ]
   },
-  "hash": "e15f6b64fb8e77377eb5490dcb4b8b47e813b0e6887e2617140538b0c019853b"
+  "hash": "edd28e87ce0d7045ab37cc577acff2fcac10abb592b56677f0d6271a0bef7baa"
 }

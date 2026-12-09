@@ -6,9 +6,11 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha512};
 
+use sqlx::{PgConnection, Postgres, Transaction};
+
 use crate::{
     error::{ApiError, JsonBody},
-    evidence, AppState,
+    evidence, project, token, AppState,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,10 +209,212 @@ fn parse_midtrans_amount(raw: &str) -> Option<i64> {
     int_part.parse::<i64>().ok()
 }
 
+/// Terbitkan satu Tagihan Milestone dengan pembulatan kumulatif ke bawah agar total semua Tagihan
+/// Milestone tepat sama dengan harga Kontrak. Pemanggil wajib mengunci baris Milestone (`FOR UPDATE`)
+/// lebih dulu karena `invoices` sengaja tanpa UNIQUE (milestone_id).
+pub async fn issue_milestone_invoice(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "WITH c AS (
+             SELECT m.id,
+                    p.price * sum(m.percent) OVER w / 100
+                      - p.price * (sum(m.percent) OVER w - m.percent) / 100 AS amount
+             FROM milestones m JOIN projects p ON p.id = m.project_id
+             WHERE m.project_id = $2
+             WINDOW w AS (ORDER BY m.position))
+         INSERT INTO invoices (milestone_id, amount) SELECT id, amount FROM c WHERE id = $1",
+        milestone_id,
+        project_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Terbitkan satu Tagihan untuk Addendum yang disetujui Klien pada Milestone yang sama.
+pub async fn issue_addendum_invoice(
+    conn: &mut PgConnection,
+    milestone_id: i64,
+    addendum_id: i64,
+    amount: i64,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar!(
+        "INSERT INTO invoices (milestone_id, addendum_id, amount)
+         VALUES ($1, $2, $3) RETURNING id",
+        milestone_id,
+        addendum_id,
+        amount,
+    )
+    .fetch_one(&mut *conn)
+    .await
+}
+
+struct PayableInvoice {
+    id: i64,
+    amount: i64,
+}
+
+async fn payable_invoices(
+    conn: &mut PgConnection,
+    milestone_id: i64,
+    only_ids: Option<&[i64]>,
+) -> Result<Vec<PayableInvoice>, sqlx::Error> {
+    sqlx::query_as!(
+        PayableInvoice,
+        "SELECT i.id, i.amount
+         FROM invoices i
+         WHERE i.milestone_id = $1
+           AND ($2::bigint[] IS NULL OR i.id = ANY($2))
+           AND i.status = 'unpaid'
+           AND NOT EXISTS (
+               SELECT 1 FROM payment_invoices pi
+               JOIN payments p ON p.id = pi.payment_id
+               WHERE pi.invoice_id = i.id AND p.status = 'pending'
+           )
+         ORDER BY i.id",
+        milestone_id,
+        only_ids,
+    )
+    .fetch_all(&mut *conn)
+    .await
+}
+
+/// Hasil pembuatan QRIS untuk satu Milestone: `true` bila QR baru dibuat, `false` bila seluruh
+/// Tagihan `unpaid` sudah terikat ke QR `pending` yang aktif.
+pub async fn create_for_milestone(
+    s: &AppState,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<bool, ApiError> {
+    project::milestone::ensure_exists(&mut *s.db.acquire().await?, project_id, milestone_id)
+        .await?;
+
+    let candidate_invoices =
+        payable_invoices(&mut *s.db.acquire().await?, milestone_id, None).await?;
+
+    if candidate_invoices.is_empty() {
+        let has_pending: bool = sqlx::query_scalar!(
+            r#"SELECT EXISTS (
+                   SELECT 1 FROM payments WHERE milestone_id = $1 AND status = 'pending'
+               ) AS "exists!""#,
+            milestone_id,
+        )
+        .fetch_one(&s.db)
+        .await?;
+        if has_pending {
+            return Ok(false);
+        }
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Tidak ada Tagihan yang perlu dibayar untuk Milestone ini.",
+        ));
+    }
+
+    let gross_amount: i64 = candidate_invoices.iter().map(|i| i.amount).sum();
+    if gross_amount <= 0 {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Nominal Tagihan tidak valid untuk Pembayaran QRIS.",
+        ));
+    }
+
+    let candidate_ids: Vec<i64> = candidate_invoices.iter().map(|i| i.id).collect();
+    let suffix: String = token::new().chars().take(12).collect();
+    let order_id = format!("sealed-{milestone_id}-{suffix}");
+    let qris = s
+        .payment
+        .create_qris(&order_id, gross_amount)
+        .await
+        .map_err(|e| {
+            eprintln!("create_qris {order_id}: {e}");
+            ApiError(
+                StatusCode::BAD_GATEWAY,
+                "Gagal membuat QRIS Pembayaran, coba lagi.",
+            )
+        })?;
+
+    let mut tx = s.db.begin().await?;
+    project::milestone::lock(&mut tx, project_id, milestone_id).await?;
+
+    let still_payable = payable_invoices(&mut tx, milestone_id, Some(&candidate_ids)).await?;
+
+    if still_payable.is_empty() {
+        tx.rollback().await?;
+        return Ok(false);
+    }
+    let locked_amount: i64 = still_payable.iter().map(|i| i.amount).sum();
+    if locked_amount != gross_amount {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Status Tagihan berubah saat membuat QRIS, silakan coba lagi.",
+        ));
+    }
+
+    let payment_id: i64 = sqlx::query_scalar!(
+        "INSERT INTO payments (project_id, milestone_id, order_id, gross_amount, qr_url)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        project_id,
+        milestone_id,
+        &order_id,
+        gross_amount,
+        &qris.qr_url,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    for inv in still_payable {
+        sqlx::query!(
+            "INSERT INTO payment_invoices (payment_id, invoice_id) VALUES ($1, $2)",
+            payment_id,
+            inv.id,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+
+    Ok(true)
+}
+
+/// "Simulasikan bayar" khusus `PAYMENT_MODE=sandbox`; memanggil `settle_payment` yang sama dengan webhook.
+pub async fn simulate_for_project(
+    s: &AppState,
+    project_id: i64,
+    payment_id: i64,
+) -> Result<(), ApiError> {
+    if !s.payment_mode.is_sandbox() {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Simulasi Pembayaran hanya tersedia di mode sandbox.",
+        ));
+    }
+    let mut tx = s.db.begin().await?;
+    let owned: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM payments WHERE id = $1 AND project_id = $2
+           ) AS "exists!""#,
+        payment_id,
+        project_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !owned {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Pembayaran tidak ditemukan.",
+        ));
+    }
+    settle_payment(&mut tx, payment_id, "simulate_pay").await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 /// Satu-satunya fungsi pelunasan Tagihan (dipakai webhook Midtrans dan "Simulasikan bayar").
 /// Mengembalikan `true` jika baru dilunasi, `false` jika sudah lunas (idempoten).
 pub async fn settle_payment(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tx: &mut Transaction<'_, Postgres>,
     payment_id: i64,
     source: &str,
 ) -> Result<bool, ApiError> {

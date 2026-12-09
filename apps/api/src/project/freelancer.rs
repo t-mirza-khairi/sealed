@@ -8,7 +8,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    check_price, defaults, is_valid_price, link, load, replace_milestones, required,
+    check_price, defaults, is_valid_price, link, load, milestone, required,
     revision::{confirm_round, ConfirmRevisionRoundBody},
     snapshot::{self, FreelancerProjectView},
     Milestone, Project, Scope,
@@ -79,7 +79,7 @@ pub async fn create(
     )
     .fetch_one(&mut *tx)
     .await?;
-    replace_milestones(&mut tx, id, &defaults::milestones()).await?;
+    milestone::replace(&mut tx, id, &defaults::milestones()).await?;
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
 
@@ -232,7 +232,7 @@ pub async fn update_contract(
     if updated.rows_affected() == 0 {
         return Err(ApiError(StatusCode::CONFLICT, "Kontrak hanya bisa disunting saat masih draft. Tarik kembali dulu bila belum disetujui Klien."));
     }
-    replace_milestones(&mut tx, id, &b.milestones).await?;
+    milestone::replace(&mut tx, id, &b.milestones).await?;
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Json(project))

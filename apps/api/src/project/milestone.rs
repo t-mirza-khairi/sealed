@@ -11,14 +11,184 @@ use axum::{
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{
     required,
+    revision::has_active_round,
     snapshot::{self, file_view, FileRow, FileView, FreelancerRevisionRoundView, MilestoneView},
+    Milestone,
 };
-use crate::{auth::CurrentUser, error::ApiError, evidence, token, watermark, AppState};
+use crate::{auth::CurrentUser, error::ApiError, evidence, payment, token, watermark, AppState};
 
 pub const MAX_UPLOAD: usize = 20 * 1024 * 1024;
+
+pub(super) async fn replace(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestones: &[Milestone],
+) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM milestones WHERE project_id = $1", project_id)
+        .execute(&mut *conn)
+        .await?;
+    for (i, m) in milestones.iter().enumerate() {
+        sqlx::query!(
+            "INSERT INTO milestones (project_id, position, title, percent) VALUES ($1, $2, $3, $4)",
+            project_id,
+            i as i32,
+            &m.title,
+            m.percent,
+        )
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+pub(crate) async fn ensure_exists(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<(), ApiError> {
+    let exists: bool = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM milestones WHERE id = $1 AND project_id = $2) AS "exists!""#,
+        milestone_id,
+        project_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    if !exists {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Milestone tidak ditemukan.",
+        ));
+    }
+    Ok(())
+}
+
+/// Kunci baris Milestone milik proyek ini (`FOR UPDATE`).
+pub(crate) async fn lock(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<(), ApiError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+        milestone_id,
+        project_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))?;
+    Ok(())
+}
+
+/// Kunci Milestone `submitted` yang tidak punya Paket Revisi aktif sebelum membuat Paket Revisi baru.
+pub(super) async fn lock_for_revision_round(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<(), ApiError> {
+    let status: String = sqlx::query_scalar!(
+        "SELECT status FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+        milestone_id,
+        project_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))?;
+
+    if status != "submitted" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Paket Revisi hanya bisa dikirim untuk Milestone yang sudah dikirim Freelancer.",
+        ));
+    }
+
+    if has_active_round(&mut *conn, milestone_id).await? {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) struct LockedRound {
+    pub milestone_id: i64,
+    pub status: String,
+    pub extra_round_price: Option<i64>,
+    pub extra_round_status: Option<String>,
+    pub contract_approved_name: Option<String>,
+}
+
+/// Kunci berurutan `milestones -> projects -> revision_rounds` agar transisi Paket Revisi dan
+/// pembukaan ulang Milestone bebas deadlock terhadap upload, kirim, maupun persetujuan.
+pub(super) async fn lock_round_chain(
+    conn: &mut PgConnection,
+    project_id: i64,
+    round_id: i64,
+) -> Result<LockedRound, ApiError> {
+    let milestone_id: i64 = sqlx::query_scalar!(
+        "SELECT milestone_id FROM revision_rounds WHERE id = $1 AND project_id = $2",
+        round_id,
+        project_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Paket Revisi tidak ditemukan.",
+    ))?;
+
+    lock(&mut *conn, project_id, milestone_id).await?;
+    let contract_approved_name: Option<String> = sqlx::query_scalar!(
+        "SELECT contract_approved_name FROM projects WHERE id = $1 FOR UPDATE",
+        project_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    let row = sqlx::query!(
+        "SELECT status, extra_round_price, extra_round_status
+         FROM revision_rounds WHERE id = $1 FOR UPDATE",
+        round_id,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(LockedRound {
+        milestone_id,
+        status: row.status,
+        extra_round_price: row.extra_round_price,
+        extra_round_status: row.extra_round_status,
+        contract_approved_name,
+    })
+}
+
+/// Kembalikan Milestone ke `in_progress` setelah Paket Revisi selesai.
+pub(super) async fn reopen(
+    conn: &mut PgConnection,
+    milestone_id: i64,
+    require_addendum_upload: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE milestones
+         SET status = 'in_progress',
+             pending_addendum_upload = pending_addendum_upload OR $2
+         WHERE id = $1",
+        milestone_id,
+        require_addendum_upload,
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
 
 struct MilestoneRow {
     status: String,
@@ -300,4 +470,77 @@ pub async fn submit(
     .await?;
     tx.commit().await?;
     Ok(Json(snapshot::freelancer_milestones(&s, project_id).await?))
+}
+
+#[derive(Deserialize)]
+pub struct ApproveMilestoneBody {
+    /// Wajib untuk Milestone konsep, dilarang untuk Milestone lain.
+    pub selected_file_id: Option<i64>,
+}
+
+/// Klien menyetujui Milestone `submitted`: Milestone terkunci dan Tagihannya terbit. Milestone
+/// konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) sekaligus memilih gambar.
+pub(super) async fn approve(
+    tx: &mut Transaction<'_, Postgres>,
+    project_id: i64,
+    milestone_id: i64,
+    b: ApproveMilestoneBody,
+) -> Result<(), ApiError> {
+    let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+    let conn: &mut PgConnection = tx;
+    // Kunci baris ini satu-satunya penjaga Tagihan ganda: `invoices` sengaja tanpa UNIQUE
+    // (milestone_id) karena Tagihan Addendum nanti menempel ke Milestone yang sama.
+    let milestone = sqlx::query!(
+        r#"SELECT status,
+                  (position = 0 AND position <> (SELECT max(position) FROM milestones
+                                                 WHERE project_id = $2)) AS "is_concept!"
+           FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE"#,
+        milestone_id,
+        project_id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(ApiError(
+        StatusCode::NOT_FOUND,
+        "Milestone tidak ditemukan.",
+    ))?;
+    if milestone.status != "submitted" {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Milestone hanya bisa disetujui setelah dikirim Freelancer dan belum disetujui.",
+        ));
+    }
+    if has_active_round(&mut *conn, milestone_id).await? {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
+        ));
+    }
+    match (milestone.is_concept, b.selected_file_id) {
+        (true, None) => return Err(bad("Pilih satu gambar konsep sebelum menyetujui.")),
+        (false, Some(_)) => return Err(bad("Hanya Milestone konsep yang memilih gambar.")),
+        (true, Some(file_id)) => {
+            let ok: bool = sqlx::query_scalar!(
+                r#"SELECT EXISTS (SELECT 1 FROM files
+                                  WHERE id = $1 AND milestone_id = $2 AND kind = 'image') AS "exists!""#,
+                file_id,
+                milestone_id,
+            )
+            .fetch_one(&mut *conn)
+            .await?;
+            if !ok {
+                return Err(bad("Gambar yang dipilih bukan bagian dari Milestone ini."));
+            }
+        }
+        (false, None) => {}
+    }
+    sqlx::query!(
+        "UPDATE milestones SET status = 'approved', selected_file_id = $2 WHERE id = $1",
+        milestone_id,
+        b.selected_file_id,
+    )
+    .execute(&mut *conn)
+    .await?;
+    payment::issue_milestone_invoice(&mut *conn, project_id, milestone_id).await?;
+    Ok(())
 }
