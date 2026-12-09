@@ -8,6 +8,7 @@ import { ArrowDown } from "lucide-react";
 import { Logo } from "../Logo";
 import { ConcentricArcs } from "./ConcentricArcs";
 import HeroPosters from "./HeroPosters";
+import OutroSection from "./OutroSection";
 import ProgressRail from "./ProgressRail";
 import { useActiveStep } from "./StepCaption";
 import styles from "./hero.module.css";
@@ -95,36 +96,7 @@ export default function SealedHero({
         </section>
 
         {/* Outro non-escrow: kartu putih terpusat di atas lengkung konsentris teal, selaras dengan /login. */}
-        <section
-          aria-labelledby="outro-title"
-          className="relative overflow-hidden bg-[var(--hero-desk-base)] px-4 py-20 md:px-8 md:py-28"
-        >
-          <ConcentricArcs align="center" className="absolute inset-0" opacity={0.45} />
-          <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-[5] h-40 ${styles.outroEntryMask}`} />
-          <div className={`relative z-10 mx-auto max-w-2xl p-8 text-center md:p-14 ${styles.elevatedCard}`}>
-            <div className="mx-auto mb-4 flex justify-center">
-              <Logo className="text-xl text-[var(--hero-ink)]" />
-            </div>
-            <h2
-              id="outro-title"
-              className="text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--hero-ink)] md:text-4xl"
-            >
-              {HERO_COPY.outroTitle}
-            </h2>
-            <p className="mx-auto mt-3 max-w-[46ch] text-pretty text-sm leading-relaxed text-[var(--hero-ink-secondary)] md:text-base">
-              {HERO_COPY.outroBody}
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link href="/register" className={styles.btnPrimaryPill}>
-                Daftar
-              </Link>
-              <Link href="/login" className={styles.btnSecondaryPill}>
-                Masuk
-              </Link>
-            </div>
-            <p className="mt-5 text-xs text-[var(--hero-ink-muted)]">{HERO_COPY.outroClientNote}</p>
-          </div>
-        </section>
+        <OutroSection reduceMotion={reduce} entryMaskClassName={styles.outroEntryMask} />
       </div>
     </ProgressContext>
   );
