@@ -3,124 +3,30 @@
 // THROWAWAY PROTOTYPE — Variant C: Meja Flat-Lay & Bar Atas (navbar 44px + kanopi headline di atas horizon meja + rail sentuh >= 44px).
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
+import { type RefObject, useEffect, useState } from "react";
+import { motion, useMotionValueEvent, useTransform } from "motion/react";
 import { useLenis } from "lenis/react";
 import { ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { useActiveStep } from "@/components/sealed-hero/StepCaption";
-import { type PoseVariant } from "@/components/sealed-hero/pose";
-import { STEPS, sg, stepAt } from "@/components/sealed-hero/timeline";
-import { ProgressContext, useProgress } from "@/components/sealed-hero/useStageProgress";
+import { STEPS, sg } from "@/components/sealed-hero/timeline";
+import { useProgress } from "@/components/sealed-hero/useStageProgress";
 import { ConcentricArcs } from "./ConcentricArcs";
-import { PrototypeStageLayer } from "./PrototypeStageLayer";
-import { briefLiftAt } from "./prototypeHeroTheme";
 import styles from "./prototype-hero.module.css";
 
-export function VariantC({
-  qrDataUrl,
-  srSummary,
-  poseVariant,
-  onStateChange,
-}: {
-  qrDataUrl: string;
-  srSummary: string;
-  poseVariant: PoseVariant;
-  onStateChange: (summary: string) => void;
-}) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [inView, setInView] = useState(true);
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
-
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    const idx = stepAt(v);
-    const lift = briefLiftAt(v, "C");
-    const phase = lift.isRestingOnDesk ? "Flat-Lay · Di meja" : idx === 0 ? "Terangkat & mendongak" : STEPS[idx].caption;
-    onStateChange(`${idx + 1}/11 · p=${v.toFixed(2)} · ${phase}`);
-  });
-
-  useEffect(() => {
-    onStateChange("1/11 · p=0.00 · Flat-Lay · Di meja");
-  }, [onStateChange]);
-
-  return (
-    <ProgressContext value={scrollYProgress}>
-      <div className={styles.protoRoot}>
-        <section ref={sectionRef} aria-labelledby="proto-c-title" className="relative h-[550vh] md:h-[700vh]">
-          <div className="sticky top-0 h-svh overflow-hidden bg-[var(--desk-bg)]">
-            <p className="sr-only">{srSummary}</p>
-            <ConcentricArcs align="right" className="absolute inset-0" opacity={0.48} />
-
-            <VariantCStage
-              poseVariant={poseVariant}
-              inView={inView}
-              qrDataUrl={qrDataUrl}
-              sectionRef={sectionRef}
-            />
-          </div>
-          {/* Gradasi penyambung mulus ke outro */}
-          <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 ${styles.heroExitMask}`} />
-        </section>
-
-        {/* Outro banner asimetris bersih tanpa eyebrow/jargon escrow */}
-        <section aria-labelledby="proto-c-outro" className="relative overflow-hidden bg-[var(--desk-bg)] px-4 py-20 md:px-8 md:py-28">
-          <div className={`relative mx-auto max-w-5xl overflow-hidden p-8 md:p-12 ${styles.elevatedCard}`}>
-            <ConcentricArcs align="right" className="absolute inset-y-0 right-0 w-1/2" opacity={0.5} />
-            <div className="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div>
-                <Logo className="text-lg text-[var(--ink-primary)]" />
-                <h2
-                  id="proto-c-outro"
-                  className="mt-3 text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] md:text-3xl"
-                >
-                  Mulai proyek pertamamu
-                </h2>
-                <p className="mt-2 max-w-[48ch] text-pretty text-sm leading-relaxed text-[var(--ink-secondary)] md:text-base">
-                  Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas, dengan seluruh Tagihan dan Pembayaran tercatat rapi.
-                </p>
-                <p className="mt-2 text-xs text-[var(--ink-muted)]">
-                  Klien tak perlu membuat akun — cukup buka link proyek dari Freelancer.
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap gap-3">
-                <Link href="/login" className={styles.btnSecondaryPill}>
-                  Masuk
-                </Link>
-                <Link href="/register" className={styles.btnPrimaryPill}>
-                  Daftar
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </ProgressContext>
-  );
-}
-
-function VariantCStage({
-  poseVariant,
-  inView,
-  qrDataUrl,
+export function VariantCOverlay({
+  step,
   sectionRef,
 }: {
-  poseVariant: PoseVariant;
-  inView: boolean;
-  qrDataUrl: string;
-  sectionRef: React.RefObject<HTMLElement | null>;
+  step: number;
+  sectionRef: RefObject<HTMLElement | null>;
 }) {
-  const step = useActiveStep();
   const lenis = useLenis();
   const scrollYProgress = useProgress();
   const [scrolledPastIntro, setScrolledPastIntro] = useState(false);
+
+  useEffect(() => {
+    setScrolledPastIntro(scrollYProgress.get() > 0.045);
+  }, [scrollYProgress]);
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
     const passed = v > 0.045;
@@ -144,15 +50,6 @@ function VariantCStage({
 
   return (
     <>
-      <PrototypeStageLayer
-        progress={scrollYProgress}
-        poseVariant={poseVariant}
-        variantId="C"
-        step={step}
-        inView={inView}
-        qrDataUrl={qrDataUrl}
-      />
-
       {/* Top Navbar konsisten >= 44px dengan indikator tahap aria-live + tabular-nums */}
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between border-b border-[var(--paper-edge)] bg-white/92 px-4 py-2.5 backdrop-blur-md md:px-8">
         <Logo className="text-xl text-[var(--ink-primary)]" />
@@ -287,5 +184,41 @@ function VariantCStage({
         </nav>
       </div>
     </>
+  );
+}
+
+export function VariantCOutro() {
+  return (
+    /* Outro banner asimetris bersih tanpa eyebrow/jargon escrow */
+    <section aria-labelledby="proto-c-outro" className="relative overflow-hidden bg-[var(--desk-bg)] px-4 py-20 md:px-8 md:py-28">
+      <div className={`relative mx-auto max-w-5xl overflow-hidden p-8 md:p-12 ${styles.elevatedCard}`}>
+        <ConcentricArcs align="right" className="absolute inset-y-0 right-0 w-1/2" opacity={0.5} />
+        <div className="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div>
+            <Logo className="text-lg text-[var(--ink-primary)]" />
+            <h2
+              id="proto-c-outro"
+              className="mt-3 text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] md:text-3xl"
+            >
+              Mulai proyek pertamamu
+            </h2>
+            <p className="mt-2 max-w-[48ch] text-pretty text-sm leading-relaxed text-[var(--ink-secondary)] md:text-base">
+              Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas, dengan seluruh Tagihan dan Pembayaran tercatat rapi.
+            </p>
+            <p className="mt-2 text-xs text-[var(--ink-muted)]">
+              Klien tak perlu membuat akun — cukup buka link proyek dari Freelancer.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <Link href="/login" className={styles.btnSecondaryPill}>
+              Masuk
+            </Link>
+            <Link href="/register" className={styles.btnPrimaryPill}>
+              Daftar
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

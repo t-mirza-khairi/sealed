@@ -1,13 +1,13 @@
 "use client";
 
-// THROWAWAY PROTOTYPE — Lapisan panggung 3D dengan jalur cadangan poster WebP terang, deteksi WebGL, dan ErrorBoundary.
+// THROWAWAY PROTOTYPE — Lapisan panggung 3D dengan kartu statis Light Mode untuk reduced-motion/tanpa WebGL, deteksi WebGL, dan ErrorBoundary.
 
 import dynamic from "next/dynamic";
 import { Component, type ReactNode, useEffect, useState } from "react";
 import { type MotionValue, useReducedMotion } from "motion/react";
-import HeroPosters from "@/components/sealed-hero/HeroPosters";
 import { type PoseVariant } from "@/components/sealed-hero/pose";
 import { detectWebGLSupport, resolveHeroDisplayMode } from "@/components/sealed-hero/posters";
+import { STEPS } from "@/components/sealed-hero/timeline";
 import { type HeroVariantId } from "./prototypeHeroTheme";
 
 const PrototypeHeroCanvas = dynamic(() => import("./PrototypeHeroCanvas"), { ssr: false });
@@ -54,16 +54,31 @@ export function PrototypeStageLayer({
     setWebglSupported(detectWebGLSupport());
   }, []);
 
-  const { mountCanvas, showPosters, preloadAllPosters } = resolveHeroDisplayMode({
+  const { mountCanvas, preloadAllPosters } = resolveHeroDisplayMode({
     reduceMotion,
     webglSupported,
     canvasReady,
   });
 
+  const idx = Math.max(0, Math.min(STEPS.length - 1, step));
+  const currentStep = STEPS[idx];
+
   return (
     <div aria-hidden className="absolute inset-0">
-      {showPosters && (
-        <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} forceTheme="light" />
+      {preloadAllPosters && (
+        <div className="flex size-full items-center justify-center px-4">
+          <div className="w-full max-w-md rounded-[20px] border border-[#d2d2d7] bg-[#ffffff] p-6 shadow-sm">
+            <p className="text-xs font-semibold tabular-nums text-[#11786c]">
+              {idx + 1}/{STEPS.length}
+            </p>
+            <p className="mt-1.5 text-lg font-semibold tracking-[-0.015em] text-[#1d1d1f]">
+              {currentStep.caption}
+            </p>
+            <p className="mt-2 text-pretty text-sm leading-relaxed text-[#48484d]">
+              {currentStep.note}
+            </p>
+          </div>
+        </div>
       )}
       {mountCanvas && (
         <CanvasErrorBoundary

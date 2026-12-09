@@ -86,11 +86,6 @@ export function storyStageLiftAt(p: number, poseVariant: PoseVariant, variantId:
   };
 }
 
-/** Alias status lift untuk HUD / PrototypeSwitcher. */
-export function briefLiftAt(p: number, variantId: HeroVariantId): BriefLiftTransform {
-  return storyStageLiftAt(p, "desktop", variantId);
-}
-
 function mixCamera(a: CameraPose, b: CameraPose, t: number): CameraPose {
   return {
     x: lerp(a.x, b.x, t),
