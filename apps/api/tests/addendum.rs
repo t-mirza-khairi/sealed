@@ -37,8 +37,11 @@ async fn setup_submitted_concept(app: &TestApp, quota: Option<i32>) -> Submitted
             "POST",
             "/api/auth/register",
             Some(json!({
+                "full_name": "Raka Pratama",
                 "email": common::unique_email(),
+                "phone": "081234567890",
                 "password": "secret-123",
+                "password_confirmation": "secret-123",
                 "role": "freelancer"
             })),
             None,
@@ -354,7 +357,14 @@ async fn freelancer_confirm_rejects_invalid_prices_missing_items_and_wrong_state
         .send(
             "POST",
             "/api/auth/register",
-            Some(json!({ "email": common::unique_email(), "password": "secret-123", "role": "freelancer" })),
+            Some(json!({
+                "full_name": "Freelancer Lain",
+                "email": common::unique_email(),
+                "phone": "081234567891",
+                "password": "secret-123",
+                "password_confirmation": "secret-123",
+                "role": "freelancer"
+            })),
             None,
         )
         .await

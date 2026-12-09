@@ -53,8 +53,11 @@ async fn setup_approved_contract_project(app: &TestApp) -> ReadyProject {
             "POST",
             "/api/auth/register",
             Some(json!({
+                "full_name": "Raka Pratama",
                 "email": common::unique_email(),
+                "phone": "081234567890",
                 "password": "secret-123",
+                "password_confirmation": "secret-123",
                 "role": "freelancer"
             })),
             None,

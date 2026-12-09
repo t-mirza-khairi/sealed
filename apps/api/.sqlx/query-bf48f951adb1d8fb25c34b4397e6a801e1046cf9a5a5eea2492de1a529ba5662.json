@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id",
+  "query": "SELECT id FROM users WHERE google_sub = $1",
   "describe": {
     "columns": [
       {
@@ -11,8 +11,6 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
         "Text"
       ]
     },
@@ -20,5 +18,5 @@
       false
     ]
   },
-  "hash": "6ae429da4647dad11391cf5847216113dad479b988ec222baf8cae9d68a70054"
+  "hash": "bf48f951adb1d8fb25c34b4397e6a801e1046cf9a5a5eea2492de1a529ba5662"
 }

@@ -18,7 +18,9 @@ const COOKIE_ATTRS: &str = "Path=/; HttpOnly; Secure; SameSite=Lax";
 pub struct CurrentUser {
     #[serde(skip)]
     pub id: i64,
+    pub full_name: String,
     pub email: String,
+    pub phone: String,
     pub role: String,
 }
 
@@ -29,7 +31,8 @@ impl FromRequestParts<AppState> for CurrentUser {
         let unauthorized = || ApiError(StatusCode::UNAUTHORIZED, "Silakan masuk dulu.");
         let token = token_from(&parts.headers).ok_or_else(unauthorized)?;
         let row = sqlx::query!(
-            "SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+            "SELECT u.id, u.full_name, u.email, u.phone, u.role
+             FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
             &token::hash(&token),
         )
@@ -38,7 +41,9 @@ impl FromRequestParts<AppState> for CurrentUser {
         .ok_or_else(unauthorized)?;
         Ok(CurrentUser {
             id: row.id,
+            full_name: row.full_name,
             email: row.email,
+            phone: row.phone,
             role: row.role,
         })
     }
@@ -74,16 +79,17 @@ pub async fn end(s: &AppState, headers: &HeaderMap) -> Result<String, ApiError> 
     Ok(format!("{COOKIE}=; {COOKIE_ATTRS}; Max-Age=0"))
 }
 
-fn token_from(headers: &HeaderMap) -> Option<String> {
+pub(super) fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let prefix = format!("{name}=");
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
-        .find_map(|c| {
-            c.trim()
-                .strip_prefix(&format!("{COOKIE}="))
-                .map(str::to_owned)
-        })
+        .find_map(|c| c.trim().strip_prefix(&prefix).map(str::to_owned))
         .filter(|t| !t.is_empty())
+}
+
+fn token_from(headers: &HeaderMap) -> Option<String> {
+    cookie_value(headers, COOKIE)
 }

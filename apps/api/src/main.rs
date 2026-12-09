@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use sealed_api::{
+    auth::google::{GoogleOAuth, GoogleOAuthClient},
     llm::{FakeLlm, GeminiLlm, LlmClient},
     payment::{FakePayment, MidtransPayment, PaymentGateway, Qris},
     AppState, Config,
@@ -29,6 +30,8 @@ async fn main() -> anyhow::Result<()> {
             Arc::new(fake)
         }
     };
+    let google_oauth: Option<Arc<dyn GoogleOAuthClient>> =
+        GoogleOAuth::from_env().map(|g| Arc::new(g) as Arc<dyn GoogleOAuthClient>);
     let state = AppState {
         db,
         s3: sealed_api::s3_client(&cfg, &cfg.s3_endpoint),
@@ -40,6 +43,8 @@ async fn main() -> anyhow::Result<()> {
         payment,
         payment_mode: cfg.payment_mode,
         midtrans_server_key: cfg.midtrans_server_key.clone(),
+        google_oauth,
+        google_redirect_uri: cfg.google_redirect_uri.clone(),
     };
     let addr = std::env::var("API_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
