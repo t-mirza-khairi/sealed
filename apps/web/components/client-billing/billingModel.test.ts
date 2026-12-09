@@ -4,12 +4,15 @@ import {
   BILLING_COPY,
   MILESTONE_STATUS_LABELS,
   SANDBOX_NOTICE,
+  classifyRevisionQuota,
   deriveEvidenceTimeline,
   deriveProjectMonogram,
   extractApiErrorMessage,
   extractFileExtension,
+  formatRevisionRoundStatusLabel,
   formatRupiah,
   formatShortOrderCode,
+  isRevisionRoundPending,
   isSandboxMode,
   summarizeMilestoneBilling,
   summarizeProjectBilling,
@@ -261,4 +264,77 @@ test("extractApiErrorMessage reads Axum message payload and falls back cleanly",
   );
   assert.equal(extractApiErrorMessage(null, "Fallback"), "Fallback");
   assert.equal(MILESTONE_STATUS_LABELS.submitted, "Menunggu tinjauan");
+});
+
+test("classifyRevisionQuota flags low and exhausted Putaran with explicit text labels", () => {
+  assert.deepEqual(classifyRevisionQuota(0, 0), { status: "none", label: null });
+  assert.deepEqual(classifyRevisionQuota(2, 3), { status: "ok", label: null });
+  assert.deepEqual(classifyRevisionQuota(1, 3), {
+    status: "low",
+    label: "Putaran hampir habis (sisa 1)",
+  });
+  assert.deepEqual(classifyRevisionQuota(0, 3), {
+    status: "exhausted",
+    label: "Putaran habis",
+  });
+});
+
+test("isRevisionRoundPending and formatRevisionRoundStatusLabel identify pending Permintaan accurately", () => {
+  assert.equal(
+    isRevisionRoundPending({
+      id: 1,
+      status: "awaiting_client",
+      used_quota: false,
+      extra_round_price: 50000,
+      extra_round_status: "awaiting_client",
+      items: [],
+    }),
+    true,
+  );
+  assert.equal(
+    formatRevisionRoundStatusLabel({
+      id: 1,
+      status: "awaiting_client",
+      used_quota: false,
+      extra_round_price: null,
+      extra_round_status: null,
+      items: [],
+    }),
+    "Permintaan menunggu jawaban",
+  );
+  assert.equal(
+    formatRevisionRoundStatusLabel({
+      id: 2,
+      status: "awaiting_freelancer",
+      used_quota: true,
+      extra_round_price: null,
+      extra_round_status: null,
+      items: [],
+    }),
+    "Permintaan menunggu konfirmasi Freelancer",
+  );
+  assert.equal(
+    isRevisionRoundPending({
+      id: 3,
+      status: "done",
+      used_quota: true,
+      extra_round_price: null,
+      extra_round_status: null,
+      items: [
+        {
+          id: 9,
+          kind: "pin",
+          file_id: 1,
+          x: 0.4,
+          y: 0.5,
+          comment: "Geser ikon ke kanan",
+          final_label: "in_scope",
+          final_reason: null,
+          final_price: null,
+          status: "approved",
+        },
+      ],
+    }),
+    false,
+  );
 });

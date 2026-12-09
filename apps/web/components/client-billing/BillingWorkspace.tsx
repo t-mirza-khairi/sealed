@@ -48,7 +48,7 @@ function formatBadgeClass(ext: string): string {
 
 function SandboxNoticePill() {
   return (
-    <p className="inline-block rounded-full bg-[#fef3c7] px-3 py-1.5 text-xs font-medium text-[#92400e]">
+    <p className="inline-block rounded-full border border-pending-amber-border bg-pending-amber-bg px-3 py-1.5 text-xs font-medium text-pending-amber-text">
       {SANDBOX_NOTICE}
     </p>
   );
@@ -287,7 +287,13 @@ export function BillingWorkspace({
           </div>
 
           <div className="flex items-center gap-2.5 rounded-xl border border-[#e5e5ea] bg-white py-2.5 pr-4 pl-2.5">
-            <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[#eefaf8] text-[#11786c]">
+            <span
+              className={`inline-flex size-9 items-center justify-center rounded-lg ${
+                projectSummary.totalRemaining > 0
+                  ? "bg-pending-amber-bg text-pending-amber-text"
+                  : "bg-[#eef6e7] text-[#27500a]"
+              }`}
+            >
               <Receipt size={18} aria-hidden />
             </span>
             <div>
@@ -350,10 +356,10 @@ export function BillingWorkspace({
                       </span>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <span className="text-xs font-medium text-[#11786c]">
+                        <span className="inline-flex items-center rounded-full border border-pending-amber-border bg-pending-amber-bg px-2.5 py-0.5 text-xs font-medium text-pending-amber-text">
                           {msSum.pendingPayments.length > 0
-                            ? `${msSum.pendingPayments.length} QRIS aktif`
-                            : "Belum lunas"}
+                            ? `Belum lunas · ${msSum.pendingPayments.length} QRIS aktif`
+                            : "Tagihan belum lunas"}
                         </span>
                         {!isSelected && (
                           <button
@@ -459,21 +465,21 @@ export function BillingWorkspace({
                 {/* Pita Footer Menyatu */}
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#d2d2d7] px-5 py-3 ${
-                    msSum.allPaid ? "bg-[#eef6e7]" : "bg-[#eefaf8]"
+                    msSum.allPaid ? "bg-[#eef6e7]" : "bg-pending-amber-bg"
                   }`}
                 >
                   <span
                     className={`text-[13px] font-medium ${
-                      msSum.allPaid ? "text-[#27500a]" : "text-[#11786c]"
+                      msSum.allPaid ? "text-[#27500a]" : "text-pending-amber-text"
                     }`}
                   >
                     {msSum.allPaid && latestPaid?.paid_at
                       ? `Lunas · ${formatWibTimestamp(latestPaid.paid_at)}`
-                      : `Total Milestone ${idx + 1}`}
+                      : `Belum lunas · Total Milestone ${idx + 1}`}
                   </span>
                   <span
                     className={`text-base font-semibold tabular-nums ${
-                      msSum.allPaid ? "text-[#27500a]" : "text-[#1d1d1f]"
+                      msSum.allPaid ? "text-[#27500a]" : "text-pending-amber-text"
                     }`}
                   >
                     {formatRupiah(msSum.totalAmount)}
@@ -584,8 +590,8 @@ export function BillingWorkspace({
                   <span className="font-medium text-[#6e6e73]">
                     QRIS · {activeMilestone.title} ({activeMilestone.percent}%)
                   </span>
-                  <span className="font-medium text-[#11786c]">
-                    {activePayment.invoice_ids.length} Tagihan
+                  <span className="inline-flex items-center rounded-full border border-pending-amber-border bg-pending-amber-bg px-2.5 py-0.5 font-medium text-pending-amber-text">
+                    {activePayment.invoice_ids.length} Tagihan belum lunas
                   </span>
                 </div>
 
@@ -767,8 +773,8 @@ export function BillingWorkspace({
                 <span className="font-medium text-[#6e6e73]">
                   {activeMilestone.title} ({activeMilestone.percent}%)
                 </span>
-                <span className="font-medium text-[#11786c]">
-                  {activeSummary.unboundInvoices.length} Tagihan
+                <span className="inline-flex items-center rounded-full border border-pending-amber-border bg-pending-amber-bg px-2.5 py-0.5 font-medium text-pending-amber-text">
+                  {activeSummary.unboundInvoices.length} Tagihan belum lunas
                 </span>
               </div>
 

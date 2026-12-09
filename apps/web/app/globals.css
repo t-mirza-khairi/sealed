@@ -5,6 +5,18 @@
   color-scheme: light;
   --page-bg: #f5f5f7;
   --page-ink: #1d1d1f;
+  /* Token status menunggu (pending-amber):
+     kontras teks #92400e di atas #fef3c7 = 6,37:1, di atas #ffffff = 7,09:1, di atas #f5f5f7 = 6,51:1;
+     border #d97706 di atas #ffffff = 3,19:1. */
+  --pending-amber-bg: #fef3c7;
+  --pending-amber-text: #92400e;
+  --pending-amber-border: #d97706;
+}
+
+@theme inline {
+  --color-pending-amber-bg: var(--pending-amber-bg);
+  --color-pending-amber-text: var(--pending-amber-text);
+  --color-pending-amber-border: var(--pending-amber-border);
 }
 
 @layer base {

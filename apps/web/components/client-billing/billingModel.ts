@@ -1,6 +1,7 @@
 import type {
   ClientMilestoneView,
   ClientProjectView,
+  ClientRevisionRoundView,
   InvoiceView,
   PaymentView,
 } from "./types.ts";
@@ -255,4 +256,56 @@ export function deriveEvidenceTimeline(
   }
 
   return entries.sort((a, b) => b.timestampMs - a.timestampMs);
+}
+
+export type RevisionQuotaStatus = "none" | "ok" | "low" | "exhausted";
+
+export function classifyRevisionQuota(
+  remaining: number,
+  total: number,
+): { status: RevisionQuotaStatus; label: string | null } {
+  if (total <= 0) {
+    return { status: "none", label: null };
+  }
+  const clampedRemaining = Math.max(0, remaining);
+  if (clampedRemaining === 0) {
+    return { status: "exhausted", label: "Putaran habis" };
+  }
+  if (clampedRemaining === 1) {
+    return { status: "low", label: "Putaran hampir habis (sisa 1)" };
+  }
+  return { status: "ok", label: null };
+}
+
+export function isRevisionRoundPending(round: ClientRevisionRoundView): boolean {
+  if (
+    round.status === "awaiting_label" ||
+    round.status === "awaiting_freelancer" ||
+    round.status === "awaiting_client"
+  ) {
+    return true;
+  }
+  if (round.extra_round_status === "pending" || round.extra_round_status === "awaiting_client") {
+    return true;
+  }
+  return round.items.some(
+    (item) =>
+      item.status === "pending" ||
+      item.status === "awaiting_label" ||
+      item.status === "awaiting_freelancer" ||
+      item.status === "awaiting_client",
+  );
+}
+
+export function formatRevisionRoundStatusLabel(round: ClientRevisionRoundView): string {
+  if (round.status === "awaiting_client" || round.extra_round_status === "awaiting_client") {
+    return "Permintaan menunggu jawaban";
+  }
+  if (round.status === "awaiting_label" || round.status === "awaiting_freelancer") {
+    return "Permintaan menunggu konfirmasi Freelancer";
+  }
+  if (round.status === "done") {
+    return "Selesai";
+  }
+  return isRevisionRoundPending(round) ? "Permintaan menunggu jawaban" : round.status;
 }

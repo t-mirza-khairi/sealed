@@ -15,9 +15,12 @@ import {
   BILLING_COPY,
   CATEGORY_LABELS,
   MILESTONE_STATUS_LABELS,
+  classifyRevisionQuota,
   deriveEvidenceTimeline,
   deriveProjectMonogram,
+  formatRevisionRoundStatusLabel,
   formatRupiah,
+  isRevisionRoundPending,
   summarizeProjectBilling,
 } from "./billingModel";
 import type { ClientProjectView, ContractScope } from "./types";
@@ -68,11 +71,21 @@ export function ClientProjectShell({
   const timeline = deriveEvidenceTimeline(project);
 
   const totalInvoicesCount = project.milestones.reduce((acc, m) => acc + m.invoices.length, 0);
+  const revisionQuotaState = classifyRevisionQuota(
+    project.remaining_revision_quota,
+    project.contract.revision_quota,
+  );
+  const showLowRevisionWarning =
+    !summary.allFinalApprovedAndPaid &&
+    project.contract.status === "approved" &&
+    (revisionQuotaState.status === "low" || revisionQuotaState.status === "exhausted");
   const billingBadge = summary.allFinalApprovedAndPaid
     ? "Lunas"
     : summary.activeQrCount > 0
     ? `${summary.activeQrCount} QR`
-    : `${totalInvoicesCount}`;
+    : totalInvoicesCount > 0
+    ? "Belum lunas"
+    : "0";
 
   const navItems = [
     {
@@ -80,25 +93,33 @@ export function ClientProjectShell({
       label: "Kontrak",
       badge: project.contract.status === "approved" ? "Terkunci" : "Menunggu",
       done: project.contract.status === "approved",
+      pending: project.contract.status !== "approved",
       icon: FileText,
     },
-    ...project.milestones.map((ms, idx) => ({
-      key: `milestone-${ms.id}`,
-      label: `${idx + 1}. ${ms.title}`,
-      badge:
-        ms.status === "approved"
-          ? "Disetujui"
-          : ms.status === "submitted"
-          ? "Tinjau"
-          : `${ms.percent}%`,
-      done: ms.status === "approved",
-      icon: Layers,
-    })),
+    ...project.milestones.map((ms, idx) => {
+      const hasPendingRevision = ms.revision_rounds.some(isRevisionRoundPending);
+      return {
+        key: `milestone-${ms.id}`,
+        label: `${idx + 1}. ${ms.title}`,
+        badge:
+          ms.status === "approved"
+            ? "Disetujui"
+            : hasPendingRevision
+            ? "Menunggu jawaban"
+            : ms.status === "submitted"
+            ? "Tinjau"
+            : `${ms.percent}%`,
+        done: ms.status === "approved",
+        pending: ms.status === "submitted" || hasPendingRevision,
+        icon: Layers,
+      };
+    }),
     {
       key: "tagihan",
       label: "Tagihan",
       badge: billingBadge,
       done: summary.allFinalApprovedAndPaid,
+      pending: !summary.allFinalApprovedAndPaid && totalInvoicesCount > 0,
       icon: Receipt,
     },
     {
@@ -106,6 +127,7 @@ export function ClientProjectShell({
       label: "Paket Bukti",
       badge: `${timeline.length}`,
       done: false,
+      pending: false,
       icon: ShieldCheck,
     },
   ];
@@ -152,6 +174,10 @@ export function ClientProjectShell({
                     className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
                       isActive
                         ? "bg-[#48484d] text-[#4ad0be]"
+                        : item.done
+                        ? "bg-[#eef6e7] text-[#27500a]"
+                        : item.pending
+                        ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                         : "bg-[#f5f5f7] text-[#6e6e73]"
                     }`}
                   >
@@ -235,6 +261,8 @@ export function ClientProjectShell({
                         ? "bg-[#48484d] text-[#4ad0be]"
                         : item.done
                         ? "bg-[#eef6e7] text-[#27500a]"
+                        : item.pending
+                        ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                         : "bg-[#f5f5f7] text-[#6e6e73]"
                     }`}
                   >
@@ -273,12 +301,25 @@ export function ClientProjectShell({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="text-2xl font-semibold text-[#1d1d1f]">Kontrak Proyek</h1>
-                  <p className="text-xs text-[#6e6e73]">
-                    Nilai Kontrak {formatRupiah(project.contract.price)} · Sisa Putaran{" "}
-                    {project.remaining_revision_quota} dari {project.contract.revision_quota}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6e6e73]">
+                    <span>
+                      Nilai Kontrak {formatRupiah(project.contract.price)} · Sisa Putaran{" "}
+                      {project.remaining_revision_quota} dari {project.contract.revision_quota}
+                    </span>
+                    {showLowRevisionWarning && revisionQuotaState.label && (
+                      <span className="inline-flex items-center rounded-full border border-pending-amber-border bg-pending-amber-bg px-2.5 py-0.5 text-[11px] font-medium text-pending-amber-text">
+                        {revisionQuotaState.label}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className="rounded-full bg-[#eef6e7] px-3 py-1 text-xs font-medium text-[#27500a]">
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    project.contract.status === "approved"
+                      ? "bg-[#eef6e7] text-[#27500a]"
+                      : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                  }`}
+                >
                   {project.contract.status === "approved" ? "Terkunci" : "Menunggu persetujuan"}
                 </span>
               </div>
@@ -299,12 +340,30 @@ export function ClientProjectShell({
             <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-semibold text-[#1d1d1f]">
-                    Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
-                  </h1>
-                  <p className="text-xs text-[#6e6e73]">
-                    Status: {MILESTONE_STATUS_LABELS[selectedMilestone.status] ?? selectedMilestone.status} ·{" "}
-                    {selectedMilestone.files.length} berkas
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-2xl font-semibold text-[#1d1d1f]">
+                      Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
+                    </h1>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        selectedMilestone.status === "approved"
+                          ? "bg-[#eef6e7] text-[#27500a]"
+                          : selectedMilestone.status === "submitted"
+                          ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                          : "border border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]"
+                      }`}
+                    >
+                      {MILESTONE_STATUS_LABELS[selectedMilestone.status] ?? selectedMilestone.status}
+                    </span>
+                    {showLowRevisionWarning && revisionQuotaState.label && (
+                      <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2.5 py-0.5 text-xs font-medium text-pending-amber-text">
+                        {revisionQuotaState.label}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-[#6e6e73]">
+                    {selectedMilestone.files.length} berkas · Sisa Putaran{" "}
+                    {project.remaining_revision_quota} dari {project.contract.revision_quota}
                   </p>
                 </div>
                 {selectedMilestone.invoices.length > 0 && (
@@ -344,6 +403,79 @@ export function ClientProjectShell({
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {selectedMilestone.revision_rounds.length > 0 && (
+                <div className="space-y-3 border-t border-[#e5e5ea] pt-4">
+                  <h2 className="text-sm font-semibold text-[#1d1d1f]">
+                    Paket Revisi &amp; Permintaan
+                  </h2>
+                  <ul className="space-y-3">
+                    {selectedMilestone.revision_rounds.map((round, roundIdx) => {
+                      const pending = isRevisionRoundPending(round);
+                      const statusLabel = formatRevisionRoundStatusLabel(round);
+                      return (
+                        <li
+                          key={round.id}
+                          className="space-y-2 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#1d1d1f]">
+                              Paket Revisi #{roundIdx + 1} · {round.items.length} Permintaan
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                                pending
+                                  ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                                  : round.status === "done"
+                                  ? "bg-[#eef6e7] text-[#27500a]"
+                                  : "border border-[#d2d2d7] bg-white text-[#48484d]"
+                              }`}
+                            >
+                              {statusLabel}
+                            </span>
+                          </div>
+                          {round.items.length > 0 && (
+                            <ul className="space-y-1.5 text-xs text-[#48484d]">
+                              {round.items.map((item) => {
+                                const itemPending =
+                                  item.status === "pending" ||
+                                  item.status === "awaiting_label" ||
+                                  item.status === "awaiting_freelancer" ||
+                                  item.status === "awaiting_client";
+                                return (
+                                  <li
+                                    key={item.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5"
+                                  >
+                                    <span className="min-w-0 flex-1 text-[#1d1d1f]">
+                                      {item.comment}
+                                    </span>
+                                    <span
+                                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                        itemPending
+                                          ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                                          : item.status === "approved"
+                                          ? "bg-[#eef6e7] text-[#27500a]"
+                                          : "bg-[#f5f5f7] text-[#48484d]"
+                                      }`}
+                                    >
+                                      {itemPending
+                                        ? "Menunggu jawaban"
+                                        : item.final_label === "out_of_scope"
+                                        ? "Di luar scope"
+                                        : "Dalam scope"}
+                                    </span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               )}
             </section>
           )}

@@ -13,6 +13,9 @@ colors:
   verified-green: "#3b6d11"
   verified-green-deep: "#27500a"
   scan-green: "#30d158"
+  pending-amber-bg: "#fef3c7"
+  pending-amber-text: "#92400e"
+  pending-amber-border: "#d97706"
   error-light: "#b91c1c"
   error-dark: "#f87171"
   desk-light: "#f5f5f7"
@@ -131,6 +134,13 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.full}"
     padding: "6px 14px"
+  pill-status-pending:
+    backgroundColor: "{colors.pending-amber-bg}"
+    textColor: "{colors.pending-amber-text}"
+    borderColor: "{colors.pending-amber-border}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.full}"
+    padding: "4px 10px"
   tooltip-step:
     backgroundColor: "{colors.ink-primary}"
     textColor: "{colors.desk-light}"
@@ -168,7 +178,10 @@ Palet Sealed bertumpu pada netral monokrom tinggi-kontras untuk teks dan kontrol
 
 ### Secondary
 - **Verified Green** (`verified-green` / `verified-green-deep`): Status persetujuan dan pelunasan—tanda "Disetujui Klien" pada Addendum, bingkai Penawaran terpilih, stempel "Lunas", dan pill "File asli terbuka" dengan teks putih (`6,21:1`).
+- **Pending Amber** (`pending-amber-bg` `#fef3c7`, `pending-amber-text` `#92400e`, `pending-amber-border` `#d97706`): Status menunggu di halaman aplikasi—Tagihan belum lunas, Permintaan menunggu jawaban, dan Putaran hampir habis. Kontras terukur teks `#92400e` di atas `#fef3c7` mencapai `6,37:1` (`7,09:1` di atas `paper-white` `#ffffff`, `6,51:1` di atas `desk-light` `#f5f5f7`), dan border `#d97706` di atas `paper-white` mencapai `3,19:1`. Setiap pemakaiannya wajib disertai label teks.
 - **Scan Green** (`scan-green`): Aksen garis pemindai QRIS pada layar gelap ponsel di adegan Pembayaran.
+
+Arti warna status aplikasi terkunci pada tiga warna tetap: `pending-amber` = menunggu, `verified-green` = sah/lunas, dan `error-light` = galat.
 
 ### Tertiary
 - **Error Crimson** (`error-light` di terang / `error-dark` di gelap): Pesan galat formulir (`role="alert"`) pada autentikasi dan validasi masukan (`5,94:1` terang, `6,08:1` gelap).
@@ -262,6 +275,7 @@ Komponen UI Sealed terasa **tegas, ringan, dan bebas ornamen**—prioritas pada 
 - **Saran AI (`chip-ai-suggestion`):** Bentuk kapsul penuh (`9999px`), latar `paper-white` (terang) atau `chip-surface-dark` (gelap), garis tepi putus-putus/tipis `seal-teal` / `seal-teal-dark`, teks `ai-ink` / `ai-ink-dark`.
 - **Konfirmasi Freelancer (`chip-ai-confirmed`):** Kapsul penuh terisi solid `ai-confirmed` (`#11786c`), batas `ai-confirmed-border` (`#0e6359`), teks putih dengan ikon centang.
 - **Status Lunas / File Terbuka (`pill-status-unlocked`):** Kapsul penuh solid `verified-green`, batas `verified-green-deep`, teks putih dengan ikon unduh.
+- **Status Menunggu (`pill-status-pending`):** Kapsul penuh `pending-amber-bg` (`#fef3c7`), batas `pending-amber-border` (`#d97706`), teks `pending-amber-text` (`#92400e`, `6,37:1`). Dipakai untuk Tagihan belum lunas, Permintaan menunggu jawaban, dan Putaran hampir habis, selalu dengan label teks.
 
 ### Navigation (`ProgressRail`)
 - **Style:** Deretan 11 tombol tahap (`nav[aria-label="Tahap cerita"]`) dipasangkan dengan bilah progress `3px` (`rounded-full`, track netral, isi `seal-teal` / `seal-teal-dark`).
