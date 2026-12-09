@@ -276,7 +276,7 @@ async fn google_start_redirects_to_google_with_pkce_and_state_cookie() {
     );
     assert_eq!(
         params.get("redirect_uri").map(String::as_str),
-        Some("https://sealed.my.id/api/auth/google/callback")
+        Some("https://sealed.my.id/auth/callback/google")
     );
     let state = params.get("state").expect("state wajib ada");
     let challenge = params
@@ -287,12 +287,7 @@ async fn google_start_redirects_to_google_with_pkce_and_state_cookie() {
 
     let sc = res.set_cookie.as_deref().expect("cookie oauth_state harus dipasang");
     assert!(sc.starts_with(&format!("oauth_state={state};")), "{sc}");
-    for attr in [
-        "Path=/api/auth/google",
-        "HttpOnly",
-        "Secure",
-        "SameSite=Lax",
-    ] {
+    for attr in ["Path=/", "HttpOnly", "Secure", "SameSite=Lax"] {
         assert!(sc.contains(attr), "{attr} tidak ada di {sc}");
     }
 }
@@ -391,7 +386,7 @@ async fn google_callback_creates_new_user_sets_session_and_rejects_password_logi
 
     let (got_code, got_verifier, got_redirect) = app.google_oauth.last_exchange().unwrap();
     assert_eq!(got_code, "auth-code-1");
-    assert_eq!(got_redirect, "http://localhost:3000/api/auth/google/callback");
+    assert_eq!(got_redirect, "http://localhost:3000/auth/callback/google");
     assert_eq!(sealed_api::auth::google::pkce_challenge(&got_verifier), challenge);
 
     let session_cookie = cb.cookie_named("session").expect("cookie session harus ada");

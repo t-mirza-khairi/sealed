@@ -64,10 +64,14 @@ impl Config {
                 .unwrap_or_default()
                 .trim()
                 .to_owned(),
-            google_redirect_uri: std::env::var("GOOGLE_REDIRECT_URI")
-                .ok()
-                .map(|s| s.trim().to_owned())
-                .filter(|s| !s.is_empty()),
+            google_redirect_uri: ["GOOGLE_REDIRECT_URI", "GOOGLE_REDIRECT_URL"]
+                .into_iter()
+                .find_map(|k| {
+                    std::env::var(k)
+                        .ok()
+                        .map(|s| s.trim().to_owned())
+                        .filter(|s| !s.is_empty())
+                }),
         })
     }
 }

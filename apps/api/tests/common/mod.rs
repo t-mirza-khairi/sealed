@@ -40,6 +40,7 @@ pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
     let mut cfg = Config::from_env().expect("env tidak lengkap; salin .env.example ke .env");
     cfg.payment_mode = PaymentMode::Sandbox;
     cfg.midtrans_server_key = "SB-Mid-server-test-key".into();
+    cfg.google_redirect_uri = None;
     modify(&mut cfg);
     let llm = Arc::new(FakeLlm::default());
     let payment = Arc::new(FakePayment::default());

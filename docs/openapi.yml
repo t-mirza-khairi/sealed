@@ -131,7 +131,7 @@ paths:
             Location:
               schema: { type: string }
             Set-Cookie:
-              description: "`oauth_state=<state>; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600`"
+              description: "`oauth_state=<state>; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`"
               schema: { type: string }
 
   /api/auth/google/callback:

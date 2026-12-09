@@ -179,11 +179,11 @@ type PaymentMode = "sandbox" | "production";
 | `POST /api/auth/logout` | tanpa body | 204, menghapus cookie |
 | `GET /api/auth/me` | - | 200 `CurrentUser`; 401 bila belum masuk |
 | `GET /api/auth/google?mode=login\|register` | - | 303 ke Google OAuth2 (atau `/{mode}?error=google_not_configured` bila belum dikonfigurasi) |
-| `GET /api/auth/google/callback` | - | 303 ke `/dashboard` + cookie sesi (atau `/{mode}?error=google_cancelled\|google_failed`) |
+| `GET /api/auth/google/callback` | - | 303 ke `/dashboard` + cookie sesi (atau `/{mode}?error=google_cancelled\|google_failed`; juga diteruskan dari `/auth/callback/google`) |
 
 Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional (bawaan `freelancer`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
 
-Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/api/auth/google`) yang disimpan sekali pakai di server. Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
+Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
 
 ## Freelancer: proyek dan Kontrak
 

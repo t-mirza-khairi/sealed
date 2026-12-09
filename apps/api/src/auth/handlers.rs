@@ -151,7 +151,7 @@ pub async fn me(user: CurrentUser) -> Json<CurrentUser> {
 }
 
 const OAUTH_STATE_COOKIE: &str = "oauth_state";
-const OAUTH_STATE_COOKIE_ATTRS: &str = "Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax";
+const OAUTH_STATE_COOKIE_ATTRS: &str = "Path=/; HttpOnly; Secure; SameSite=Lax";
 const OAUTH_STATE_TTL_SECS: f64 = 600.0;
 
 #[derive(Deserialize)]
@@ -195,7 +195,7 @@ fn resolve_redirect_uri(s: &AppState, headers: &HeaderMap) -> String {
         _ if host.starts_with("localhost") || host.starts_with("127.0.0.1") => "http",
         _ => "https",
     };
-    format!("{proto}://{host}/api/auth/google/callback")
+    format!("{proto}://{host}/auth/callback/google")
 }
 
 pub async fn google_start(
