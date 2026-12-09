@@ -224,7 +224,7 @@ Mengganti seluruh isi Kontrak. Hanya saat `contract.status` = `draft`; selain it
 }
 ```
 
-Aturan: `price` ≥ 1; setiap butir `scope` paling panjang 2000 karakter; 1 sampai 10 Milestone; setiap `percent` 1 sampai 100 dan totalnya tepat 100; `revision_quota` 0 sampai 100; `extra_revision_price` ≥ 0.
+Aturan: `price` ≥ 1; setiap butir `scope` paling panjang 2000 karakter; 1 sampai 10 Milestone; setiap `percent` 1 sampai 100 dan totalnya tepat 100; `revision_quota` 0 sampai 100; `extra_revision_price` ≥ 1.
 
 Sukses 200: `Project`. Id `MilestoneView` berganti setiap kali Kontrak disimpan; ambil ulang `GET /api/projects/{id}` sebelum memakai id Milestone.
 
