@@ -23,7 +23,7 @@ export function VariantBOverlay({
   sectionRef: RefObject<HTMLElement | null>;
 }) {
   const scrollYProgress = useProgress();
-  const [scrolledPastIntro, setScrolledPastIntro] = useState(false);
+  const [scrolledPastIntro, setScrolledPastIntro] = useState(() => scrollYProgress.get() > 0.042);
 
   useEffect(() => {
     setScrolledPastIntro(scrollYProgress.get() > 0.042);

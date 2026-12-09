@@ -42,6 +42,7 @@ test("storyStageLiftAt stays finite and transitions cleanly from resting desk to
 test("variantCameraAt and cameraToThree stay finite and keep the desk horizontal across all 11 steps", () => {
   const stepPoints = [...new Set(STEPS.flatMap((s) => [s.captionAt, s.restAt]))];
   assert.equal(STEPS.length, 11);
+  assert.ok(stepPoints.includes(0));
 
   for (const variantId of VARIANTS) {
     for (const poseVariant of POSE_VARIANTS) {

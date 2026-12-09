@@ -22,7 +22,7 @@ export function VariantCOverlay({
 }) {
   const lenis = useLenis();
   const scrollYProgress = useProgress();
-  const [scrolledPastIntro, setScrolledPastIntro] = useState(false);
+  const [scrolledPastIntro, setScrolledPastIntro] = useState(() => scrollYProgress.get() > 0.045);
 
   useEffect(() => {
     setScrolledPastIntro(scrollYProgress.get() > 0.045);

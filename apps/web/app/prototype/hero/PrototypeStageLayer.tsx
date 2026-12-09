@@ -66,7 +66,11 @@ export function PrototypeStageLayer({
   return (
     <div aria-hidden className="absolute inset-0">
       {preloadAllPosters && (
-        <div className="flex size-full items-center justify-center px-4">
+        <div
+          className={`pointer-events-none flex size-full items-center justify-center px-6 ${
+            variantId === "B" && step === 0 ? "md:pl-[min(480px,42vw)] md:pr-8" : ""
+          }`}
+        >
           <div className="w-full max-w-md rounded-[20px] border border-[#d2d2d7] bg-[#ffffff] p-6 shadow-sm">
             <p className="text-xs font-semibold tabular-nums text-[#11786c]">
               {idx + 1}/{STEPS.length}
