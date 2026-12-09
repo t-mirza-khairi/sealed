@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.original_key, f.name\n         FROM files f\n         JOIN milestones m ON m.id = f.milestone_id\n         WHERE f.id = $1 AND m.project_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "original_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "af84b73339ee4329eed180c0688bf5f45b0dc1f52dc713befb81beccc6900dd2"
+}

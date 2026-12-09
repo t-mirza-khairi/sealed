@@ -15,7 +15,7 @@ use super::{
     milestone::{self, ApproveMilestoneBody},
     required,
     revision::{create_round, respond_round, CreateRevisionRoundBody, RespondRevisionRoundBody},
-    snapshot::{self, ClientProjectView},
+    snapshot::{self, ClientProjectView, OriginalDownloadUrl},
     Project,
 };
 use crate::{
@@ -209,4 +209,13 @@ pub async fn simulate_payment(
     let project_id = project_id_by_token(&mut *s.db.acquire().await?, &token).await?;
     payment::simulate_for_project(&s, project_id, payment_id).await?;
     view(&s, project_id).await
+}
+
+/// Membuat presigned URL berumur pendek untuk mengunduh file asli setelah proyek lunas.
+pub async fn download_file(
+    State(s): State<AppState>,
+    Path((token, file_id)): Path<(String, i64)>,
+) -> Result<Json<OriginalDownloadUrl>, ApiError> {
+    let project_id = project_id_by_token(&mut *s.db.acquire().await?, &token).await?;
+    Ok(Json(snapshot::original_download_url(&s, project_id, file_id).await?))
 }
