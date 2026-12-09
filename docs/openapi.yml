@@ -682,7 +682,7 @@ components:
           description: Total `percent` harus tepat 100
           items: { $ref: "#/components/schemas/MilestonePlan" }
         revision_quota: { type: integer, minimum: 0, maximum: 100 }
-        extra_revision_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+        extra_revision_price: { $ref: "#/components/schemas/Price" }
 
     Contract:
       type: object

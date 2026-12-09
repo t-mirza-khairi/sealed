@@ -164,7 +164,7 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
         category: r.category,
         client_name: r.client_name,
         client_whatsapp: r.client_whatsapp,
-        remaining_revision_quota: (r.revision_quota - used_quota as i32).max(0),
+        remaining_revision_quota: revision::remaining_quota(r.revision_quota, used_quota),
         contract: Contract {
             status: r.contract_status,
             price: r.price,
@@ -200,19 +200,24 @@ async fn replace_milestones(
     Ok(())
 }
 
-const MAX_PRICE: i64 = 1_000_000_000_000;
+pub(super) const MAX_PRICE: i64 = 1_000_000_000_000;
+
+pub(super) fn is_valid_price(price: i64) -> bool {
+    (1..=MAX_PRICE).contains(&price)
+}
+
+pub(super) fn trim_required(v: &str, max: usize) -> Option<String> {
+    let v = v.trim();
+    (!v.is_empty() && v.chars().count() <= max).then(|| v.to_owned())
+}
 
 /// Teks wajib: dipangkas, tidak kosong, paling banyak `max` karakter.
 fn required(v: &str, max: usize, msg: &'static str) -> Result<String, ApiError> {
-    let v = v.trim();
-    if v.is_empty() || v.chars().count() > max {
-        return Err(ApiError(StatusCode::BAD_REQUEST, msg));
-    }
-    Ok(v.to_owned())
+    trim_required(v, max).ok_or(ApiError(StatusCode::BAD_REQUEST, msg))
 }
 
 fn check_price(price: i64) -> Result<(), ApiError> {
-    if !(1..=MAX_PRICE).contains(&price) {
+    if !is_valid_price(price) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "Harga harus lebih dari Rp0.",

@@ -8,10 +8,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    check_price, defaults, link, load, replace_milestones, required,
+    check_price, defaults, is_valid_price, link, load, replace_milestones, required,
     revision::{confirm_round, ConfirmRevisionRoundBody},
     snapshot::{self, FreelancerProjectView},
-    Milestone, Project, Scope, MAX_PRICE,
+    Milestone, Project, Scope,
 };
 use crate::{
     auth::CurrentUser,
@@ -174,8 +174,8 @@ impl ContractBody {
         if !(0..=100).contains(&self.revision_quota) {
             return Err(bad("Kuota Putaran harus 0 sampai 100."));
         }
-        if !(0..=MAX_PRICE).contains(&self.extra_revision_price) {
-            return Err(bad("Harga Putaran tambahan tidak valid."));
+        if !is_valid_price(self.extra_revision_price) {
+            return Err(bad("Harga Putaran tambahan harus lebih dari Rp0."));
         }
         let scope = &self.scope;
         for item in [

@@ -235,9 +235,20 @@ async fn contract_edit_rejects_invalid_contract() {
     no_milestone["milestones"] = json!([]);
     let mut negative_quota = edited_contract();
     negative_quota["revision_quota"] = (-1).into();
+    let mut zero_extra_price = edited_contract();
+    zero_extra_price["extra_revision_price"] = 0.into();
+    let mut negative_extra_price = edited_contract();
+    negative_extra_price["extra_revision_price"] = (-1).into();
     let mut empty_title = edited_contract();
     empty_title["milestones"][0]["title"] = " ".into();
-    for body in [bad_sum, no_milestone, negative_quota, empty_title] {
+    for body in [
+        bad_sum,
+        no_milestone,
+        negative_quota,
+        zero_extra_price,
+        negative_extra_price,
+        empty_title,
+    ] {
         let res = app
             .send("PUT", &uri, Some(body.clone()), Some(&cookie))
             .await;

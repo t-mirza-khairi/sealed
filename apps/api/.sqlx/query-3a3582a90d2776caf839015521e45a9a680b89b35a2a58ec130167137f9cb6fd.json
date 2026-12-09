@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO invoices (milestone_id, addendum_id, amount)\n             VALUES ($1, $2, $3) RETURNING id",
+  "query": "UPDATE scope_items SET status = $2\n             WHERE round_id = $1 AND final_label = 'in_scope'\n             RETURNING id",
   "describe": {
     "columns": [
       {
@@ -12,13 +12,12 @@
     "parameters": {
       "Left": [
         "Int8",
-        "Int8",
-        "Int8"
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "60df41cc43dfe3ce2519a5826325bc477333d0567dc12dd448bdb7619ca954d3"
+  "hash": "3a3582a90d2776caf839015521e45a9a680b89b35a2a58ec130167137f9cb6fd"
 }
