@@ -9,8 +9,8 @@ use serde::Deserialize;
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::{is_valid_price, trim_required};
-use crate::{error::ApiError, evidence};
+use super::{is_valid_price, milestone, trim_required};
+use crate::{error::ApiError, evidence, payment};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyError {
@@ -465,28 +465,7 @@ pub async fn create_round(
     v: ValidatedRound,
 ) -> Result<i64, ApiError> {
     let conn: &mut PgConnection = tx;
-    let status: String = sqlx::query_scalar!(
-        "SELECT status FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
-        milestone_id,
-        project_id,
-    )
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(ApiError(StatusCode::NOT_FOUND, "Milestone tidak ditemukan."))?;
-
-    if status != "submitted" {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "Paket Revisi hanya bisa dikirim untuk Milestone yang sudah dikirim Freelancer.",
-        ));
-    }
-
-    if has_active_round(&mut *conn, milestone_id).await? {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
-            "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
-        ));
-    }
+    milestone::lock_for_revision_round(&mut *conn, project_id, milestone_id).await?;
 
     for pin in &v.pins {
         let valid_image: bool = sqlx::query_scalar!(
@@ -565,59 +544,6 @@ pub async fn has_active_round(
     .await
 }
 
-struct LockedRound {
-    milestone_id: i64,
-    status: String,
-    extra_round_price: Option<i64>,
-    extra_round_status: Option<String>,
-    contract_approved_name: Option<String>,
-}
-
-/// Kunci baris `milestones` lalu `revision_rounds` untuk transisi status yang aman dari balapan.
-async fn lock_round(
-    conn: &mut PgConnection,
-    project_id: i64,
-    round_id: i64,
-) -> Result<LockedRound, ApiError> {
-    let milestone_id: i64 = sqlx::query_scalar!(
-        "SELECT milestone_id FROM revision_rounds WHERE id = $1 AND project_id = $2",
-        round_id,
-        project_id,
-    )
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Paket Revisi tidak ditemukan.",
-    ))?;
-
-    // Urutan kunci konsisten dengan `create_round` (milestones -> projects -> revision_rounds).
-    sqlx::query!("SELECT id FROM milestones WHERE id = $1 FOR UPDATE", milestone_id)
-        .fetch_one(&mut *conn)
-        .await?;
-    let contract_approved_name: Option<String> = sqlx::query_scalar!(
-        "SELECT contract_approved_name FROM projects WHERE id = $1 FOR UPDATE",
-        project_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    let row = sqlx::query!(
-        "SELECT status, extra_round_price, extra_round_status
-         FROM revision_rounds WHERE id = $1 FOR UPDATE",
-        round_id,
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-
-    Ok(LockedRound {
-        milestone_id,
-        status: row.status,
-        extra_round_price: row.extra_round_price,
-        extra_round_status: row.extra_round_status,
-        contract_approved_name,
-    })
-}
-
 /// Freelancer mengonfirmasi label final dan harga setiap Permintaan di Paket Revisi (langkah 10).
 pub async fn confirm_round(
     tx: &mut Transaction<'_, Postgres>,
@@ -626,7 +552,7 @@ pub async fn confirm_round(
     items: Vec<ValidatedConfirmItem>,
 ) -> Result<(), ApiError> {
     let conn: &mut PgConnection = tx;
-    let round = lock_round(conn, project_id, round_id).await?;
+    let round = milestone::lock_round_chain(conn, project_id, round_id).await?;
     let project = sqlx::query!(
         "SELECT revision_quota, extra_revision_price FROM projects WHERE id = $1",
         project_id,
@@ -702,12 +628,7 @@ pub async fn confirm_round(
     .await?;
 
     if plan.return_milestone {
-        sqlx::query!(
-            "UPDATE milestones SET status = 'in_progress' WHERE id = $1",
-            round.milestone_id,
-        )
-        .execute(&mut *conn)
-        .await?;
+        milestone::reopen(&mut *conn, round.milestone_id, false).await?;
     }
 
     evidence::append(
@@ -735,7 +656,7 @@ pub async fn respond_round(
     v: ValidatedRespond,
 ) -> Result<(), ApiError> {
     let conn: &mut PgConnection = tx;
-    let round = lock_round(conn, project_id, round_id).await?;
+    let round = milestone::lock_round_chain(conn, project_id, round_id).await?;
 
     let oos_items = sqlx::query_as!(
         OosItem,
@@ -818,14 +739,12 @@ pub async fn respond_round(
             )
             .fetch_one(&mut *conn)
             .await?;
-            let invoice_id: i64 = sqlx::query_scalar!(
-                "INSERT INTO invoices (milestone_id, addendum_id, amount)
-                 VALUES ($1, $2, $3) RETURNING id",
+            let invoice_id = payment::issue_addendum_invoice(
+                &mut *conn,
                 round.milestone_id,
                 addendum_id,
                 addendum.total_amount,
             )
-            .fetch_one(&mut *conn)
             .await?;
             (Some(addendum_id), Some(invoice_id), Some(addendum.total_amount))
         }
@@ -838,16 +757,7 @@ pub async fn respond_round(
     )
     .execute(&mut *conn)
     .await?;
-    sqlx::query!(
-        "UPDATE milestones
-         SET status = 'in_progress',
-             pending_addendum_upload = pending_addendum_upload OR $2
-         WHERE id = $1",
-        round.milestone_id,
-        addendum_id.is_some(),
-    )
-    .execute(&mut *conn)
-    .await?;
+    milestone::reopen(&mut *conn, round.milestone_id, addendum_id.is_some()).await?;
 
     evidence::append(
         tx,

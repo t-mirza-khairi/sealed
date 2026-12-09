@@ -7,7 +7,7 @@ mod client;
 mod defaults;
 mod freelancer;
 mod link;
-mod milestone;
+pub(crate) mod milestone;
 mod revision;
 mod scope_guard;
 mod snapshot;
@@ -176,28 +176,6 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
             approved_at: r.contract_approved_at,
         },
     })
-}
-
-async fn replace_milestones(
-    conn: &mut PgConnection,
-    project_id: i64,
-    milestones: &[Milestone],
-) -> Result<(), sqlx::Error> {
-    sqlx::query!("DELETE FROM milestones WHERE project_id = $1", project_id)
-        .execute(&mut *conn)
-        .await?;
-    for (i, m) in milestones.iter().enumerate() {
-        sqlx::query!(
-            "INSERT INTO milestones (project_id, position, title, percent) VALUES ($1, $2, $3, $4)",
-            project_id,
-            i as i32,
-            &m.title,
-            m.percent,
-        )
-        .execute(&mut *conn)
-        .await?;
-    }
-    Ok(())
 }
 
 pub(super) const MAX_PRICE: i64 = 1_000_000_000_000;
