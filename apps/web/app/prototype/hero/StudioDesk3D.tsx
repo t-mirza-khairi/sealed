@@ -12,8 +12,6 @@ import { PROTO_DESK_TOP_Z, type HeroVariantId } from "./prototypeHeroTheme";
 type DeskPalette = {
   tableTop: string;
   tableBackEdge: string;
-  tableFrontLip: string;
-  wallShadowTint: string;
   grain: string;
   grainHighlight: string;
   grainOpacity: number;
@@ -40,8 +38,6 @@ const DESK_STYLE: Record<HeroVariantId, DeskPalette> = {
   A: {
     tableTop: "#faf8f4",
     tableBackEdge: "#e2ddd4",
-    tableFrontLip: "#d4cdc2",
-    wallShadowTint: "#94a3a0",
     grain: "#c5b9a8",
     grainHighlight: "#ffffff",
     grainOpacity: 0.3,
@@ -64,8 +60,6 @@ const DESK_STYLE: Record<HeroVariantId, DeskPalette> = {
   B: {
     tableTop: "#f9fafb",
     tableBackEdge: "#dde2e8",
-    tableFrontLip: "#cbd3dc",
-    wallShadowTint: "#8c9fa0",
     grain: "#cbd2dc",
     grainHighlight: "#ffffff",
     grainOpacity: 0.18,
@@ -88,8 +82,6 @@ const DESK_STYLE: Record<HeroVariantId, DeskPalette> = {
   C: {
     tableTop: "#f3ede3",
     tableBackEdge: "#ddd3c2",
-    tableFrontLip: "#cbbda8",
-    wallShadowTint: "#9b9385",
     grain: "#b8a68d",
     grainHighlight: "#fffcf7",
     grainOpacity: 0.26,
@@ -462,9 +454,14 @@ export default function StudioDesk3D({
   useEffect(() => {
     return () => {
       woodTex.dispose();
+    };
+  }, [woodTex]);
+
+  useEffect(() => {
+    return () => {
       backShadowTex.dispose();
     };
-  }, [woodTex, backShadowTex]);
+  }, [backShadowTex]);
 
   const shapes = useMemo(() => {
     const matGeo = new THREE.ShapeGeometry(createRoundedRectShape(style.matW, style.matH, 0.16), 10);

@@ -3,121 +3,31 @@
 // THROWAWAY PROTOTYPE — Variant B: Split Galeri (kartu putih terpusat ala /login di p=0, melebar penuh ke panggung 3D saat scroll).
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
+import { type RefObject, useEffect, useState } from "react";
+import { type MotionStyle, type MotionValue, motion, useMotionValueEvent, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import ProgressRail from "@/components/sealed-hero/ProgressRail";
-import { useActiveStep } from "@/components/sealed-hero/StepCaption";
-import { type PoseVariant } from "@/components/sealed-hero/pose";
-import { STEPS, sg, stepAt } from "@/components/sealed-hero/timeline";
-import { ProgressContext, useProgress } from "@/components/sealed-hero/useStageProgress";
+import { STEPS, sg } from "@/components/sealed-hero/timeline";
+import { useProgress } from "@/components/sealed-hero/useStageProgress";
 import { ConcentricArcs } from "./ConcentricArcs";
-import { PrototypeStageLayer } from "./PrototypeStageLayer";
-import { briefLiftAt } from "./prototypeHeroTheme";
 import styles from "./prototype-hero.module.css";
 
-export function VariantB({
-  qrDataUrl,
-  srSummary,
-  poseVariant,
-  onStateChange,
-}: {
-  qrDataUrl: string;
-  srSummary: string;
-  poseVariant: PoseVariant;
-  onStateChange: (summary: string) => void;
-}) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const [inView, setInView] = useState(true);
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
+type IntroMotionStyle = MotionStyle & Record<"--intro-x" | "--intro-y", MotionValue<number>>;
 
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    const idx = stepAt(v);
-    const lift = briefLiftAt(v, "B");
-    const phase = lift.isRestingOnDesk ? "Split · Di atas meja" : idx === 0 ? "Melebar · Terangkat" : STEPS[idx].caption;
-    onStateChange(`${idx + 1}/11 · p=${v.toFixed(2)} · ${phase}`);
-  });
-
-  useEffect(() => {
-    onStateChange("1/11 · p=0.00 · Split · Di atas meja");
-  }, [onStateChange]);
-
-  return (
-    <ProgressContext value={scrollYProgress}>
-      <div className={styles.protoRoot}>
-        <section ref={sectionRef} aria-labelledby="proto-b-title" className="relative h-[550vh] md:h-[700vh]">
-          <div className="sticky top-0 h-svh overflow-hidden bg-[var(--desk-bg)]">
-            <p className="sr-only">{srSummary}</p>
-            <ConcentricArcs align="right" className="absolute inset-0" opacity={0.78} />
-
-            <VariantBStage
-              poseVariant={poseVariant}
-              inView={inView}
-              qrDataUrl={qrDataUrl}
-              sectionRef={sectionRef}
-            />
-          </div>
-          {/* Gradasi penyambung mulus ke outro agar tidak ada garis potong horizontal keras */}
-          <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 ${styles.heroExitMask}`} />
-        </section>
-
-        {/* Outro kartu putih terpusat selaras /login */}
-        <section aria-labelledby="proto-b-outro" className="relative overflow-hidden bg-[var(--desk-bg)] px-4 py-20 md:px-8 md:py-28">
-          <ConcentricArcs align="center" className="absolute inset-0" opacity={0.45} />
-          <div className={`relative z-10 mx-auto max-w-2xl p-8 text-center md:p-14 ${styles.elevatedCard}`}>
-            <div className="mx-auto mb-4 flex justify-center">
-              <Logo className="text-xl text-[var(--ink-primary)]" />
-            </div>
-            <h2
-              id="proto-b-outro"
-              className="text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] md:text-4xl"
-            >
-              Mulai proyek pertamamu
-            </h2>
-            <p className="mx-auto mt-3 max-w-[46ch] text-pretty text-sm leading-relaxed text-[var(--ink-secondary)] md:text-base">
-              Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas, dengan seluruh Tagihan dan Pembayaran tercatat rapi dalam Paket Bukti.
-            </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link href="/register" className={styles.btnPrimaryPill}>
-                Daftar
-              </Link>
-              <Link href="/login" className={styles.btnSecondaryPill}>
-                Masuk
-              </Link>
-            </div>
-            <p className="mt-5 text-xs text-[var(--ink-muted)]">
-              Klien tak perlu membuat akun — cukup buka link proyek yang dikirim Freelancer.
-            </p>
-          </div>
-        </section>
-      </div>
-    </ProgressContext>
-  );
-}
-
-function VariantBStage({
-  poseVariant,
-  inView,
-  qrDataUrl,
+export function VariantBOverlay({
+  step,
   sectionRef,
 }: {
-  poseVariant: PoseVariant;
-  inView: boolean;
-  qrDataUrl: string;
-  sectionRef: React.RefObject<HTMLElement | null>;
+  step: number;
+  sectionRef: RefObject<HTMLElement | null>;
 }) {
-  const step = useActiveStep();
   const scrollYProgress = useProgress();
-  const [scrolledPastIntro, setScrolledPastIntro] = useState(false);
+  const [scrolledPastIntro, setScrolledPastIntro] = useState(() => scrollYProgress.get() > 0.042);
+
+  useEffect(() => {
+    setScrolledPastIntro(scrollYProgress.get() > 0.042);
+  }, [scrollYProgress]);
 
   useMotionValueEvent(scrollYProgress, "change", (v) => {
     const passed = v > 0.042;
@@ -135,40 +45,32 @@ function VariantBStage({
 
   return (
     <>
-      <PrototypeStageLayer
-        progress={scrollYProgress}
-        poseVariant={poseVariant}
-        variantId="B"
-        step={step}
-        inView={inView}
-        qrDataUrl={qrDataUrl}
-      />
-
-      {/* DESKTOP: Kartu putih terpusat vertikal (ringkas tanpa ruang kosong 400px, tidak memotong prop 3D) */}
+      {/* Intro responsif tunggal: kanopi atas di mobile agar Brief bebas halangan, kartu putih kiri di desktop */}
       <motion.div
-        style={{ opacity: introOpacity, x: cardX }}
+        style={{ opacity: introOpacity, "--intro-x": cardX, "--intro-y": mobileIntroY } as IntroMotionStyle}
         inert={scrolledPastIntro ? true : undefined}
         aria-hidden={scrolledPastIntro}
-        className={`absolute left-8 top-1/2 z-20 hidden w-[min(432px,37vw)] -translate-y-1/2 md:block ${
+        className={`absolute left-0 right-0 top-0 z-20 translate-y-[calc(var(--intro-y,0)*1px)] px-4 pb-8 pt-4 md:left-8 md:right-auto md:top-1/2 md:w-[min(432px,37vw)] md:translate-x-[calc(var(--intro-x,0)*1px)] md:-translate-y-1/2 md:p-0 ${
           scrolledPastIntro ? "pointer-events-none" : ""
         }`}
       >
-        <div className={`flex flex-col gap-6 p-9 lg:p-10 ${styles.elevatedCard}`}>
-          <Logo className="text-2xl text-[var(--ink-primary)]" />
+        <div aria-hidden className={`pointer-events-none absolute inset-0 md:hidden ${styles.topStudioCanopy}`} />
+        <div className="relative flex flex-col md:gap-6 md:rounded-[20px] md:border md:border-[rgba(210,210,215,0.72)] md:bg-[var(--card-bg)] md:p-9 md:[box-shadow:var(--card-shadow)] lg:p-10">
+          <Logo className="text-xl text-[var(--ink-primary)] md:text-2xl" />
 
           <div>
             <h1
               id="proto-b-title"
-              className="text-balance text-[2.2rem] font-semibold leading-[1.09] tracking-[-0.028em] text-[var(--ink-primary)] lg:text-[2.55rem]"
+              className="mt-3 text-balance text-[1.65rem] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--ink-primary)] md:mt-0 md:text-[2.2rem] md:leading-[1.09] md:tracking-[-0.028em] lg:text-[2.55rem]"
             >
               File asli tetap tersegel sampai pembayaran lunas
             </h1>
-            <p className="mt-3.5 text-pretty text-[0.95rem] leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-2 max-w-[42ch] text-pretty text-xs leading-relaxed text-[var(--ink-secondary)] md:mt-3.5 md:max-w-none md:text-[0.95rem]">
               Freelancer tak perlu menyerahkan file sebelum dibayar, dan setiap kesepakatan dengan Klien tercatat sebagai bukti.
             </p>
           </div>
 
-          <div className="flex gap-2.5">
+          <div className="hidden gap-2.5 md:flex">
             <Link href="/register" className={`${styles.btnPrimaryPill} flex-1`}>
               Daftar
             </Link>
@@ -177,36 +79,15 @@ function VariantBStage({
             </Link>
           </div>
 
-          <div className="space-y-2.5 border-t border-[var(--paper-edge)] pt-4">
-            <p className="text-pretty text-xs leading-relaxed text-[var(--ink-muted)]">
+          <div className="mt-2.5 md:mt-0 md:space-y-2.5 md:border-t md:border-[var(--paper-edge)] md:pt-4">
+            <p className="hidden text-pretty text-xs leading-relaxed text-[var(--ink-muted)] md:block">
               Klien tak perlu buat akun — cukup buka link proyek.
             </p>
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#11786c]">
+            <p className="inline-flex items-center gap-1 text-xs font-semibold text-[#0e6359] md:gap-1.5 md:text-[#11786c]">
               Scroll untuk mengangkat Brief dari meja <ArrowDown size={13} aria-hidden />
             </p>
           </div>
         </div>
-      </motion.div>
-
-      {/* MOBILE: Header atas ringan di kanopi terang agar papan Brief di tengah layar 100% bebas halangan */}
-      <motion.div
-        style={{ opacity: introOpacity, y: mobileIntroY }}
-        inert={scrolledPastIntro ? true : undefined}
-        aria-hidden={scrolledPastIntro}
-        className={`absolute inset-x-0 top-0 z-20 px-4 pb-8 pt-4 md:hidden ${styles.topStudioCanopy} ${
-          scrolledPastIntro ? "pointer-events-none" : ""
-        }`}
-      >
-        <Logo className="text-xl text-[var(--ink-primary)]" />
-        <h2 className="mt-3 text-balance text-[1.65rem] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--ink-primary)]">
-          File asli tetap tersegel sampai pembayaran lunas
-        </h2>
-        <p className="mt-2 max-w-[42ch] text-pretty text-xs leading-relaxed text-[var(--ink-secondary)]">
-          Freelancer tak perlu menyerahkan file sebelum dibayar; setiap kesepakatan tercatat sebagai bukti.
-        </p>
-        <p className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#0e6359]">
-          Scroll untuk mengangkat Brief <ArrowDown size={13} aria-hidden />
-        </p>
       </motion.div>
 
       {/* MOBILE: Bar CTA thumb-zone selalu terjangkau saat p=0 maupun sedang scroll */}
@@ -265,5 +146,39 @@ function VariantBStage({
         <ProgressRail step={step} sectionRef={sectionRef} />
       </motion.div>
     </>
+  );
+}
+
+export function VariantBOutro() {
+  return (
+    /* Outro kartu putih terpusat selaras /login */
+    <section aria-labelledby="proto-b-outro" className="relative overflow-hidden bg-[var(--desk-bg)] px-4 py-20 md:px-8 md:py-28">
+      <ConcentricArcs align="center" className="absolute inset-0" opacity={0.45} />
+      <div className={`relative z-10 mx-auto max-w-2xl p-8 text-center md:p-14 ${styles.elevatedCard}`}>
+        <div className="mx-auto mb-4 flex justify-center">
+          <Logo className="text-xl text-[var(--ink-primary)]" />
+        </div>
+        <h2
+          id="proto-b-outro"
+          className="text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] md:text-4xl"
+        >
+          Mulai proyek pertamamu
+        </h2>
+        <p className="mx-auto mt-3 max-w-[46ch] text-pretty text-sm leading-relaxed text-[var(--ink-secondary)] md:text-base">
+          Sealed menjaga kesepakatan Freelancer dan Klien dari Brief sampai lunas, dengan seluruh Tagihan dan Pembayaran tercatat rapi dalam Paket Bukti.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link href="/register" className={styles.btnPrimaryPill}>
+            Daftar
+          </Link>
+          <Link href="/login" className={styles.btnSecondaryPill}>
+            Masuk
+          </Link>
+        </div>
+        <p className="mt-5 text-xs text-[var(--ink-muted)]">
+          Klien tak perlu membuat akun — cukup buka link proyek yang dikirim Freelancer.
+        </p>
+      </div>
+    </section>
   );
 }

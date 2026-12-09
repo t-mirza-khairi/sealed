@@ -2,9 +2,9 @@
 // kamera sinematis 11 tahap yang meluncur di atas meja horizontal (pan X/Y, dolly zoom Z, orbit halus)
 // tanpa pernah mengangkat/memiringkan meja, serta kurva angkat khusus item cerita.
 
-import { HERO_THEME, type HeroTheme } from "@/components/sealed-hero/three/theme";
-import { DESKTOP_SHOTS, type CameraPose, type PoseVariant } from "@/components/sealed-hero/pose";
-import { STEPS, lerp, sg, stepAt } from "@/components/sealed-hero/timeline";
+import { HERO_THEME, type HeroTheme } from "../../../components/sealed-hero/three/theme.ts";
+import { DESKTOP_SHOTS, type CameraPose, type PoseVariant } from "../../../components/sealed-hero/pose.ts";
+import { STEPS, lerp, sg, stepAt } from "../../../components/sealed-hero/timeline.ts";
 
 export type HeroVariantId = "A" | "B" | "C";
 
@@ -84,11 +84,6 @@ export function storyStageLiftAt(p: number, poseVariant: PoseVariant, variantId:
     rotateZRad: 0,
     isRestingOnDesk,
   };
-}
-
-/** Alias status lift untuk HUD / PrototypeSwitcher. */
-export function briefLiftAt(p: number, variantId: HeroVariantId): BriefLiftTransform {
-  return storyStageLiftAt(p, "desktop", variantId);
 }
 
 function mixCamera(a: CameraPose, b: CameraPose, t: number): CameraPose {
