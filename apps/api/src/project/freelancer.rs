@@ -6,6 +6,7 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 
 use super::{
     check_price, defaults, is_valid_price, link, load, milestone, required,
@@ -100,16 +101,32 @@ pub struct CreatedProjectView {
 }
 
 /// 404 bila proyek tidak ada atau bukan milik Freelancer ini.
-async fn owned(s: &AppState, user: &CurrentUser, id: i64) -> Result<(), ApiError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2",
-        id,
-        user.id,
-    )
-    .fetch_optional(&s.db)
-    .await?
-    .map(|_| ())
-    .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
+async fn owned(
+    conn: &mut PgConnection,
+    user: &CurrentUser,
+    id: i64,
+    for_update: bool,
+) -> Result<(), ApiError> {
+    let found = if for_update {
+        sqlx::query_scalar!(
+            "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2 FOR UPDATE",
+            id,
+            user.id,
+        )
+        .fetch_optional(&mut *conn)
+        .await?
+    } else {
+        sqlx::query_scalar!(
+            "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2",
+            id,
+            user.id,
+        )
+        .fetch_optional(&mut *conn)
+        .await?
+    };
+    found
+        .map(|_| ())
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
 }
 
 async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, ApiError> {
@@ -138,7 +155,7 @@ pub async fn get(
     user: CurrentUser,
     Path(id): Path<i64>,
 ) -> Result<Json<FreelancerProjectView>, ApiError> {
-    owned(&s, &user, id).await?;
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
     detail(&s, id).await
 }
 
@@ -149,9 +166,10 @@ pub async fn confirm_revision_round(
     Path((id, round_id)): Path<(i64, i64)>,
     JsonBody(b): JsonBody<ConfirmRevisionRoundBody>,
 ) -> Result<Json<FreelancerProjectView>, ApiError> {
-    owned(&s, &user, id).await?;
     let validated = b.validate()?;
     let mut tx = s.db.begin().await?;
+    // Tanpa FOR UPDATE agar confirm_round tetap mengunci berurutan milestones -> projects -> revision_rounds.
+    owned(&mut tx, &user, id, false).await?;
     confirm_round(&mut tx, id, round_id, validated).await?;
     tx.commit().await?;
     detail(&s, id).await
@@ -214,10 +232,10 @@ pub async fn update_contract(
     Path(id): Path<i64>,
     JsonBody(mut b): JsonBody<ContractBody>,
 ) -> Result<Json<Project>, ApiError> {
-    owned(&s, &user, id).await?;
     b.validate()?;
 
     let mut tx = s.db.begin().await?;
+    owned(&mut tx, &user, id, true).await?;
     let updated = sqlx::query!(
         "UPDATE projects SET price = $2, scope = $3, revision_quota = $4, extra_revision_price = $5
          WHERE id = $1 AND contract_status = 'draft'",
@@ -272,17 +290,20 @@ async fn set_status(
     to: &str,
     conflict: &'static str,
 ) -> Result<Json<Project>, ApiError> {
-    owned(s, user, id).await?;
+    let mut tx = s.db.begin().await?;
+    owned(&mut tx, user, id, true).await?;
     let updated = sqlx::query!(
         "UPDATE projects SET contract_status = $3 WHERE id = $1 AND contract_status = $2",
         id,
         from,
         to,
     )
-    .execute(&s.db)
+    .execute(&mut *tx)
     .await?;
     if updated.rows_affected() == 0 {
         return Err(ApiError(StatusCode::CONFLICT, conflict));
     }
-    Ok(Json(load(&mut *s.db.acquire().await?, id).await?))
+    let project = load(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(Json(project))
 }

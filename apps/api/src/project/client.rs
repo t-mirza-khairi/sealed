@@ -8,7 +8,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{
     load,
@@ -125,17 +125,30 @@ pub async fn approve(
     Ok(Json(project))
 }
 
+/// Buka transaksi, cocokkan link token ke `project_id`, jalankan mutasi, commit, lalu muat ulang tampilan Klien.
+async fn with_project_tx<T>(
+    s: &AppState,
+    token: &str,
+    f: impl AsyncFnOnce(&mut Transaction<'_, Postgres>, i64) -> Result<T, ApiError>,
+) -> Result<(i64, T, Json<ClientProjectView>), ApiError> {
+    let mut tx = s.db.begin().await?;
+    let project_id = project_id_by_token(&mut tx, token).await?;
+    let out = f(&mut tx, project_id).await?;
+    tx.commit().await?;
+    Ok((project_id, out, view(s, project_id).await?))
+}
+
 /// Klien menyetujui Milestone `submitted`: Milestone terkunci dan Tagihannya terbit.
 pub async fn approve_milestone(
     State(s): State<AppState>,
     Path((token, milestone_id)): Path<(String, i64)>,
     JsonBody(b): JsonBody<ApproveMilestoneBody>,
 ) -> Result<Json<ClientProjectView>, ApiError> {
-    let mut tx = s.db.begin().await?;
-    let project_id = project_id_by_token(&mut tx, &token).await?;
-    milestone::approve(&mut tx, project_id, milestone_id, b).await?;
-    tx.commit().await?;
-    view(&s, project_id).await
+    let (_, (), resp) = with_project_tx(&s, &token, async |tx, project_id| {
+        milestone::approve(tx, project_id, milestone_id, b).await
+    })
+    .await?;
+    Ok(resp)
 }
 
 /// Klien mengirim satu Paket Revisi (pin + catatan opsional) untuk Milestone `submitted`.
@@ -145,11 +158,10 @@ pub async fn create_revision_round(
     JsonBody(b): JsonBody<CreateRevisionRoundBody>,
 ) -> Result<(StatusCode, Json<ClientProjectView>), ApiError> {
     let validated = b.validate()?;
-    let mut tx = s.db.begin().await?;
-    let project_id = project_id_by_token(&mut tx, &token).await?;
-    let round_id = create_round(&mut tx, project_id, milestone_id, validated).await?;
-    tx.commit().await?;
-    let resp = view(&s, project_id).await?;
+    let (project_id, round_id, resp) = with_project_tx(&s, &token, async |tx, project_id| {
+        Ok(create_round(tx, project_id, milestone_id, validated).await?)
+    })
+    .await?;
     tokio::spawn(super::scope_guard::run(
         s.db.clone(),
         s.llm.clone(),
@@ -167,11 +179,11 @@ pub async fn respond_revision_round(
     JsonBody(b): JsonBody<RespondRevisionRoundBody>,
 ) -> Result<Json<ClientProjectView>, ApiError> {
     let validated = b.validate()?;
-    let mut tx = s.db.begin().await?;
-    let project_id = project_id_by_token(&mut tx, &token).await?;
-    respond_round(&mut tx, project_id, round_id, validated).await?;
-    tx.commit().await?;
-    view(&s, project_id).await
+    let (_, (), resp) = with_project_tx(&s, &token, async |tx, project_id| {
+        Ok(respond_round(tx, project_id, round_id, validated).await?)
+    })
+    .await?;
+    Ok(resp)
 }
 
 /// Klien membuat satu Pembayaran QRIS untuk seluruh Tagihan belum lunas di satu Milestone.

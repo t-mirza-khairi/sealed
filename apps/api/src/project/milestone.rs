@@ -15,7 +15,7 @@ use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{
     required,
-    revision::has_active_round,
+    revision::{has_active_round, PolicyError, RevisionError},
     snapshot::{self, file_view, FileRow, FileView, FreelancerRevisionRoundView, MilestoneView},
     Milestone,
 };
@@ -66,23 +66,33 @@ pub(crate) async fn ensure_exists(
     Ok(())
 }
 
-/// Kunci baris Milestone milik proyek ini (`FOR UPDATE`).
-pub(crate) async fn lock(
+async fn lock_if_exists(
     conn: &mut PgConnection,
     project_id: i64,
     milestone_id: i64,
-) -> Result<(), ApiError> {
-    sqlx::query_scalar!(
+) -> Result<bool, sqlx::Error> {
+    Ok(sqlx::query_scalar!(
         "SELECT id FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
         milestone_id,
         project_id,
     )
     .fetch_optional(&mut *conn)
     .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Milestone tidak ditemukan.",
-    ))?;
+    .is_some())
+}
+
+/// Kunci baris Milestone milik proyek ini (`FOR UPDATE`).
+pub(crate) async fn lock(
+    conn: &mut PgConnection,
+    project_id: i64,
+    milestone_id: i64,
+) -> Result<(), ApiError> {
+    if !lock_if_exists(conn, project_id, milestone_id).await? {
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "Milestone tidak ditemukan.",
+        ));
+    }
     Ok(())
 }
 
@@ -91,7 +101,7 @@ pub(super) async fn lock_for_revision_round(
     conn: &mut PgConnection,
     project_id: i64,
     milestone_id: i64,
-) -> Result<(), ApiError> {
+) -> Result<(), RevisionError> {
     let status: String = sqlx::query_scalar!(
         "SELECT status FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
         milestone_id,
@@ -99,23 +109,20 @@ pub(super) async fn lock_for_revision_round(
     )
     .fetch_optional(&mut *conn)
     .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Milestone tidak ditemukan.",
-    ))?;
+    .ok_or(RevisionError::NotFound("Milestone tidak ditemukan."))?;
 
     if status != "submitted" {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
+        return Err(PolicyError::Conflict(
             "Paket Revisi hanya bisa dikirim untuk Milestone yang sudah dikirim Freelancer.",
-        ));
+        )
+        .into());
     }
 
     if has_active_round(&mut *conn, milestone_id).await? {
-        return Err(ApiError(
-            StatusCode::CONFLICT,
+        return Err(PolicyError::Conflict(
             "Masih ada Paket Revisi yang sedang berjalan untuk Milestone ini.",
-        ));
+        )
+        .into());
     }
     Ok(())
 }
@@ -134,7 +141,7 @@ pub(super) async fn lock_round_chain(
     conn: &mut PgConnection,
     project_id: i64,
     round_id: i64,
-) -> Result<LockedRound, ApiError> {
+) -> Result<LockedRound, RevisionError> {
     let milestone_id: i64 = sqlx::query_scalar!(
         "SELECT milestone_id FROM revision_rounds WHERE id = $1 AND project_id = $2",
         round_id,
@@ -142,12 +149,11 @@ pub(super) async fn lock_round_chain(
     )
     .fetch_optional(&mut *conn)
     .await?
-    .ok_or(ApiError(
-        StatusCode::NOT_FOUND,
-        "Paket Revisi tidak ditemukan.",
-    ))?;
+    .ok_or(RevisionError::NotFound("Paket Revisi tidak ditemukan."))?;
 
-    lock(&mut *conn, project_id, milestone_id).await?;
+    if !lock_if_exists(&mut *conn, project_id, milestone_id).await? {
+        return Err(RevisionError::NotFound("Milestone tidak ditemukan."));
+    }
     let contract_approved_name: Option<String> = sqlx::query_scalar!(
         "SELECT contract_approved_name FROM projects WHERE id = $1 FOR UPDATE",
         project_id,

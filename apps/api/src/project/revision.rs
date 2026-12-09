@@ -1,16 +1,15 @@
 //! Paket Revisi Klien dan jenis tampilannya (dokumen desain bagian 7 langkah 8-9).
 //! Inti kebijakan (kuota, matriks `ConfirmPlan`, kalkulasi Addendum, dan validasi item)
-//! dipisahkan dari transaksi `sqlx` dan `StatusCode` Axum agar bisa diuji in-process.
+//! dipisahkan dari transaksi `sqlx` agar bisa diuji in-process tanpa ketergantungan HTTP.
 
 use std::collections::{HashMap, HashSet};
 
-use axum::http::StatusCode;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{is_valid_price, milestone, trim_required};
-use crate::{error::ApiError, evidence, payment};
+use crate::{evidence, payment};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolicyError {
@@ -18,12 +17,22 @@ pub enum PolicyError {
     Conflict(&'static str),
 }
 
-impl From<PolicyError> for ApiError {
+#[derive(Debug)]
+pub enum RevisionError {
+    Policy(PolicyError),
+    NotFound(&'static str),
+    Db(sqlx::Error),
+}
+
+impl From<PolicyError> for RevisionError {
     fn from(e: PolicyError) -> Self {
-        match e {
-            PolicyError::InvalidInput(msg) => ApiError(StatusCode::BAD_REQUEST, msg),
-            PolicyError::Conflict(msg) => ApiError(StatusCode::CONFLICT, msg),
-        }
+        Self::Policy(e)
+    }
+}
+
+impl From<sqlx::Error> for RevisionError {
+    fn from(e: sqlx::Error) -> Self {
+        Self::Db(e)
     }
 }
 
@@ -463,7 +472,7 @@ pub async fn create_round(
     project_id: i64,
     milestone_id: i64,
     v: ValidatedRound,
-) -> Result<i64, ApiError> {
+) -> Result<i64, RevisionError> {
     let conn: &mut PgConnection = tx;
     milestone::lock_for_revision_round(&mut *conn, project_id, milestone_id).await?;
 
@@ -476,10 +485,10 @@ pub async fn create_round(
         .fetch_one(&mut *conn)
         .await?;
         if !valid_image {
-            return Err(ApiError(
-                StatusCode::BAD_REQUEST,
+            return Err(PolicyError::InvalidInput(
                 "Pin hanya bisa diletakkan pada gambar di Milestone ini.",
-            ));
+            )
+            .into());
         }
     }
 
@@ -550,7 +559,7 @@ pub async fn confirm_round(
     project_id: i64,
     round_id: i64,
     items: Vec<ValidatedConfirmItem>,
-) -> Result<(), ApiError> {
+) -> Result<(), RevisionError> {
     let conn: &mut PgConnection = tx;
     let round = milestone::lock_round_chain(conn, project_id, round_id).await?;
     let project = sqlx::query!(
@@ -654,7 +663,7 @@ pub async fn respond_round(
     project_id: i64,
     round_id: i64,
     v: ValidatedRespond,
-) -> Result<(), ApiError> {
+) -> Result<(), RevisionError> {
     let conn: &mut PgConnection = tx;
     let round = milestone::lock_round_chain(conn, project_id, round_id).await?;
 
