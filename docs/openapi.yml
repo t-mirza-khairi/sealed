@@ -597,22 +597,39 @@ components:
 
     CurrentUser:
       type: object
-      required: [id, email, role]
+      required: [id, full_name, email, phone, role]
       properties:
         id: { type: integer, format: int64 }
+        full_name: { type: string }
         email: { type: string, format: email }
+        phone: { type: string }
         role: { $ref: "#/components/schemas/Role" }
 
     RegisterBody:
       type: object
-      required: [email, password, role]
+      required: [full_name, email, phone, password, password_confirmation]
       properties:
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          description: Dipangkas sebelum divalidasi dan disimpan
         email:
           type: string
           maxLength: 254
           description: Harus memuat `@`; dipangkas dan dijadikan huruf kecil
-        password: { type: string, minLength: 8 }
-        role: { $ref: "#/components/schemas/Role" }
+        phone:
+          type: string
+          maxLength: 30
+          description: Dipangkas; minimal 9 digit angka
+        password: { type: string, minLength: 8, maxLength: 256 }
+        password_confirmation:
+          type: string
+          description: Harus sama persis dengan `password`
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+          default: freelancer
 
     LoginBody:
       type: object

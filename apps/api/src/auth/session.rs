@@ -18,7 +18,9 @@ const COOKIE_ATTRS: &str = "Path=/; HttpOnly; Secure; SameSite=Lax";
 pub struct CurrentUser {
     #[serde(skip)]
     pub id: i64,
+    pub full_name: String,
     pub email: String,
+    pub phone: String,
     pub role: String,
 }
 
@@ -29,7 +31,8 @@ impl FromRequestParts<AppState> for CurrentUser {
         let unauthorized = || ApiError(StatusCode::UNAUTHORIZED, "Silakan masuk dulu.");
         let token = token_from(&parts.headers).ok_or_else(unauthorized)?;
         let row = sqlx::query!(
-            "SELECT u.id, u.email, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+            "SELECT u.id, u.full_name, u.email, u.phone, u.role
+             FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
             &token::hash(&token),
         )
@@ -38,7 +41,9 @@ impl FromRequestParts<AppState> for CurrentUser {
         .ok_or_else(unauthorized)?;
         Ok(CurrentUser {
             id: row.id,
+            full_name: row.full_name,
             email: row.email,
+            phone: row.phone,
             role: row.role,
         })
     }

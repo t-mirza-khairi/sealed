@@ -14,22 +14,46 @@ use crate::{
     AppState,
 };
 
+fn default_role() -> String {
+    "freelancer".to_owned()
+}
+
 #[derive(Deserialize)]
 pub struct RegisterBody {
+    full_name: String,
     email: String,
+    phone: String,
     password: String,
+    password_confirmation: String,
+    #[serde(default = "default_role")]
     role: String,
 }
 
 impl RegisterBody {
     fn validate(&mut self) -> Result<(), ApiError> {
         let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+        self.full_name = self.full_name.trim().to_owned();
+        let name_len = self.full_name.chars().count();
+        if name_len < 2 {
+            return Err(bad("Nama lengkap minimal 2 karakter."));
+        }
+        if name_len > 120 {
+            return Err(bad("Nama lengkap terlalu panjang."));
+        }
         self.email = self.email.trim().to_lowercase();
         if !self.email.contains('@') || self.email.len() > 254 {
             return Err(bad("Email tidak valid."));
         }
+        self.phone = self.phone.trim().to_owned();
+        let digits = self.phone.chars().filter(|c| c.is_ascii_digit()).count();
+        if digits < 9 || self.phone.chars().count() > 30 {
+            return Err(bad("Nomor telepon tidak valid (minimal 9 digit)."));
+        }
         if self.password.chars().count() < 8 || self.password.len() > 256 {
             return Err(bad("Password minimal 8 karakter."));
+        }
+        if self.password_confirmation != self.password {
+            return Err(bad("Konfirmasi password tidak cocok."));
         }
         if self.role != "freelancer" && self.role != "client" {
             return Err(bad("Peran harus Freelancer atau Klien."));
@@ -49,12 +73,17 @@ pub async fn register(
     JsonBody(mut b): JsonBody<RegisterBody>,
 ) -> Result<Response, ApiError> {
     b.validate()?;
+    let full_name = b.full_name;
     let email = b.email;
+    let phone = b.phone;
     let hash = password::hash(b.password).await?;
 
     let id: i64 = match sqlx::query_scalar!(
-        "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id",
+        "INSERT INTO users (full_name, email, phone, password_hash, role)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        &full_name,
         &email,
+        &phone,
         &hash,
         &b.role,
     )
@@ -73,7 +102,9 @@ pub async fn register(
         [(header::SET_COOKIE, cookie)],
         Json(CurrentUser {
             id,
+            full_name,
             email,
+            phone,
             role: b.role,
         }),
     )
@@ -87,7 +118,7 @@ pub async fn login(
     let invalid = || ApiError(StatusCode::UNAUTHORIZED, "Email atau password salah.");
     let email = b.email.trim().to_lowercase();
     let row = sqlx::query!(
-        "SELECT id, password_hash, role FROM users WHERE email = $1",
+        "SELECT id, full_name, phone, password_hash, role FROM users WHERE email = $1",
         &email,
     )
     .fetch_optional(&s.db)
@@ -101,7 +132,9 @@ pub async fn login(
         [(header::SET_COOKIE, cookie)],
         Json(CurrentUser {
             id: row.id,
+            full_name: row.full_name,
             email,
+            phone: row.phone,
             role: row.role,
         }),
     )

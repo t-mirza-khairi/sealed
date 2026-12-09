@@ -37,7 +37,7 @@ Tampilkan `message` apa adanya. Bila body tidak bisa dibaca sebagai JSON (jaring
 ```ts
 type Role = "freelancer" | "client";
 
-type CurrentUser = { id: number; email: string; role: Role };
+type CurrentUser = { id: number; full_name: string; email: string; phone: string; role: Role };
 
 type Category = "graphic_design" | "illustration" | "product_photo_editing";
 // Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".
@@ -174,12 +174,12 @@ type PaymentMode = "sandbox" | "production";
 
 | Endpoint | Body | Sukses |
 |---|---|---|
-| `POST /api/auth/register` | `{ email, password, role: Role }` | 201 `CurrentUser`, memasang cookie |
+| `POST /api/auth/register` | `{ full_name, email, phone, password, password_confirmation, role?: Role }` | 201 `CurrentUser`, memasang cookie |
 | `POST /api/auth/login` | `{ email, password }` | 200 `CurrentUser`, memasang cookie |
 | `POST /api/auth/logout` | tanpa body | 204, menghapus cookie |
 | `GET /api/auth/me` | - | 200 `CurrentUser`; 401 bila belum masuk |
 
-Aturan daftar: email memuat `@`, password minimal 8 karakter. Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
+Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional (bawaan `freelancer`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
 
 ## Freelancer: proyek dan Kontrak
 

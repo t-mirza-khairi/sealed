@@ -8,7 +8,14 @@ async fn account(app: &TestApp, role: &str) -> String {
     app.send(
         "POST",
         "/api/auth/register",
-        Some(json!({ "email": common::unique_email(), "password": "secret-123", "role": role })),
+        Some(json!({
+            "full_name": "Raka Pratama",
+            "email": common::unique_email(),
+            "phone": "081234567890",
+            "password": "secret-123",
+            "password_confirmation": "secret-123",
+            "role": role
+        })),
         None,
     )
     .await
