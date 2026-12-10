@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { EvidenceWorkspace } from "@/components/evidence/EvidenceWorkspace";
 import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
 import {
@@ -156,9 +157,9 @@ export function ClientProjectShell({
   );
 
   return (
-    <div className="grid min-h-svh grid-cols-1 bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light] lg:grid-cols-[280px_1fr]">
+    <div className="grid min-h-svh grid-cols-1 bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light] lg:grid-cols-[280px_1fr] print:block print:bg-white">
       {/* Header & Navigasi Mobile (< lg) */}
-      <header className="border-b border-[#e5e5ea] bg-white lg:hidden">
+      <header className="border-b border-[#e5e5ea] bg-white lg:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Logo className="text-base text-[#1d1d1f]" />
           <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
@@ -210,7 +211,7 @@ export function ClientProjectShell({
       </header>
 
       {/* Sidebar Desktop (280px, sesuai Figma v4 tanpa avatar profil) */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5 print:hidden">
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <Logo className="text-lg text-[#1d1d1f]" />
@@ -307,8 +308,8 @@ export function ClientProjectShell({
       </aside>
 
       {/* Kanvas Utama */}
-      <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-8">
-        <div className="mx-auto max-w-[920px]">
+      <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-8 print:p-0">
+        <div className="mx-auto max-w-[920px] print:max-w-none">
           {activeTab === "tagihan" && (
             <BillingWorkspace
               token={token}
@@ -526,48 +527,7 @@ export function ClientProjectShell({
           )}
 
           {activeTab === "paket-bukti" && (
-            <section
-              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.evidence.accentBorderClass}`}
-            >
-              <div
-                className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] px-6 py-4 ${STAGE_ACCENTS.evidence.headerTintClass}`}
-              >
-                <div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1d1d1f] border border-stage-evidence-accent`}
-                  >
-                    <FolderOpen size={12} aria-hidden />
-                    {STAGE_ACCENTS.evidence.label}
-                  </span>
-                  <h1 className="mt-1.5 text-2xl font-semibold text-[#1d1d1f]">Paket Bukti</h1>
-                </div>
-                <span className="text-xs font-medium tabular-nums text-[#6e6e73]">
-                  {timeline.length} peristiwa
-                </span>
-              </div>
-              <div className="p-6">
-                {timeline.length === 0 ? (
-                  <p className="text-sm text-[#6e6e73]">Belum ada peristiwa tercatat.</p>
-                ) : (
-                  <ol className="space-y-3 rounded-xl bg-stage-evidence-tint p-4">
-                    {timeline.map((ev) => (
-                      <li
-                        key={ev.id}
-                        className="flex flex-wrap items-center justify-between gap-2 border-b border-white/80 pb-3 last:border-b-0 last:pb-0"
-                      >
-                        <div>
-                          <p className="text-sm font-medium text-[#1d1d1f]">{ev.title}</p>
-                          <p className="text-xs text-[#6e6e73]">{ev.timeLabel}</p>
-                        </div>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-stage-preview-accent">
-                          {ev.codeTag}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </section>
+            <EvidenceWorkspace source={{ role: "client", token }} audience="client" />
           )}
         </div>
       </main>
