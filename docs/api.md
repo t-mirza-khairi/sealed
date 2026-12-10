@@ -284,9 +284,44 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 
 Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer mengembalikan semua Brief `open` (`BriefListItem[]`).
 
+## Profil Freelancer
+
+Semua rute butuh sesi. Rute `/api/profile*` hanya untuk Freelancer (Klien dapat 403).
+
+```ts
+type PortfolioItem = { id: number; kind: "image" | "link"; url: string };
+// `url` gambar adalah presigned URL berumur 10 menit; `url` link apa adanya.
+
+type FreelancerProfile = {
+  id: number;
+  full_name: string;
+  city: string | null;      // null bila profil belum diisi
+  category: Category | null;
+  portfolio: PortfolioItem[]; // urut dari yang paling lama
+};
+```
+
+| Endpoint | Body | Sukses |
+|---|---|---|
+| `GET /api/profile` | - | 200 `FreelancerProfile` milik sendiri |
+| `PUT /api/profile` | `{ full_name, city, category: Category }` | 200 `FreelancerProfile` |
+| `POST /api/profile/portfolio/images?name={nama file}` | byte gambar | 201 `PortfolioItem` |
+| `POST /api/profile/portfolio/links` | `{ url }` | 201 `PortfolioItem` |
+| `DELETE /api/profile/portfolio/{item_id}` | - | 204; 404 bila bukan milik sendiri |
+| `GET /api/freelancers/{id}` | - | 200 `FreelancerProfile`, untuk Klien yang menilai Penawaran; 404 bila bukan Freelancer |
+
+Aturan: `full_name` maks 200 karakter dan `city` maks 100 karakter, keduanya wajib (dipangkas). Gambar portofolio melewati pemeriksaan yang sama dengan unggahan Milestone (nama wajib, maks 20 MB → 413, kosong → 400, isi harus gambar valid → 400), tetapi hanya PNG atau JPG (lainnya 415). Link wajib diawali `https://` atau `http://` tanpa spasi, maks 500 karakter.
+
 ## Freelancer: proyek dan Kontrak
 
 Semua rute ini butuh sesi. Proyek milik Freelancer lain dibalas 404.
+
+### `GET /api/projects`
+
+Dashboard proyek, terbaru di atas.
+
+- Freelancer: proyek miliknya, masing-masing sama dengan `GET /api/projects/{id}` (termasuk `client_link`).
+- Klien: proyek dengan `client_id` akunnya yang Kontraknya sudah dikirim (bukan `draft`). Tiap butir sama dengan `GET /api/p/{token}` ditambah `client_link` dan `freelancer_name`. Semua aksi Klien tetap lewat `client_link` (ADR-0004); rute `/api/projects/{id}` menolak Klien dengan 404. `client_id` diisi saat Klien memilih Penawaran; proyek jalur pintas tidak muncul di dashboard Klien.
 
 ### `POST /api/projects`
 

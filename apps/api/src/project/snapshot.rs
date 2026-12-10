@@ -215,7 +215,7 @@ async fn begin_read_snapshot(s: &AppState) -> Result<Transaction<'_, Postgres>, 
     Ok(tx)
 }
 
-async fn presign(s: &AppState, key: &str) -> Result<String, ApiError> {
+pub(crate) async fn presign(s: &AppState, key: &str) -> Result<String, ApiError> {
     let cfg = PresigningConfig::expires_in(PREVIEW_TTL).map_err(|_| ApiError::internal())?;
     let req = s
         .s3_public

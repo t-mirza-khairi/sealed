@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, u.full_name FROM projects p JOIN users u ON u.id = p.freelancer_id\n             WHERE p.client_id = $1 AND p.contract_status <> 'draft' ORDER BY p.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "full_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "56fdabeac166ff15205bb90eb8bf337c4705ec574532dd29943f4db6004d1eb2"
+}

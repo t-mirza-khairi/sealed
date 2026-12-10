@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO freelancer_profiles (user_id, city, category) VALUES ($1, $2, $3)\n         ON CONFLICT (user_id) DO UPDATE SET city = $2, category = $3, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c5ae30d5ccf2730de645b8e68d54ca8c432bd8d2af38f710bfa55f5a45290fb2"
+}
