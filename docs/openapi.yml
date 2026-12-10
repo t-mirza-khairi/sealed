@@ -16,6 +16,7 @@ servers:
 
 tags:
   - name: Akun
+  - name: Papan Brief
   - name: Proyek Freelancer
   - name: Milestone
   - name: Klien
@@ -158,6 +159,46 @@ paths:
             Location:
               schema: { type: string }
             Set-Cookie: { $ref: "#/components/headers/SetSession" }
+
+  /api/briefs:
+    get:
+      tags: [Papan Brief]
+      summary: Daftar Brief (milik Klien untuk Klien; Brief terbuka untuk Freelancer)
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Daftar Brief non-draft
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BriefListItem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Papan Brief]
+      summary: Periksa dan/atau posting Brief Klien
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostBriefBody" }
+      responses:
+        "200":
+          description: Draft diperiksa; terdapat `missing_items` untuk dilengkapi atau dikonfirmasi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BriefView" }
+        "201":
+          description: Brief berstatus `open` berhasil diposting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BriefView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/projects:
     post:
@@ -1141,3 +1182,65 @@ components:
         checked_events: { type: integer }
         broken_event_id: { type: [integer, "null"], format: int64 }
         verified_at: { type: string, format: date-time }
+
+    ScopeMissingItemKey:
+      type: string
+      enum:
+        - final_deliverable
+        - initial_concepts
+        - format_and_size
+        - revision_quota
+        - milestones_and_payment
+        - deadline
+        - exclusions
+        - usage_rights
+
+    PostBriefBody:
+      type: object
+      required: [category, title, description, budget, deadline, city]
+      properties:
+        brief_id: { type: [integer, "null"], format: int64 }
+        category: { $ref: "#/components/schemas/Category" }
+        title: { type: string, minLength: 1, maxLength: 150 }
+        description: { type: string, minLength: 1, maxLength: 5000 }
+        budget: { type: integer, format: int64, minimum: 1 }
+        deadline: { type: string, format: date }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        confirm: { type: boolean, default: false }
+
+    BriefView:
+      type: object
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, fallback, client_name]
+      properties:
+        id: { type: integer, format: int64 }
+        category: { $ref: "#/components/schemas/Category" }
+        title: { type: string }
+        description: { type: string }
+        budget: { type: integer, format: int64 }
+        deadline: { type: string, format: date }
+        city: { type: string }
+        status: { type: string, enum: [draft, open, closed] }
+        missing_items:
+          type: array
+          items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
+        fallback: { type: boolean }
+        client_name: { type: string }
+
+    BriefListItem:
+      type: object
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, offer_count, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        category: { $ref: "#/components/schemas/Category" }
+        title: { type: string }
+        description: { type: string }
+        budget: { type: integer, format: int64 }
+        deadline: { type: string, format: date }
+        city: { type: string }
+        status: { type: string, enum: [open, closed] }
+        missing_items:
+          type: array
+          items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
+        client_name: { type: string }
+        offer_count: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
