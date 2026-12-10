@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.client_id, b.category, b.title, b.description, b.budget, b.deadline, b.city,\n                  b.status, b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  b.selected_offer_id, b.project_id, u.full_name AS client_name,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE b.id = $1 AND b.status <> 'draft'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "client_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "category",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "budget",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "deadline",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "city",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "missing_items: SqlxJson<Vec<String>>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "selected_offer_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "project_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "f93f42c5939d7431c7fff07ff0f6e8fa9a49bd41158265a1c6937a03b7fe41e8"
+}

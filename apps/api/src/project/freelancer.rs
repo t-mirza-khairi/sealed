@@ -16,6 +16,7 @@ use super::{
 use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
+    evidence::{self, EvidencePackage, EvidenceVerification},
     milestone,
     revision::{confirm_round, ConfirmRevisionRoundBody},
     token, AppState,
@@ -131,6 +132,13 @@ async fn owned(
 }
 
 async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, ApiError> {
+    Ok(Json(
+        snapshot::freelancer_project(s, id, client_link(s, id).await?).await?,
+    ))
+}
+
+/// Link `/p/{token}` proyek, didekripsi dari DB (ADR-0004).
+async fn client_link(s: &AppState, id: i64) -> Result<String, ApiError> {
     let row = sqlx::query!(
         "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
         id,
@@ -146,9 +154,59 @@ async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, Ap
         eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
         ApiError::internal()
     })?;
-    Ok(Json(
-        snapshot::freelancer_project(s, id, format!("/p/{token}")).await?,
-    ))
+    Ok(format!("/p/{token}"))
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum ProjectListItem {
+    Freelancer(FreelancerProjectView),
+    Client {
+        #[serde(flatten)]
+        view: snapshot::ClientProjectView,
+        client_link: String,
+        freelancer_name: String,
+    },
+}
+
+/// Dashboard: Freelancer melihat proyeknya; Klien melihat proyek yang Kontraknya sudah dikirim,
+/// masing-masing dengan link `/p/{token}` sebagai satu-satunya jalur aksi Klien (ADR-0004).
+pub async fn list(
+    State(s): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<Vec<ProjectListItem>>, ApiError> {
+    // shortcut: satu snapshot per proyek (N+1); cukup untuk puluhan proyek, ganti ke query gabungan bila lambat.
+    let mut items = Vec::new();
+    if user.role == "freelancer" {
+        let ids = sqlx::query_scalar!(
+            "SELECT id FROM projects WHERE freelancer_id = $1 ORDER BY id DESC",
+            user.id,
+        )
+        .fetch_all(&s.db)
+        .await?;
+        for id in ids {
+            items.push(ProjectListItem::Freelancer(detail(&s, id).await?.0));
+        }
+    } else {
+        let rows = sqlx::query!(
+            // Proyek Klien lahir dari Penawaran terpilih pada Brief-nya; jalur pintas tidak punya akun Klien.
+            "SELECT p.id, u.full_name FROM projects p
+             JOIN briefs b ON b.id = p.brief_id
+             JOIN users u ON u.id = p.freelancer_id
+             WHERE b.client_id = $1 AND p.contract_status <> 'draft' ORDER BY p.id DESC",
+            user.id,
+        )
+        .fetch_all(&s.db)
+        .await?;
+        for r in rows {
+            items.push(ProjectListItem::Client {
+                view: snapshot::client_project(&s, r.id).await?,
+                client_link: client_link(&s, r.id).await?,
+                freelancer_name: r.full_name,
+            });
+        }
+    }
+    Ok(Json(items))
 }
 
 pub async fn get(
@@ -158,6 +216,24 @@ pub async fn get(
 ) -> Result<Json<FreelancerProjectView>, ApiError> {
     owned(&mut *s.db.acquire().await?, &user, id, false).await?;
     detail(&s, id).await
+}
+
+pub async fn evidence(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<EvidencePackage>, ApiError> {
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
+    Ok(Json(evidence::load_package(&s.db, id).await?))
+}
+
+pub async fn verify_evidence(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<EvidenceVerification>, ApiError> {
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
+    Ok(Json(evidence::verify(&s.db, id).await?))
 }
 
 /// Freelancer mengonfirmasi label final dan harga setiap Permintaan sebelum dikirim ke Klien.

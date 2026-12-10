@@ -1,11 +1,13 @@
 pub use revision::recover_awaiting_revision_rounds;
 
 pub mod auth;
+pub mod brief;
 pub mod error;
 pub mod evidence;
 pub mod llm;
 pub mod milestone;
 pub mod payment;
+pub mod profile;
 pub mod project;
 pub mod revision;
 pub mod token;
@@ -137,6 +139,8 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .merge(auth::router())
+        .merge(brief::router())
+        .merge(profile::router())
         .merge(project::router())
         .merge(payment::router())
         .with_state(state)

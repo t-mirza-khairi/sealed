@@ -2,9 +2,9 @@
 //! Klien hanya lewat `/api/p/{token}` (ADR-0004).
 
 mod client;
-mod defaults;
+pub(crate) mod defaults;
 mod freelancer;
-mod link;
+pub(crate) mod link;
 pub mod snapshot;
 
 use axum::{
@@ -20,8 +20,16 @@ use crate::{error::ApiError, AppState};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/projects", post(freelancer::create))
+        .route(
+            "/api/projects",
+            get(freelancer::list).post(freelancer::create),
+        )
         .route("/api/projects/{id}", get(freelancer::get))
+        .route("/api/projects/{id}/evidence", get(freelancer::evidence))
+        .route(
+            "/api/projects/{id}/evidence/verify",
+            post(freelancer::verify_evidence),
+        )
         .route(
             "/api/projects/{id}/contract",
             put(freelancer::update_contract),
@@ -45,6 +53,11 @@ pub fn router() -> Router<AppState> {
             post(freelancer::confirm_revision_round),
         )
         .route("/api/p/{token}", get(client::get))
+        .route("/api/p/{token}/evidence", get(client::evidence))
+        .route(
+            "/api/p/{token}/evidence/verify",
+            post(client::verify_evidence),
+        )
         .route("/api/p/{token}/contract/approve", post(client::approve))
         .route(
             "/api/p/{token}/milestones/{milestone_id}/approve",

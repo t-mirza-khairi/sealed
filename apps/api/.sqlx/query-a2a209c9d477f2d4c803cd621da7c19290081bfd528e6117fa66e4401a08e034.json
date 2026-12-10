@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE briefs SET ai_calls_used = $2, last_check_hash = NULL, updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a2a209c9d477f2d4c803cd621da7c19290081bfd528e6117fa66e4401a08e034"
+}

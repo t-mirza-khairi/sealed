@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.full_name, p.city AS \"city?\", p.category AS \"category?\"\n         FROM users u LEFT JOIN freelancer_profiles p ON p.user_id = u.id\n         WHERE u.id = $1 AND u.role = 'freelancer'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "full_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "city?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "category?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "83a475ead87c33e471a74a9a5b3b08ce19b2bf882477e6f6490c7d3b0063c83f"
+}

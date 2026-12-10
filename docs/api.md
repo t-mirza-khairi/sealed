@@ -166,6 +166,123 @@ type PaymentView = {
 };
 
 type PaymentMode = "sandbox" | "production";
+
+type EvidenceEvent = {
+  id: number;
+  kind:
+    | "contract_approved"
+    | "file_uploaded"
+    | "revision_round_sent"
+    | "revision_labels_confirmed"
+    | "addendum_responded"
+    | "invoice_paid"
+    | string;
+  payload: unknown;
+  created_at: string; // ISO 8601 UTC presisi mikrodetik ("2026-12-05T08:00:00.123456Z")
+  prev_hash: string | null; // SHA-256 hex 64 karakter; null pada peristiwa pertama
+  hash: string; // SHA-256 hex 64 karakter
+};
+
+type EvidencePackage = {
+  project_id: number;
+  project_name: string;
+  category: Category;
+  client_name: string;
+  contract_status: "draft" | "sent" | "approved";
+  events: EvidenceEvent[];
+};
+
+type EvidenceVerification = {
+  valid: boolean;
+  total_events: number;
+  checked_events: number;
+  broken_event_id: number | null; // id peristiwa pertama yang tidak cocok; null bila valid
+  verified_at: string; // ISO 8601 UTC
+};
+
+type ScopeMissingItemKey =
+  | "final_deliverable"
+  | "initial_concepts"
+  | "format_and_size"
+  | "revision_quota"
+  | "milestones_and_payment"
+  | "deadline"
+  | "exclusions"
+  | "usage_rights";
+
+type BriefView = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number; // rupiah, bilangan bulat
+  deadline: string; // YYYY-MM-DD
+  city: string;
+  status: "draft" | "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  fallback: boolean;
+  client_name: string;
+};
+
+type BriefListItem = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number;
+  deadline: string;
+  city: string;
+  status: "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  client_name: string;
+  offer_count: number;
+  selected_offer_id: number | null;
+  project_id: number | null;
+  created_at: string; // ISO 8601 UTC
+};
+
+type OfferView = {
+  id: number;
+  brief_id: number;
+  freelancer_id: number;
+  freelancer_name: string;
+  price: number; // rupiah, bilangan bulat
+  duration_days: number;
+  revision_quota: number;
+  extra_revision_price: number; // rupiah per Putaran tambahan
+  note: string;
+  portfolio_url: string;
+  created_at: string; // ISO 8601 UTC
+};
+
+type BriefDetailView = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number;
+  deadline: string;
+  city: string;
+  status: "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  client_name: string;
+  is_owner: boolean;
+  offer_count: number;
+  selected_offer_id: number | null;
+  project_id: number | null;
+  client_link: string | null; // hanya untuk Klien pemilik Brief saat sudah ada proyek
+  offers: OfferView[]; // hanya terisi untuk Klien pemilik Brief
+  my_offer: OfferView | null; // Penawaran milik Freelancer yang sedang login
+  created_at: string; // ISO 8601 UTC
+};
+
+type SelectOfferResponse = {
+  project_id: number;
+  brief_id: number;
+  selected_offer_id: number;
+  client_link: string; // /p/{token}
+  project: Project;
+};
 ```
 
 **Dua jenis Milestone.** `contract.milestones` (`MilestonePlan[]`) adalah rencana di Kontrak dan tidak punya id. Kunci `milestones` di tingkat atas respons (`MilestoneView[]`) adalah Milestone yang berjalan, punya `id`, `status`, dan `files`. Rute upload dan "Kirim milestone" memakai `id` dari `MilestoneView`.
@@ -185,9 +302,106 @@ Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (mak
 
 Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
 
+## Papan Brief
+
+### `POST /api/briefs`
+
+Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa AI → satu panggilan `LlmClient` untuk deteksi joki + daftar butir scope kosong, atau jalur cadangan saat AI gagal/timeout/batas 5 panggilan per Brief tercapai).
+
+```json
+{
+  "brief_id": 12,
+  "category": "graphic_design",
+  "title": "Logo untuk kedai Kopi Senja",
+  "description": "Butuh logo baru untuk kedai kopi kecil di Malang.",
+  "budget": 1500000,
+  "deadline": "2026-12-20",
+  "city": "Malang",
+  "confirm": false
+}
+```
+
+- `brief_id` dan `confirm` opsional (`confirm` bawaan `false`).
+- Jika mengandung kata joki atau ditandai joki oleh AI, langsung ditolak `400` dengan alasan (tanpa override walau `confirm: true`).
+- Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
+- Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
+
+### `GET /api/briefs?category=&city=`
+
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open` (`BriefListItem[]`). Query opsional:
+- `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
+- `city`: filter kota (pencarian substring case-insensitive).
+
+### `GET /api/briefs/{id}`
+
+Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft` dibalas `404`.
+- `offers` hanya berisi daftar seluruh Penawaran bila pengguna adalah Klien pemilik Brief; bagi pengguna lain `offers` selalu kosong (`[]`).
+- Bagi Freelancer, `my_offer` berisi Penawarannya sendiri bila sudah mengajukan.
+- `client_link` hanya terisi bagi pemilik Brief setelah proyek terbentuk.
+
+### `POST /api/briefs/{id}/offers`
+
+Hanya Freelancer (Klien dibalas `403`). Mengajukan satu Penawaran untuk Brief berstatus `open` (maksimal satu Penawaran per Freelancer per Brief; duplikat dibalas `409`). Brief yang sudah `closed` dibalas `409`.
+
+```json
+{
+  "price": 1350000,
+  "duration_days": 6,
+  "revision_quota": 4,
+  "extra_revision_price": 75000,
+  "note": "Termasuk 3 sketsa awal dan file vektor siap cetak.",
+  "portfolio_url": "https://portofolio.contoh.id/kopi-senja"
+}
+```
+
+Aturan: `price` dan `extra_revision_price` ≥ 1; `duration_days` 1–3650; `revision_quota` 0–100; `note` wajib (maks 2000 karakter); `portfolio_url` wajib (`https://`, `http://`, atau path `/...`, maks 500 karakter).
+
+Sukses `201`: `OfferView`.
+
+### `POST /api/briefs/{id}/offers/{offer_id}/select`
+
+Hanya Klien pemilik Brief (Freelancer dibalas `403`; Klien lain dibalas `404`). Memilih satu Penawaran, menutup Brief (`status: "closed"`), dan membentuk proyek beserta 2 Milestone default ("Konsep" 50%, "Final" 50%) dan draft Kontrak 8 butir yang terisi dari Brief + Penawaran (`contract.status = "draft"`). Jika Brief sudah tertutup dibalas `409`.
+
+Sukses `201`: `SelectOfferResponse` (memuat `client_link` `/p/{token}` untuk mengarahkan Klien).
+
+## Profil Freelancer
+
+Semua rute butuh sesi. Rute `/api/profile*` hanya untuk Freelancer (Klien dapat 403).
+
+```ts
+type PortfolioItem = { id: number; kind: "image" | "link"; url: string };
+// `url` gambar adalah presigned URL berumur 10 menit; `url` link apa adanya.
+
+type FreelancerProfile = {
+  id: number;
+  full_name: string;
+  city: string | null;      // null bila profil belum diisi
+  category: Category | null;
+  portfolio: PortfolioItem[]; // urut dari yang paling lama
+};
+```
+
+| Endpoint | Body | Sukses |
+|---|---|---|
+| `GET /api/profile` | - | 200 `FreelancerProfile` milik sendiri |
+| `PUT /api/profile` | `{ full_name, city, category: Category }` | 200 `FreelancerProfile` |
+| `POST /api/profile/portfolio/images?name={nama file}` | byte gambar | 201 `PortfolioItem` |
+| `POST /api/profile/portfolio/links` | `{ url }` | 201 `PortfolioItem` |
+| `DELETE /api/profile/portfolio/{item_id}` | - | 204; 404 bila bukan milik sendiri |
+| `GET /api/freelancers/{id}` | - | 200 `FreelancerProfile`, untuk Klien yang menilai Penawaran; 404 bila bukan Freelancer |
+
+Aturan: `full_name` maks 200 karakter dan `city` maks 100 karakter, keduanya wajib (dipangkas). Gambar portofolio melewati pemeriksaan yang sama dengan unggahan Milestone (nama wajib, maks 20 MB → 413, kosong → 400, isi harus gambar valid → 400), tetapi hanya PNG atau JPG (lainnya 415). Link wajib diawali `https://` atau `http://` tanpa spasi, maks 500 karakter.
+
 ## Freelancer: proyek dan Kontrak
 
 Semua rute ini butuh sesi. Proyek milik Freelancer lain dibalas 404.
+
+### `GET /api/projects`
+
+Dashboard proyek, terbaru di atas.
+
+- Freelancer: proyek miliknya, masing-masing sama dengan `GET /api/projects/{id}` (termasuk `client_link`).
+- Klien: proyek dari Penawaran yang ia pilih pada Brief miliknya, yang Kontraknya sudah dikirim (bukan `draft`). Tiap butir sama dengan `GET /api/p/{token}` ditambah `client_link` dan `freelancer_name`. Semua aksi Klien tetap lewat `client_link` (ADR-0004); rute `/api/projects/{id}` menolak Klien dengan 404. Proyek jalur pintas tidak punya akun Klien, jadi tidak muncul di dashboard Klien.
 
 ### `POST /api/projects`
 
@@ -366,6 +580,34 @@ Khusus `PAYMENT_MODE=sandbox`: melunasi Pembayaran dan Tagihan yang terikat pada
 
 - Sukses 200: sama dengan `GET /api/p/{token}`.
 - 404 bila `PAYMENT_MODE` bukan `sandbox`, token salah, atau Pembayaran bukan milik proyek ini.
+
+## Paket Bukti
+
+Rantai hash SHA-256 per proyek (`sha256(prev_hash || kind || payload_json || created_at)`). Bisa diakses oleh Freelancer pemilik proyek (lewat sesi login) dan Klien (lewat link `/p/{token}` tanpa login); pihak lain ditolak `401` atau `404`.
+
+### `GET /api/projects/{id}/evidence`
+
+Membaca metadata ringkas proyek dan seluruh linimasa peristiwa Paket Bukti berurutan berdasarkan `id`. Hanya Freelancer pemilik proyek.
+
+- Sukses 200: `EvidencePackage`. 401 bila belum masuk; 404 bila proyek tidak ditemukan atau bukan milik Freelancer ini.
+
+### `POST /api/projects/{id}/evidence/verify`
+
+Menghitung ulang seluruh rantai hash proyek langsung di server dari baris pertama hingga terakhir di `evidence_logs`. Hanya Freelancer pemilik proyek.
+
+- Sukses 200: `EvidenceVerification` (`valid: true` bila utuh, `valid: false` beserta `broken_event_id` bila ada baris yang diubah atau rantai terputus). 401/404 sama seperti `GET`.
+
+### `GET /api/p/{token}/evidence`
+
+Membaca Paket Bukti dari sisi Klien lewat link proyek tanpa login.
+
+- Sukses 200: `EvidencePackage`. 404 bila token salah; 409 bila Kontrak masih `draft`.
+
+### `POST /api/p/{token}/evidence/verify`
+
+Menjalankan verifikasi ulang rantai hash proyek di server dari sisi Klien lewat link proyek tanpa login.
+
+- Sukses 200: `EvidenceVerification`. 404 bila token salah; 409 bila Kontrak masih `draft`.
 
 ## Webhook Pembayaran
 

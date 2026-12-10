@@ -40,13 +40,10 @@ async fn project_id_by_token(conn: &mut PgConnection, token: &str) -> Result<i64
     .ok_or_else(not_found)
 }
 
-pub async fn get(
-    State(s): State<AppState>,
-    Path(token): Path<String>,
-) -> Result<Json<ClientProjectView>, ApiError> {
+async fn client_project_id_ready(s: &AppState, token: &str) -> Result<i64, ApiError> {
     let row = sqlx::query!(
         "SELECT id, contract_status FROM projects WHERE client_token_hash = $1",
-        &token::hash(&token),
+        &token::hash(token),
     )
     .fetch_optional(&s.db)
     .await?
@@ -58,7 +55,31 @@ pub async fn get(
             "Kontrak sedang disiapkan Freelancer.",
         ));
     }
-    view(&s, row.id).await
+    Ok(row.id)
+}
+
+pub async fn get(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Result<Json<ClientProjectView>, ApiError> {
+    let id = client_project_id_ready(&s, &token).await?;
+    view(&s, id).await
+}
+
+pub async fn evidence(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Result<Json<evidence::EvidencePackage>, ApiError> {
+    let id = client_project_id_ready(&s, &token).await?;
+    Ok(Json(evidence::load_package(&s.db, id).await?))
+}
+
+pub async fn verify_evidence(
+    State(s): State<AppState>,
+    Path(token): Path<String>,
+) -> Result<Json<evidence::EvidenceVerification>, ApiError> {
+    let id = client_project_id_ready(&s, &token).await?;
+    Ok(Json(evidence::verify(&s.db, id).await?))
 }
 
 /// Proyek seperti yang dilihat Klien: Kontrak dan Milestone beserta Tagihannya.

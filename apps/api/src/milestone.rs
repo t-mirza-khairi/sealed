@@ -277,19 +277,17 @@ fn check_uploadable(m: &MilestoneRow) -> Result<(), ApiError> {
 
 #[derive(Deserialize)]
 pub struct UploadQuery {
-    name: String,
+    pub name: String,
 }
 
-/// Freelancer mengunggah satu file ke Milestone yang sedang dikerjakan. Body adalah byte file.
-pub async fn upload(
-    State(s): State<AppState>,
-    user: CurrentUser,
-    Path((project_id, milestone_id)): Path<(i64, i64)>,
-    Query(q): Query<UploadQuery>,
+/// Pemeriksaan bersama setiap unggahan: nama wajib, batas ukuran, dan file tidak kosong.
+/// Mengembalikan nama, isi, dan ekstensi huruf kecil.
+pub(crate) fn read_upload(
+    name: &str,
     body: Result<Bytes, BytesRejection>,
-) -> Result<(StatusCode, Json<FileView>), ApiError> {
+) -> Result<(String, Bytes, String), ApiError> {
     let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
-    let name = required(&q.name, 200, "Nama file wajib diisi.")?;
+    let name = required(name, 200, "Nama file wajib diisi.")?;
     let bytes = body.map_err(|e| match e.status() {
         StatusCode::PAYLOAD_TOO_LARGE => ApiError(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -304,6 +302,19 @@ pub async fn upload(
         .rsplit_once('.')
         .map(|(_, e)| e.to_ascii_lowercase())
         .unwrap_or_default();
+    Ok((name, bytes, ext))
+}
+
+/// Freelancer mengunggah satu file ke Milestone yang sedang dikerjakan. Body adalah byte file.
+pub async fn upload(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path((project_id, milestone_id)): Path<(i64, i64)>,
+    Query(q): Query<UploadQuery>,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<(StatusCode, Json<FileView>), ApiError> {
+    let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
+    let (name, bytes, ext) = read_upload(&q.name, body)?;
     let is_image = match ext.as_str() {
         "png" | "jpg" | "jpeg" => true,
         "svg" | "pdf" | "zip" => false,
@@ -422,7 +433,7 @@ pub async fn upload(
     Ok((StatusCode::CREATED, Json(view)))
 }
 
-async fn put(
+pub(crate) async fn put(
     s: &AppState,
     key: &str,
     bytes: Vec<u8>,
