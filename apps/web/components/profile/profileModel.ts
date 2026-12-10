@@ -1,3 +1,4 @@
+import { VALID_CATEGORIES } from "../dashboard/dashboardModel.ts";
 import type { Category } from "../dashboard/types.ts";
 
 // Kontrak GET /api/profile dan GET /api/freelancers/{id} (docs/api.md, "Profil Freelancer").
@@ -13,8 +14,6 @@ export type FreelancerProfile = {
 
 export type ProfileField = "full_name" | "city" | "category";
 
-const CATEGORIES: Category[] = ["graphic_design", "illustration", "product_photo_editing"];
-
 // Aturan sama dengan API agar pesan muncul sebelum request.
 export function validateProfileInput(input: Record<ProfileField, string>):
   | { ok: true; payload: { full_name: string; city: string; category: Category } }
@@ -24,7 +23,7 @@ export function validateProfileInput(input: Record<ProfileField, string>):
   const errors: Partial<Record<ProfileField, string>> = {};
   if (!full_name || full_name.length > 200) errors.full_name = "Nama wajib diisi (maks 200 karakter).";
   if (!city || city.length > 100) errors.city = "Kota wajib diisi (maks 100 karakter).";
-  if (!CATEGORIES.includes(input.category as Category)) errors.category = "Pilih kategori keahlian.";
+  if (!VALID_CATEGORIES.has(input.category as Category)) errors.category = "Pilih kategori keahlian.";
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, payload: { full_name, city, category: input.category as Category } };
 }

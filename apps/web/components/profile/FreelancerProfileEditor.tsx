@@ -17,7 +17,8 @@ import {
 const inputClass =
   "mt-1 block h-11 w-full rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]";
 
-async function readError(res: Response, fallback: string) {
+async function readError(res: Response | null, fallback: string) {
+  if (!res) return "Server API tidak terjangkau.";
   return extractApiErrorMessage(await res.json().catch(() => null), fallback);
 }
 
@@ -52,7 +53,7 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
-      setStatus({ tone: "error", text: res ? await readError(res, "Profil gagal disimpan.") : "Server API tidak terjangkau." });
+      setStatus({ tone: "error", text: await readError(res, "Profil gagal disimpan.") });
       return;
     }
     setStatus({ tone: "ok", text: "Profil tersimpan." });
@@ -62,7 +63,7 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
   async function addItem(request: Promise<Response>, fallback: string) {
     const res = await request.catch(() => null);
     if (!res?.ok) {
-      setStatus({ tone: "error", text: res ? await readError(res, fallback) : "Server API tidak terjangkau." });
+      setStatus({ tone: "error", text: await readError(res, fallback) });
       return false;
     }
     const item = (await res.json()) as PortfolioItem;
@@ -107,7 +108,7 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
     const res = await fetch(`/api/profile/portfolio/${id}`, { method: "DELETE" }).catch(() => null);
     setBusyId(null);
     if (!res?.ok) {
-      setStatus({ tone: "error", text: res ? await readError(res, "Portofolio gagal dihapus.") : "Server API tidak terjangkau." });
+      setStatus({ tone: "error", text: await readError(res, "Portofolio gagal dihapus.") });
       return;
     }
     setPortfolio((items) => items.filter((i) => i.id !== id));
