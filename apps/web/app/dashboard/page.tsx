@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { normalizeBriefApiToItem, type BriefApiResponse } from "@/components/brief/briefModel";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import {
   extractApiErrorMessage,
@@ -121,8 +122,8 @@ async function fetchBriefsIfSupported(
       return { available: false, briefs: [] };
     }
     const body = (await res.json().catch(() => null)) as
-      | DashboardBriefItem[]
-      | { items?: DashboardBriefItem[]; briefs?: DashboardBriefItem[] }
+      | BriefApiResponse[]
+      | { items?: BriefApiResponse[]; briefs?: BriefApiResponse[] }
       | null;
     if (!body) {
       return { available: false, briefs: [] };
@@ -137,7 +138,7 @@ async function fetchBriefsIfSupported(
     if (!list) {
       return { available: false, briefs: [] };
     }
-    return { available: true, briefs: list };
+    return { available: true, briefs: list.map(normalizeBriefApiToItem) };
   } catch {
     return { available: false, briefs: [] };
   }

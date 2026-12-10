@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
+import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   CATEGORY_LABELS,
@@ -162,7 +163,9 @@ export function DashboardShell({
   const storageKey = `sealed.dashboard.projectIds.${user.id}`;
 
   const [projects, setProjects] = useState<DashboardProjectItem[]>(initialProjects);
-  const [briefs] = useState<DashboardBriefItem[]>(initialBriefs);
+  const [briefs, setBriefs] = useState<DashboardBriefItem[]>(initialBriefs);
+  const [briefModalOpen, setBriefModalOpen] = useState(false);
+  const [briefBanner, setBriefBanner] = useState<string | null>(null);
   const [hydratingProjects, setHydratingProjects] = useState<boolean>(
     isFreelancer && !apiAvailability.projectsList && initialProjects.length === 0,
   );
@@ -609,13 +612,13 @@ export function DashboardShell({
       return (
         <button
           type="button"
-          onClick={() => setActiveTab("briefs")}
-          className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white font-medium text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
-            compact ? "px-3.5 text-xs" : "px-4 text-sm"
+          onClick={() => setBriefModalOpen(true)}
+          className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#158477] font-semibold text-white shadow-[0_6px_14px_-6px_rgba(21,132,119,0.52)] transition-colors motion-reduce:transition-none hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+            compact ? "px-3.5 text-xs" : "px-4 text-[13.5px]"
           }`}
         >
-          <Briefcase size={16} aria-hidden />
-          Brief Saya
+          <Plus size={16} aria-hidden />
+          Posting Brief
         </button>
       );
     }
@@ -1749,6 +1752,35 @@ export function DashboardShell({
           {/* TAB 3: PAPAN BRIEF */}
           {resolvedTab === "briefs" && (
             <section className="space-y-4">
+              {briefBanner && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#27500a]/25 bg-[#eef6e7] px-4 py-3 text-xs font-medium text-[#27500a]"
+                >
+                  <span>{briefBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => setBriefBanner(null)}
+                    className="cursor-pointer underline hover:no-underline"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              )}
+
+              {!isFreelancer && briefs.length > 0 && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setBriefModalOpen(true)}
+                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-4 text-sm font-medium text-white hover:bg-[#11786c]"
+                  >
+                    <Plus size={16} aria-hidden />
+                    Posting Brief baru
+                  </button>
+                </div>
+              )}
+
               {briefs.length > 0 ? (
                 <div className="space-y-3">
                   {briefs.map((b) => (
@@ -1794,17 +1826,21 @@ export function DashboardShell({
                 <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
                   <p className="text-base font-semibold text-[#1d1d1f]">
                     {apiAvailability.briefsList
-                      ? "Belum ada Brief terbuka saat ini."
+                      ? isFreelancer
+                        ? "Belum ada Brief terbuka saat ini."
+                        : "Belum ada Brief yang diposting."
                       : "Papan Brief belum aktif di server API ini."}
                   </p>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
                     {apiAvailability.briefsList
-                      ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
+                      ? isFreelancer
+                        ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
+                        : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."
                       : isFreelancer
                       ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
-                      : "Endpoint posting Brief (#14/#15) sedang disiapkan backend. Untuk proyek yang sudah dikirim Freelancer, gunakan link /p/{token} langsung."}
+                      : "Endpoint daftar Brief belum aktif di server API ini."}
                   </p>
-                  {isFreelancer && (
+                  {isFreelancer ? (
                     <button
                       type="button"
                       onClick={openCreateModal}
@@ -1813,6 +1849,17 @@ export function DashboardShell({
                       <Plus size={16} aria-hidden />
                       Buat proyek baru
                     </button>
+                  ) : (
+                    apiAvailability.briefsList && (
+                      <button
+                        type="button"
+                        onClick={() => setBriefModalOpen(true)}
+                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                      >
+                        <Plus size={16} aria-hidden />
+                        Posting Brief pertama
+                      </button>
+                    )
                   )}
                 </div>
               )}
@@ -2317,6 +2364,18 @@ export function DashboardShell({
             </div>
           </div>
         </div>
+      )}
+
+      {!isFreelancer && (
+        <CreateBriefModal
+          open={briefModalOpen}
+          onClose={() => setBriefModalOpen(false)}
+          onCreated={(item) => {
+            setBriefs((prev) => [item, ...prev.filter((b) => b.id !== item.id)]);
+            setBriefBanner(`Brief "${item.title}" berhasil diposting ke Papan Brief.`);
+            setActiveTab("briefs");
+          }}
+        />
       )}
     </div>
   );
