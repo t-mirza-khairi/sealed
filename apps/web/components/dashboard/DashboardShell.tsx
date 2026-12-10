@@ -26,6 +26,8 @@ import {
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
 import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
+import { FreelancerProfileEditor } from "@/components/profile/FreelancerProfileEditor";
+import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
   buildBriefsBoardUrl,
   filterBriefsClientSide,
@@ -69,6 +71,7 @@ type DashboardShellProps = {
   initialProjects: DashboardProjectItem[];
   initialBriefs: DashboardBriefItem[];
   apiAvailability: DashboardApiAvailability;
+  initialProfile: FreelancerProfile | null;
   initialTab?: string;
 };
 
@@ -164,6 +167,7 @@ export function DashboardShell({
   initialProjects,
   initialBriefs,
   apiAvailability,
+  initialProfile,
   initialTab,
 }: DashboardShellProps) {
   const router = useRouter();
@@ -2066,7 +2070,7 @@ export function DashboardShell({
                   <div>
                     <h2 className="text-base font-semibold text-[#1d1d1f]">{displayName}</h2>
                     <p className="text-xs text-[#6e6e73]">
-                      Akun Freelancer terdaftar · ID #{user.id}
+                      Akun Freelancer terdaftar
                     </p>
                   </div>
                 </div>
@@ -2090,17 +2094,19 @@ export function DashboardShell({
                   </div>
                 </dl>
 
-                {!apiAvailability.profileEdit && (
+                {!(apiAvailability.profileEdit && initialProfile) && (
                   <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] p-4 text-xs text-[#48484d]">
                     <Info size={16} className="mt-0.5 shrink-0 text-[#11786c]" aria-hidden />
                     <p className="leading-relaxed">
-                      Penyuntingan kota, kategori keahlian, ringkasan bio, dan unggah portofolio ke
-                      object storage akan aktif setelah endpoint profil Freelancer (#16) tersedia di
-                      server API.
+                      Profil Freelancer belum dapat dimuat dari server API. Muat ulang halaman untuk
+                      menyunting kota, kategori, dan portofolio.
                     </p>
                   </div>
                 )}
               </div>
+              {apiAvailability.profileEdit && initialProfile && (
+                <FreelancerProfileEditor initialProfile={initialProfile} />
+              )}
             </section>
           )}
         </div>

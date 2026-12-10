@@ -612,6 +612,12 @@ export function BriefDetailWorkspace({
                           <h3 className="text-sm font-semibold text-[#1d1d1f]">
                             {offer.freelancer_name}
                           </h3>
+                          <Link
+                            href={`/freelancers/${offer.freelancer_id}`}
+                            className="text-xs font-medium text-[#11786c] hover:underline"
+                          >
+                            Lihat profil
+                          </Link>
                         </div>
                         {isSelected && (
                           <span className="rounded-full border border-[#27500a]/25 bg-[#eef6e7] px-2.5 py-0.5 text-[11px] font-semibold text-[#27500a]">

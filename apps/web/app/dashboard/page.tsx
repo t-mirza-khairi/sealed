@@ -5,6 +5,7 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { normalizeBriefApiToItem, type BriefApiResponse } from "@/components/brief/briefModel";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
   extractApiErrorMessage,
   normalizeProjectToItem,
@@ -144,6 +145,15 @@ async function fetchBriefsIfSupported(
   }
 }
 
+async function fetchOwnProfile(cookie: string): Promise<FreelancerProfile | null> {
+  try {
+    const res = await fetch(`${API}/api/profile`, { cache: "no-store", headers: { cookie } });
+    return res.ok ? ((await res.json()) as FreelancerProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -196,15 +206,16 @@ export default async function DashboardPage({
   }
 
   const user = meResult.user;
-  const [projectsResult, briefsResult] = await Promise.all([
+  const [projectsResult, briefsResult, profile] = await Promise.all([
     fetchProjectsIfSupported(cookie, user),
     fetchBriefsIfSupported(cookie),
+    user.role === "freelancer" ? fetchOwnProfile(cookie) : Promise.resolve(null),
   ]);
 
   const apiAvailability: DashboardApiAvailability = {
     projectsList: projectsResult.available,
     briefsList: briefsResult.available,
-    profileEdit: false,
+    profileEdit: profile !== null,
   };
 
   return (
@@ -213,6 +224,7 @@ export default async function DashboardPage({
       initialProjects={projectsResult.projects}
       initialBriefs={briefsResult.briefs}
       apiAvailability={apiAvailability}
+      initialProfile={profile}
       initialTab={tab}
     />
   );
