@@ -46,6 +46,70 @@ export type BriefApiResponse = {
   fallback?: boolean;
   client_name: string;
   offer_count?: number;
+  selected_offer_id?: number | null;
+  project_id?: number | null;
+};
+
+export type OfferApiResponse = {
+  id: number;
+  brief_id: number;
+  freelancer_id: number;
+  freelancer_name: string;
+  price: number;
+  duration_days: number;
+  revision_quota: number;
+  extra_revision_price: number;
+  note: string;
+  portfolio_url: string;
+  created_at: string;
+};
+
+export type BriefDetailApiResponse = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number;
+  deadline: string;
+  city: string;
+  status: "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  client_name: string;
+  is_owner: boolean;
+  offer_count: number;
+  selected_offer_id: number | null;
+  project_id: number | null;
+  client_link: string | null;
+  offers: OfferApiResponse[];
+  my_offer: OfferApiResponse | null;
+  created_at: string;
+};
+
+export type SelectOfferApiResponse = {
+  project_id: number;
+  brief_id: number;
+  selected_offer_id: number;
+  client_link: string;
+};
+
+export type OfferFormInput = {
+  price: string;
+  duration_days: string;
+  revision_quota: string;
+  extra_revision_price: string;
+  note: string;
+  portfolio_url: string;
+};
+
+export type OfferFormField = keyof OfferFormInput;
+
+export type CreateOfferPayload = {
+  price: number;
+  duration_days: number;
+  revision_quota: number;
+  extra_revision_price: number;
+  note: string;
+  portfolio_url: string;
 };
 
 export const MISSING_ITEM_META: Record<
@@ -221,5 +285,140 @@ export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefIt
     offerCount: typeof raw.offer_count === "number" ? raw.offer_count : 0,
     clientName: raw.client_name,
     status: raw.status === "closed" ? "closed" : "open",
+    selectedOfferId: raw.selected_offer_id ?? null,
+    projectId: raw.project_id ?? null,
+  };
+}
+
+export function buildBriefsBoardUrl(filters: {
+  category: Category | "all";
+  city: string;
+}): string {
+  const params = new URLSearchParams();
+  if (filters.category !== "all" && VALID_CATEGORIES.has(filters.category)) {
+    params.set("category", filters.category);
+  }
+  const city = filters.city.trim();
+  if (city.length > 0) {
+    params.set("city", city);
+  }
+  const qs = params.toString();
+  return qs.length > 0 ? `/api/briefs?${qs}` : "/api/briefs";
+}
+
+export function filterBriefsClientSide(
+  briefs: DashboardBriefItem[],
+  filters: { category: Category | "all"; city: string; onlyOpen?: boolean },
+): DashboardBriefItem[] {
+  const cityNeedle = filters.city.trim().toLowerCase();
+  return briefs.filter((b) => {
+    if (filters.onlyOpen && b.status !== "open") return false;
+    if (filters.category !== "all" && b.category !== filters.category) return false;
+    if (cityNeedle.length > 0 && !b.city.toLowerCase().includes(cityNeedle)) return false;
+    return true;
+  });
+}
+
+function isSafePortfolioUrl(raw: string): boolean {
+  const lower = raw.toLowerCase();
+  return (
+    lower.startsWith("https://") ||
+    lower.startsWith("http://") ||
+    (raw.startsWith("/") && !raw.startsWith("//"))
+  );
+}
+
+export function isImagePortfolioUrl(raw: string): boolean {
+  const clean = raw.trim().split(/[?#]/)[0]?.toLowerCase() ?? "";
+  return (
+    clean.endsWith(".png") ||
+    clean.endsWith(".jpg") ||
+    clean.endsWith(".jpeg") ||
+    clean.endsWith(".webp") ||
+    clean.endsWith(".gif") ||
+    clean.endsWith(".avif")
+  );
+}
+
+export function validateOfferInput(input: OfferFormInput):
+  | { ok: true; payload: CreateOfferPayload }
+  | {
+      ok: false;
+      fieldErrors: Partial<Record<OfferFormField, string>>;
+      message: string;
+    } {
+  const fieldErrors: Partial<Record<OfferFormField, string>> = {};
+  const priceRaw = input.price.trim();
+  const price = Number(priceRaw);
+  const durationRaw = input.duration_days.trim();
+  const durationDays = Number(durationRaw);
+  const quotaRaw = input.revision_quota.trim();
+  const revisionQuota = Number(quotaRaw);
+  const extraRaw = input.extra_revision_price.trim();
+  const extraPrice = Number(extraRaw);
+  const note = input.note.trim();
+  const portfolioUrl = input.portfolio_url.trim();
+
+  if (priceRaw.length === 0 || !Number.isInteger(price) || price < 1) {
+    fieldErrors.price = "Harga Penawaran harus berupa bilangan bulat lebih dari Rp0.";
+  } else if (price > MAX_PROJECT_PRICE) {
+    fieldErrors.price = "Harga Penawaran melebihi batas maksimum.";
+  }
+
+  if (
+    durationRaw.length === 0 ||
+    !Number.isInteger(durationDays) ||
+    durationDays < 1 ||
+    durationDays > 3650
+  ) {
+    fieldErrors.duration_days = "Durasi pengerjaan harus 1 sampai 3650 hari.";
+  }
+
+  if (
+    quotaRaw.length === 0 ||
+    !Number.isInteger(revisionQuota) ||
+    revisionQuota < 0 ||
+    revisionQuota > 100
+  ) {
+    fieldErrors.revision_quota = "Kuota Putaran harus 0 sampai 100.";
+  }
+
+  if (extraRaw.length === 0 || !Number.isInteger(extraPrice) || extraPrice < 1) {
+    fieldErrors.extra_revision_price =
+      "Harga per Putaran tambahan harus berupa bilangan bulat lebih dari Rp0.";
+  } else if (extraPrice > MAX_PROJECT_PRICE) {
+    fieldErrors.extra_revision_price = "Harga Putaran tambahan melebihi batas maksimum.";
+  }
+
+  if (note.length === 0) {
+    fieldErrors.note = "Catatan Penawaran wajib diisi.";
+  } else if ([...note].length > 2000) {
+    fieldErrors.note = "Catatan Penawaran maksimal 2000 karakter.";
+  }
+
+  if (
+    portfolioUrl.length === 0 ||
+    [...portfolioUrl].length > 500 ||
+    !isSafePortfolioUrl(portfolioUrl)
+  ) {
+    fieldErrors.portfolio_url =
+      "Masukkan link atau URL gambar portofolio yang valid (https://, http://, atau /...).";
+  }
+
+  const firstError = Object.values(fieldErrors)[0];
+  if (firstError) {
+    return { ok: false, fieldErrors, message: firstError };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      price,
+      duration_days: durationDays,
+      revision_quota: revisionQuota,
+      extra_revision_price: extraPrice,
+      note,
+      portfolio_url: portfolioUrl,
+    },
   };
 }
