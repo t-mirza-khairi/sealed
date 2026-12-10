@@ -59,3 +59,20 @@
     color: var(--page-bg);
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #1d1d1f !important;
+  }
+
+  .evidence-print-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
