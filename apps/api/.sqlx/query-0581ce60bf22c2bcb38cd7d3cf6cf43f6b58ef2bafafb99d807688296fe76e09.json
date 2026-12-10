@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.id, o.brief_id, o.freelancer_id, u.full_name AS freelancer_name,\n                      o.price, o.duration_days, o.revision_quota, o.extra_revision_price,\n                      o.note, o.portfolio_url,\n                      to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n               FROM offers o\n               JOIN users u ON u.id = o.freelancer_id\n               WHERE o.brief_id = $1\n               ORDER BY o.created_at ASC, o.id ASC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "brief_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "freelancer_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "freelancer_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "duration_days",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "revision_quota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "extra_revision_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "portfolio_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "0581ce60bf22c2bcb38cd7d3cf6cf43f6b58ef2bafafb99d807688296fe76e09"
+}

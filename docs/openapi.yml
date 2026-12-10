@@ -165,6 +165,16 @@ paths:
       tags: [Papan Brief]
       summary: Daftar Brief (milik Klien untuk Klien; Brief terbuka untuk Freelancer)
       security: [{ session: [] }]
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Category" }
+        - name: city
+          in: query
+          required: false
+          description: Filter substring kota (case-insensitive)
+          schema: { type: string }
       responses:
         "200":
           description: Daftar Brief non-draft
@@ -195,6 +205,65 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BriefView" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/briefs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BriefId"
+    get:
+      tags: [Papan Brief]
+      summary: Detail Brief (daftar Penawaran hanya untuk Klien pemilik Brief)
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Detail Brief
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BriefDetailView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/briefs/{id}/offers:
+    parameters:
+      - $ref: "#/components/parameters/BriefId"
+    post:
+      tags: [Papan Brief]
+      summary: Freelancer mengajukan Penawaran pada Brief terbuka
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateOfferBody" }
+      responses:
+        "201":
+          description: Penawaran berhasil diajukan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfferView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/briefs/{id}/offers/{offer_id}/select:
+    parameters:
+      - $ref: "#/components/parameters/BriefId"
+      - $ref: "#/components/parameters/OfferId"
+    post:
+      tags: [Papan Brief]
+      summary: Pemilik Brief memilih Penawaran, menutup Brief, dan membentuk proyek
+      security: [{ session: [] }]
+      responses:
+        "201":
+          description: Brief tertutup dan proyek beserta draft Kontrak terbentuk
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SelectOfferResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -672,6 +741,16 @@ components:
       schema: { type: string }
 
   parameters:
+    BriefId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    OfferId:
+      name: offer_id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
     ProjectId:
       name: id
       in: path
@@ -708,6 +787,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
       description: Belum masuk atau sesi kedaluwarsa ("Silakan masuk dulu.")
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Peran tidak berhak menjalankan aksi ini
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -1229,7 +1313,7 @@ components:
 
     BriefListItem:
       type: object
-      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, created_at]
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, offer_count, selected_offer_id, project_id, created_at]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: "#/components/schemas/Category" }
@@ -1243,4 +1327,75 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
         client_name: { type: string }
+        offer_count: { type: integer, format: int64 }
+        selected_offer_id: { type: [integer, "null"], format: int64 }
+        project_id: { type: [integer, "null"], format: int64 }
         created_at: { type: string, format: date-time }
+
+    OfferView:
+      type: object
+      required: [id, brief_id, freelancer_id, freelancer_name, price, duration_days, revision_quota, extra_revision_price, note, portfolio_url, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        brief_id: { type: integer, format: int64 }
+        freelancer_id: { type: integer, format: int64 }
+        freelancer_name: { type: string }
+        price: { $ref: "#/components/schemas/Price" }
+        duration_days: { type: integer, minimum: 1, maximum: 3650 }
+        revision_quota: { type: integer, minimum: 0, maximum: 100 }
+        extra_revision_price: { $ref: "#/components/schemas/Price" }
+        note: { type: string }
+        portfolio_url: { type: string }
+        created_at: { type: string, format: date-time }
+
+    BriefDetailView:
+      type: object
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, is_owner, offer_count, selected_offer_id, project_id, client_link, offers, my_offer, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        category: { $ref: "#/components/schemas/Category" }
+        title: { type: string }
+        description: { type: string }
+        budget: { type: integer, format: int64 }
+        deadline: { type: string, format: date }
+        city: { type: string }
+        status: { type: string, enum: [open, closed] }
+        missing_items:
+          type: array
+          items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
+        client_name: { type: string }
+        is_owner: { type: boolean }
+        offer_count: { type: integer, format: int64 }
+        selected_offer_id: { type: [integer, "null"], format: int64 }
+        project_id: { type: [integer, "null"], format: int64 }
+        client_link: { type: [string, "null"] }
+        offers:
+          type: array
+          items: { $ref: "#/components/schemas/OfferView" }
+        my_offer:
+          anyOf:
+            - $ref: "#/components/schemas/OfferView"
+            - type: "null"
+        created_at: { type: string, format: date-time }
+
+    CreateOfferBody:
+      type: object
+      additionalProperties: false
+      required: [price, duration_days, revision_quota, extra_revision_price, note, portfolio_url]
+      properties:
+        price: { $ref: "#/components/schemas/Price" }
+        duration_days: { type: integer, minimum: 1, maximum: 3650 }
+        revision_quota: { type: integer, minimum: 0, maximum: 100 }
+        extra_revision_price: { $ref: "#/components/schemas/Price" }
+        note: { type: string, minLength: 1, maxLength: 2000 }
+        portfolio_url: { type: string, minLength: 1, maxLength: 500 }
+
+    SelectOfferResponse:
+      type: object
+      required: [project_id, brief_id, selected_offer_id, client_link, project]
+      properties:
+        project_id: { type: integer, format: int64 }
+        brief_id: { type: integer, format: int64 }
+        selected_offer_id: { type: integer, format: int64 }
+        client_link: { type: string, example: /p/abc123 }
+        project: { $ref: "#/components/schemas/Project" }
