@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, freelancer_id, price, duration_days, revision_quota, extra_revision_price, note\n         FROM offers\n         WHERE id = $1 AND brief_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "freelancer_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "duration_days",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "revision_quota",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "extra_revision_price",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "note",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "67fdc40653880d319ddacf4db4c43cbc7cb19a9dc301bdd3aef01582947d28f6"
+}

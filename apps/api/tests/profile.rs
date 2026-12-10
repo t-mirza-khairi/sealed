@@ -281,27 +281,81 @@ async fn freelancer_dashboard_lists_own_projects_with_status() {
     );
 }
 
+/// Klien memposting Brief, Freelancer menawar, Klien memilih: proyek terbentuk dari Penawaran.
+async fn project_from_offer(app: &TestApp, client: &str, freelancer: &str) -> (i64, String) {
+    let brief = app
+        .send(
+            "POST",
+            "/api/briefs",
+            Some(json!({
+                "category": "illustration",
+                "title": "Maskot untuk kedai Kopi Senja",
+                "description": "Butuh maskot kucing untuk kedai kopi kecil di Malang. Nuansa hangat dan ramah, dipakai di gelas dan papan nama. Mau lihat beberapa sketsa dulu.",
+                "budget": 1_500_000,
+                "deadline": "2026-12-20",
+                "city": "Malang",
+                "confirm": true,
+            })),
+            Some(client),
+        )
+        .await;
+    assert_eq!(brief.status, 201, "{}", brief.body);
+    let brief_id = brief.body["id"].as_i64().unwrap();
+    let offer = app
+        .send(
+            "POST",
+            &format!("/api/briefs/{brief_id}/offers"),
+            Some(json!({
+                "price": 1_350_000,
+                "duration_days": 6,
+                "revision_quota": 3,
+                "extra_revision_price": 75_000,
+                "note": "Tiga sketsa awal lalu satu final.",
+                "portfolio_url": "https://www.behance.net/dimas",
+            })),
+            Some(freelancer),
+        )
+        .await;
+    assert_eq!(offer.status, 201, "{}", offer.body);
+    let offer_id = offer.body["id"].as_i64().unwrap();
+    let picked = app
+        .send(
+            "POST",
+            &format!("/api/briefs/{brief_id}/offers/{offer_id}/select"),
+            None,
+            Some(client),
+        )
+        .await;
+    assert_eq!(picked.status, 201, "{}", picked.body);
+    (
+        picked.body["project_id"].as_i64().unwrap(),
+        picked.body["client_link"].as_str().unwrap().to_owned(),
+    )
+}
+
 #[tokio::test]
 async fn client_dashboard_only_links_to_project_token_page() {
     let app = common::app().await;
     let (freelancer, _) = register(&app, "freelancer").await;
-    let (client, client_id) = register(&app, "client").await;
-    let (draft, _) = create_project(&app, &freelancer, "Masih draft").await;
-    let (sent, link) = create_project(&app, &freelancer, "Maskot Kopi").await;
-    app.send(
-        "POST",
-        &format!("/api/projects/{sent}/contract/send"),
-        None,
-        Some(&freelancer),
-    )
-    .await;
-    // Penawaran terpilih (#15) yang akan mengisi client_id; di sini diisi langsung.
-    sqlx::query("UPDATE projects SET client_id = $1 WHERE id = ANY($2)")
-        .bind(client_id)
-        .bind(vec![draft, sent])
-        .execute(&app.state.db)
-        .await
-        .unwrap();
+    let (client, _) = register(&app, "client").await;
+    let (other_client, _) = register(&app, "client").await;
+    project_from_offer(&app, &client, &freelancer).await; // Kontrak masih draft
+    let (sent, link) = project_from_offer(&app, &client, &freelancer).await;
+    let res = app
+        .send(
+            "POST",
+            &format!("/api/projects/{sent}/contract/send"),
+            None,
+            Some(&freelancer),
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+    create_project(&app, &freelancer, "Jalur pintas tanpa akun Klien").await;
+
+    let others = app
+        .send("GET", "/api/projects", None, Some(&other_client))
+        .await;
+    assert_eq!(others.body, json!([]));
 
     let list = app.send("GET", "/api/projects", None, Some(&client)).await;
     assert_eq!(list.status, 200, "{}", list.body);

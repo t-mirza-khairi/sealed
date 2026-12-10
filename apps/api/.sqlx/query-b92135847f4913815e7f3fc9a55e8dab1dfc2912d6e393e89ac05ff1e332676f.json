@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE briefs\n         SET status = 'closed', selected_offer_id = $2, project_id = $3, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b92135847f4913815e7f3fc9a55e8dab1dfc2912d6e393e89ac05ff1e332676f"
+}

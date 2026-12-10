@@ -235,7 +235,53 @@ type BriefListItem = {
   status: "open" | "closed";
   missing_items: ScopeMissingItemKey[];
   client_name: string;
+  offer_count: number;
+  selected_offer_id: number | null;
+  project_id: number | null;
   created_at: string; // ISO 8601 UTC
+};
+
+type OfferView = {
+  id: number;
+  brief_id: number;
+  freelancer_id: number;
+  freelancer_name: string;
+  price: number; // rupiah, bilangan bulat
+  duration_days: number;
+  revision_quota: number;
+  extra_revision_price: number; // rupiah per Putaran tambahan
+  note: string;
+  portfolio_url: string;
+  created_at: string; // ISO 8601 UTC
+};
+
+type BriefDetailView = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number;
+  deadline: string;
+  city: string;
+  status: "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  client_name: string;
+  is_owner: boolean;
+  offer_count: number;
+  selected_offer_id: number | null;
+  project_id: number | null;
+  client_link: string | null; // hanya untuk Klien pemilik Brief saat sudah ada proyek
+  offers: OfferView[]; // hanya terisi untuk Klien pemilik Brief
+  my_offer: OfferView | null; // Penawaran milik Freelancer yang sedang login
+  created_at: string; // ISO 8601 UTC
+};
+
+type SelectOfferResponse = {
+  project_id: number;
+  brief_id: number;
+  selected_offer_id: number;
+  client_link: string; // /p/{token}
+  project: Project;
 };
 ```
 
@@ -280,9 +326,43 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 - Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
 - Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
 
-### `GET /api/briefs`
+### `GET /api/briefs?category=&city=`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer mengembalikan semua Brief `open` (`BriefListItem[]`).
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open` (`BriefListItem[]`). Query opsional:
+- `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
+- `city`: filter kota (pencarian substring case-insensitive).
+
+### `GET /api/briefs/{id}`
+
+Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft` dibalas `404`.
+- `offers` hanya berisi daftar seluruh Penawaran bila pengguna adalah Klien pemilik Brief; bagi pengguna lain `offers` selalu kosong (`[]`).
+- Bagi Freelancer, `my_offer` berisi Penawarannya sendiri bila sudah mengajukan.
+- `client_link` hanya terisi bagi pemilik Brief setelah proyek terbentuk.
+
+### `POST /api/briefs/{id}/offers`
+
+Hanya Freelancer (Klien dibalas `403`). Mengajukan satu Penawaran untuk Brief berstatus `open` (maksimal satu Penawaran per Freelancer per Brief; duplikat dibalas `409`). Brief yang sudah `closed` dibalas `409`.
+
+```json
+{
+  "price": 1350000,
+  "duration_days": 6,
+  "revision_quota": 4,
+  "extra_revision_price": 75000,
+  "note": "Termasuk 3 sketsa awal dan file vektor siap cetak.",
+  "portfolio_url": "https://portofolio.contoh.id/kopi-senja"
+}
+```
+
+Aturan: `price` dan `extra_revision_price` ≥ 1; `duration_days` 1–3650; `revision_quota` 0–100; `note` wajib (maks 2000 karakter); `portfolio_url` wajib (`https://`, `http://`, atau path `/...`, maks 500 karakter).
+
+Sukses `201`: `OfferView`.
+
+### `POST /api/briefs/{id}/offers/{offer_id}/select`
+
+Hanya Klien pemilik Brief (Freelancer dibalas `403`; Klien lain dibalas `404`). Memilih satu Penawaran, menutup Brief (`status: "closed"`), dan membentuk proyek beserta 2 Milestone default ("Konsep" 50%, "Final" 50%) dan draft Kontrak 8 butir yang terisi dari Brief + Penawaran (`contract.status = "draft"`). Jika Brief sudah tertutup dibalas `409`.
+
+Sukses `201`: `SelectOfferResponse` (memuat `client_link` `/p/{token}` untuk mengarahkan Klien).
 
 ## Profil Freelancer
 
@@ -321,7 +401,7 @@ Semua rute ini butuh sesi. Proyek milik Freelancer lain dibalas 404.
 Dashboard proyek, terbaru di atas.
 
 - Freelancer: proyek miliknya, masing-masing sama dengan `GET /api/projects/{id}` (termasuk `client_link`).
-- Klien: proyek dengan `client_id` akunnya yang Kontraknya sudah dikirim (bukan `draft`). Tiap butir sama dengan `GET /api/p/{token}` ditambah `client_link` dan `freelancer_name`. Semua aksi Klien tetap lewat `client_link` (ADR-0004); rute `/api/projects/{id}` menolak Klien dengan 404. `client_id` diisi saat Klien memilih Penawaran; proyek jalur pintas tidak muncul di dashboard Klien.
+- Klien: proyek dari Penawaran yang ia pilih pada Brief miliknya, yang Kontraknya sudah dikirim (bukan `draft`). Tiap butir sama dengan `GET /api/p/{token}` ditambah `client_link` dan `freelancer_name`. Semua aksi Klien tetap lewat `client_link` (ADR-0004); rute `/api/projects/{id}` menolak Klien dengan 404. Proyek jalur pintas tidak punya akun Klien, jadi tidak muncul di dashboard Klien.
 
 ### `POST /api/projects`
 

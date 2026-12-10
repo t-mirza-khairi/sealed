@@ -17,8 +17,3 @@ CREATE TABLE portfolio_items (
     CHECK ((kind = 'image') = (image_key IS NOT NULL) AND (kind = 'link') = (url IS NOT NULL))
 );
 CREATE INDEX portfolio_items_user_id ON portfolio_items (user_id);
-
--- Akun Klien pemilik proyek, untuk dashboard Klien. Diisi saat Klien memilih Penawaran;
--- proyek jalur pintas tidak punya akun Klien. Aksi Klien tetap lewat /p/{token} (ADR-0004).
-ALTER TABLE projects ADD COLUMN client_id BIGINT REFERENCES users(id);
-CREATE INDEX projects_client_id ON projects (client_id);

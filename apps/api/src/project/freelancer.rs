@@ -189,8 +189,11 @@ pub async fn list(
         }
     } else {
         let rows = sqlx::query!(
-            "SELECT p.id, u.full_name FROM projects p JOIN users u ON u.id = p.freelancer_id
-             WHERE p.client_id = $1 AND p.contract_status <> 'draft' ORDER BY p.id DESC",
+            // Proyek Klien lahir dari Penawaran terpilih pada Brief-nya; jalur pintas tidak punya akun Klien.
+            "SELECT p.id, u.full_name FROM projects p
+             JOIN briefs b ON b.id = p.brief_id
+             JOIN users u ON u.id = p.freelancer_id
+             WHERE b.client_id = $1 AND p.contract_status <> 'draft' ORDER BY p.id DESC",
             user.id,
         )
         .fetch_all(&s.db)

@@ -2,9 +2,9 @@
 //! Klien hanya lewat `/api/p/{token}` (ADR-0004).
 
 mod client;
-mod defaults;
+pub(crate) mod defaults;
 mod freelancer;
-mod link;
+pub(crate) mod link;
 pub mod snapshot;
 
 use axum::{
