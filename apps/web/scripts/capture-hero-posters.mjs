@@ -126,19 +126,13 @@ async function main() {
     const { ws, send } = await connectCdp(`http://127.0.0.1:${CDP_PORT}`);
     await send("Page.enable");
     await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-    await send("Emulation.setDeviceMetricsOverride", {
-      width: 880,
-      height: 560,
-      deviceScaleFactor: 1.5,
-      mobile: false,
-    });
 
     let totalBytes = 0;
     await send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-color-scheme", value: "light" }],
     });
 
-    // Poster tahap 1 untuk desktop memakai kamera desktop agar serah-terima ke canvas tanpa lompatan.
+    // Poster tahap 1 untuk desktop ditangkap pada rasio widescreen 1600x900 (scale=1.35) agar memenuhi viewport desktop penuh tanpa tepi terpotong.
     const jobs = [
       ...Array.from({ length: 11 }, (_, step) => ({
         step,
@@ -149,7 +143,17 @@ async function main() {
     ];
 
     // POSTER_VARIANT=desktop menangkap ulang hanya poster desktop tanpa menyentuh 11 poster mobile.
+    let activeVariant = null;
     for (const { step, variant, filename } of jobs.filter((j) => !process.env.POSTER_VARIANT || j.variant === process.env.POSTER_VARIANT)) {
+      if (variant !== activeVariant) {
+        activeVariant = variant;
+        await send(
+          "Emulation.setDeviceMetricsOverride",
+          variant === "desktop"
+            ? { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false }
+            : { width: 880, height: 560, deviceScaleFactor: 1.5, mobile: false },
+        );
+      }
       await send("Page.navigate", { url: `${BASE_URL}/hero-poster?step=${step}&variant=${variant}` });
       await send("Runtime.evaluate", {
         expression: `new Promise((resolve, reject) => {

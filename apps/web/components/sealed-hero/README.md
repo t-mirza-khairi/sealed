@@ -1,6 +1,6 @@
 # Hero landing Sealed
 
-Hero di halaman `/` menceritakan satu proyek contoh, "Logo kedai Kopi Senja", dalam 11 tahap dari Brief sampai Paket Bukti menggunakan tata letak **Varian B (`Split Galeri`)** yang terkunci di **Light Mode** seragam dengan `/login`. Adegan 3D dirender three.js (`@react-three/fiber` dan `@react-three/drei`) di atas meja studio horizontal mengikuti scroll native, dengan **12 poster WebP terang** berkanal alpha sebagai jalur cadangan sebelum canvas siap, saat WebGL tidak tersedia, dan saat `prefers-reduced-motion`. Spec redesign ada di issue #105 (#106, #107, #108) dan keputusan arsitekturnya di [ADR 0006](../../../docs/adr/0006-hero-threejs-dan-poster.md).
+Hero di halaman `/` menceritakan satu proyek contoh, "Logo kedai Kopi Senja", dalam 11 tahap dari Brief sampai Paket Bukti menggunakan tata letak **Varian B (`Split Galeri`)** yang terkunci di **Light Mode** seragam dengan `/login`. Adegan 3D dirender three.js (`@react-three/fiber` dan `@react-three/drei`) di atas meja studio horizontal mengikuti scroll native, dengan **12 poster WebP terang** sebagai jalur cadangan sebelum canvas siap, saat WebGL tidak tersedia, dan saat `prefers-reduced-motion`. Spec redesign ada di issue #105 (#106, #107, #108) dan keputusan arsitekturnya di [ADR 0006](../../../docs/adr/0006-hero-threejs-dan-poster.md).
 
 ## Install dan jalankan
 
@@ -86,7 +86,7 @@ Seluruh dokumen kesepakatan dibuat dari geometri dan tekstur prosedural di kode 
 
 ## Membuat ulang 12 poster terang
 
-12 poster WebP terang berlatar transparan (`step-01-light.webp`..`step-11-light.webp` ditambah `step-01-desktop-light.webp`) disimpan di `apps/web/public/hero-posters/`. Poster dirender dari adegan three.js Varian B lewat rute dev-only `/hero-poster?step=0..10&variant=mobile|desktop` (`notFound()` di production) pada ukuran `880×560` @ `1.5x` (`1320×840`).
+12 poster WebP terang (`step-01-light.webp`..`step-11-light.webp` ditambah `step-01-desktop-light.webp`) disimpan di `apps/web/public/hero-posters/`. Poster dirender dari adegan three.js Varian B lewat rute dev-only `/hero-poster?step=0..10&variant=mobile|desktop` (`notFound()` di production) pada ukuran `880×560` @ `1.5x` (`1320×840`).
 
 Jalankan dari `apps/web` (membutuhkan Google Chrome / Chromium lokal):
 
@@ -94,4 +94,4 @@ Jalankan dari `apps/web` (membutuhkan Google Chrome / Chromium lokal):
 npm run capture:posters
 ```
 
-Variabel opsional: `CHROME_PATH` (path binary Chrome/Chromium), `BASE_URL` (pakai server dev yang sudah berjalan), `PORT` (default `3100`), `CDP_PORT` (default `9231`), dan `POSTER_VARIANT=desktop` (tangkap ulang poster desktop saja). Setelah selesai, jalankan `npm test` — `posters.test.ts` memverifikasi tepat 12 file terang ada, bertipe `RIFF/WEBP`, dan memiliki kanal alpha (`VP8X`).
+Variabel opsional: `CHROME_PATH` (path binary Chrome/Chromium), `BASE_URL` (pakai server dev yang sudah berjalan), `PORT` (default `3100`), `CDP_PORT` (default `9231`), dan `POSTER_VARIANT=desktop` (tangkap ulang poster desktop saja). Setelah selesai, jalankan `npm test` — `posters.test.ts` memverifikasi tepat 12 file terang ada dan bertipe `RIFF/WEBP`.
