@@ -166,6 +166,39 @@ type PaymentView = {
 };
 
 type PaymentMode = "sandbox" | "production";
+
+type EvidenceEvent = {
+  id: number;
+  kind:
+    | "contract_approved"
+    | "file_uploaded"
+    | "revision_round_sent"
+    | "revision_labels_confirmed"
+    | "addendum_responded"
+    | "invoice_paid"
+    | string;
+  payload: unknown;
+  created_at: string; // ISO 8601 UTC presisi mikrodetik ("2026-12-05T08:00:00.123456Z")
+  prev_hash: string | null; // SHA-256 hex 64 karakter; null pada peristiwa pertama
+  hash: string; // SHA-256 hex 64 karakter
+};
+
+type EvidencePackage = {
+  project_id: number;
+  project_name: string;
+  category: Category;
+  client_name: string;
+  contract_status: "draft" | "sent" | "approved";
+  events: EvidenceEvent[];
+};
+
+type EvidenceVerification = {
+  valid: boolean;
+  total_events: number;
+  checked_events: number;
+  broken_event_id: number | null; // id peristiwa pertama yang tidak cocok; null bila valid
+  verified_at: string; // ISO 8601 UTC
+};
 ```
 
 **Dua jenis Milestone.** `contract.milestones` (`MilestonePlan[]`) adalah rencana di Kontrak dan tidak punya id. Kunci `milestones` di tingkat atas respons (`MilestoneView[]`) adalah Milestone yang berjalan, punya `id`, `status`, dan `files`. Rute upload dan "Kirim milestone" memakai `id` dari `MilestoneView`.
@@ -366,6 +399,34 @@ Khusus `PAYMENT_MODE=sandbox`: melunasi Pembayaran dan Tagihan yang terikat pada
 
 - Sukses 200: sama dengan `GET /api/p/{token}`.
 - 404 bila `PAYMENT_MODE` bukan `sandbox`, token salah, atau Pembayaran bukan milik proyek ini.
+
+## Paket Bukti
+
+Rantai hash SHA-256 per proyek (`sha256(prev_hash || kind || payload_json || created_at)`). Bisa diakses oleh Freelancer pemilik proyek (lewat sesi login) dan Klien (lewat link `/p/{token}` tanpa login); pihak lain ditolak `401` atau `404`.
+
+### `GET /api/projects/{id}/evidence`
+
+Membaca metadata ringkas proyek dan seluruh linimasa peristiwa Paket Bukti berurutan berdasarkan `id`. Hanya Freelancer pemilik proyek.
+
+- Sukses 200: `EvidencePackage`. 401 bila belum masuk; 404 bila proyek tidak ditemukan atau bukan milik Freelancer ini.
+
+### `POST /api/projects/{id}/evidence/verify`
+
+Menghitung ulang seluruh rantai hash proyek langsung di server dari baris pertama hingga terakhir di `evidence_logs`. Hanya Freelancer pemilik proyek.
+
+- Sukses 200: `EvidenceVerification` (`valid: true` bila utuh, `valid: false` beserta `broken_event_id` bila ada baris yang diubah atau rantai terputus). 401/404 sama seperti `GET`.
+
+### `GET /api/p/{token}/evidence`
+
+Membaca Paket Bukti dari sisi Klien lewat link proyek tanpa login.
+
+- Sukses 200: `EvidencePackage`. 404 bila token salah; 409 bila Kontrak masih `draft`.
+
+### `POST /api/p/{token}/evidence/verify`
+
+Menjalankan verifikasi ulang rantai hash proyek di server dari sisi Klien lewat link proyek tanpa login.
+
+- Sukses 200: `EvidenceVerification`. 404 bila token salah; 409 bila Kontrak masih `draft`.
 
 ## Webhook Pembayaran
 
