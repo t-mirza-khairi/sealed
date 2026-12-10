@@ -16,6 +16,7 @@ use super::{
 use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
+    evidence::{self, EvidencePackage, EvidenceVerification},
     milestone,
     revision::{confirm_round, ConfirmRevisionRoundBody},
     token, AppState,
@@ -158,6 +159,24 @@ pub async fn get(
 ) -> Result<Json<FreelancerProjectView>, ApiError> {
     owned(&mut *s.db.acquire().await?, &user, id, false).await?;
     detail(&s, id).await
+}
+
+pub async fn evidence(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<EvidencePackage>, ApiError> {
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
+    Ok(Json(evidence::load_package(&s.db, id).await?))
+}
+
+pub async fn verify_evidence(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<EvidenceVerification>, ApiError> {
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
+    Ok(Json(evidence::verify(&s.db, id).await?))
 }
 
 /// Freelancer mengonfirmasi label final dan harga setiap Permintaan sebelum dikirim ke Klien.
