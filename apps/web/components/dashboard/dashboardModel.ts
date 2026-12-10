@@ -74,13 +74,13 @@ export const DASHBOARD_COPY = {
   actionQueueHeading: "Perlu tindakanmu",
 } as const;
 
-const VALID_CATEGORIES = new Set<Category>([
+export const VALID_CATEGORIES = new Set<Category>([
   "graphic_design",
   "illustration",
   "product_photo_editing",
 ]);
 
-const MAX_PROJECT_PRICE = 1_000_000_000_000;
+export const MAX_PROJECT_PRICE = 1_000_000_000_000;
 
 export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Plus, Sparkles, X } from "lucide-react";
 import { CATEGORY_LABELS, extractApiErrorMessage } from "../dashboard/dashboardModel";
-import type { DashboardBriefItem } from "../dashboard/types";
+import type { Category, DashboardBriefItem } from "../dashboard/types";
 import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
@@ -21,15 +22,19 @@ type CreateBriefModalProps = {
   onCreated: (item: DashboardBriefItem) => void;
 };
 
+const FIELD_CLASS =
+  "mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]";
+
 export function CreateBriefModal({
   open,
   onClose,
   onCreated,
 }: CreateBriefModalProps) {
+  const router = useRouter();
   const titleInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const [category, setCategory] = useState("graphic_design");
+  const [category, setCategory] = useState<Category>("graphic_design");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [budget, setBudget] = useState("1500000");
@@ -46,6 +51,12 @@ export function CreateBriefModal({
     Partial<Record<BriefFormField, string>>
   >({});
 
+  function handleClose() {
+    setFormError(null);
+    setFieldErrors({});
+    onClose();
+  }
+
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => titleInputRef.current?.focus(), 20);
@@ -56,12 +67,12 @@ export function CreateBriefModal({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !submitting) {
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open, submitting, onClose]);
+  }, [open, submitting]);
 
   if (!open) return null;
 
@@ -109,15 +120,23 @@ export function CreateBriefModal({
         }),
       });
 
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+
       const body = (await res.json().catch(() => null)) as
         | BriefApiResponse
         | { message?: string }
         | null;
 
       if (!res.ok || !body || !("id" in body)) {
-        setFormError(
-          extractApiErrorMessage(body, "Gagal memeriksa atau memposting Brief."),
-        );
+        if (res.status === 409) {
+          setDraftId(null);
+          setMissingItems([]);
+          router.refresh();
+        }
+        setFormError(extractApiErrorMessage(body, "Gagal, coba lagi."));
         return;
       }
 
@@ -132,7 +151,7 @@ export function CreateBriefModal({
       resetForm();
       onClose();
     } catch {
-      setFormError("Gagal terhubung ke server, coba lagi.");
+      setFormError("Gagal, coba lagi.");
     } finally {
       setSubmitting(false);
     }
@@ -151,7 +170,7 @@ export function CreateBriefModal({
       aria-modal="true"
       aria-labelledby="brief-create-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1d1f]/65 p-4 backdrop-blur-xs"
-      onClick={() => !submitting && onClose()}
+      onClick={() => !submitting && handleClose()}
     >
       <div
         className="max-h-[92svh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#d2d2d7] bg-white p-6"
@@ -169,7 +188,7 @@ export function CreateBriefModal({
           <button
             type="button"
             disabled={submitting}
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Tutup modal"
             className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
           >
@@ -192,8 +211,8 @@ export function CreateBriefModal({
               <select
                 id="brief-category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                onChange={(e) => setCategory(e.target.value as Category)}
+                className={FIELD_CLASS}
               >
                 {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
@@ -217,7 +236,7 @@ export function CreateBriefModal({
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Malang"
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className={FIELD_CLASS}
               />
               {fieldErrors.city && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.city}</p>
@@ -237,7 +256,7 @@ export function CreateBriefModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Logo untuk kedai Kopi Senja"
-              className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+              className={FIELD_CLASS}
             />
             {fieldErrors.title && (
               <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.title}</p>
@@ -253,10 +272,11 @@ export function CreateBriefModal({
                 id="brief-budget"
                 type="number"
                 min={1}
+                step={1}
                 required
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm tabular-nums text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className={`${FIELD_CLASS} tabular-nums`}
               />
               {fieldErrors.budget && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.budget}</p>
@@ -273,7 +293,7 @@ export function CreateBriefModal({
                 required
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className={FIELD_CLASS}
               />
               {fieldErrors.deadline && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.deadline}</p>
@@ -364,7 +384,7 @@ export function CreateBriefModal({
             <button
               type="button"
               disabled={submitting}
-              onClick={onClose}
+              onClick={handleClose}
               className="inline-flex h-11 cursor-pointer items-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
             >
               Batal

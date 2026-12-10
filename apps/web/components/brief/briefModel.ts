@@ -1,3 +1,4 @@
+import { MAX_PROJECT_PRICE, VALID_CATEGORIES } from "../dashboard/dashboardModel.ts";
 import type { Category, DashboardBriefItem } from "../dashboard/types.ts";
 
 export type ScopeMissingItemKey =
@@ -11,7 +12,7 @@ export type ScopeMissingItemKey =
   | "usage_rights";
 
 export type BriefFormInput = {
-  category: string;
+  category: Category | string;
   title: string;
   description: string;
   budget: string;
@@ -53,61 +54,53 @@ export const MISSING_ITEM_META: Record<
 > = {
   final_deliverable: {
     label: "Hasil akhir",
-    hint: "Sebutkan output final yang diinginkan (mis. 1 logo final + variasi hitam-putih).",
+    hint: "Sebutkan hasil akhir yang diharapkan agar ruang lingkup jelas.",
     snippetPrefix: "Hasil akhir:",
-    snippetExample: "Hasil akhir: 1 logo final dan variasi hitam-putih.",
+    snippetExample: "Hasil akhir: [sebutkan hasil akhir yang diharapkan].",
   },
   initial_concepts: {
     label: "Konsep awal",
     hint: "Tentukan jumlah konsep atau sketsa awal sebelum memilih 1.",
     snippetPrefix: "Konsep awal:",
-    snippetExample: "Konsep awal: 3 pilihan konsep sebelum final.",
+    snippetExample: "Konsep awal: [sebutkan jumlah konsep/sketsa awal].",
   },
   format_and_size: {
     label: "Format file & ukuran",
-    hint: "Sebutkan format dan resolusi (mis. PNG transparan, SVG, 3000×3000 px).",
+    hint: "Sebutkan format file dan resolusi yang dibutuhkan.",
     snippetPrefix: "Format & ukuran:",
-    snippetExample: "Format & ukuran: PNG transparan dan SVG (3000×3000 px).",
+    snippetExample: "Format & ukuran: [mis. PNG/JPG/SVG dan ukuran piksel].",
   },
   revision_quota: {
     label: "Kuota Putaran",
-    hint: "Sebutkan batas Putaran revisi yang diharapkan (mis. maksimal 3 Putaran).",
+    hint: "Sebutkan batas kuota Putaran yang diharapkan (mis. maksimal 3 Putaran).",
     snippetPrefix: "Kuota Putaran:",
-    snippetExample: "Kuota Putaran: maksimal 3 Putaran revisi.",
+    snippetExample: "Kuota Putaran: maksimal 3 Putaran.",
   },
   milestones_and_payment: {
     label: "Milestone & pembayaran",
-    hint: "Jelaskan pembagian tahap pembayaran (mis. 50% konsep dipilih, 50% final).",
+    hint: "Jelaskan pembagian Milestone dan pembayaran (mis. 50% konsep dipilih, 50% final).",
     snippetPrefix: "Milestone & pembayaran:",
     snippetExample: "Milestone & pembayaran: 50% setelah konsep dipilih, 50% setelah final.",
   },
   deadline: {
     label: "Tenggat pengerjaan",
-    hint: "Sebutkan target waktu atau jadwal review di deskripsi bila diperlukan.",
+    hint: "Sebutkan target waktu atau jadwal peninjauan di deskripsi bila perlu.",
     snippetPrefix: "Tenggat:",
-    snippetExample: "Tenggat: target selesai sesuai tanggal tenggat Brief.",
+    snippetExample: "Tenggat: sesuai tanggal tenggat Brief dengan jadwal peninjauan berkala.",
   },
   exclusions: {
     label: "Yang tidak termasuk",
-    hint: "Batasi pekerjaan tambahan di luar paket (mis. tidak termasuk stiker/kemasan).",
+    hint: "Batasi pekerjaan tambahan di luar kesepakatan utama.",
     snippetPrefix: "Tidak termasuk:",
-    snippetExample: "Tidak termasuk: desain stiker, kartu nama, dan kemasan.",
+    snippetExample: "Tidak termasuk: [sebutkan pekerjaan di luar kesepakatan].",
   },
   usage_rights: {
     label: "Hak pakai",
-    hint: "Tentukan kepemilikan/hak pakai hasil setelah Tagihan lunas.",
+    hint: "Tentukan hak pakai hasil setelah Tagihan lunas.",
     snippetPrefix: "Hak pakai:",
     snippetExample: "Hak pakai: hak pakai komersial penuh untuk Klien setelah lunas.",
   },
 };
-
-const VALID_CATEGORIES = new Set<Category>([
-  "graphic_design",
-  "illustration",
-  "product_photo_editing",
-]);
-
-const MAX_BUDGET = 1_000_000_000_000;
 
 function isValidIsoDate(raw: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
@@ -133,7 +126,8 @@ export function validateBriefInput(input: BriefFormInput):
   const description = input.description.trim();
   const city = input.city.trim();
   const deadline = input.deadline.trim();
-  const budget = Math.floor(Number(input.budget));
+  const budgetRaw = input.budget.trim();
+  const budget = Number(budgetRaw);
 
   if (!VALID_CATEGORIES.has(input.category as Category)) {
     fieldErrors.category =
@@ -149,9 +143,9 @@ export function validateBriefInput(input: BriefFormInput):
   } else if ([...description].length > 5000) {
     fieldErrors.description = "Deskripsi Brief maksimal 5000 karakter.";
   }
-  if (!Number.isFinite(budget) || budget < 1) {
-    fieldErrors.budget = "Anggaran harus lebih dari Rp0.";
-  } else if (budget > MAX_BUDGET) {
+  if (budgetRaw.length === 0 || !Number.isInteger(budget) || budget < 1) {
+    fieldErrors.budget = "Anggaran harus berupa bilangan bulat lebih dari Rp0.";
+  } else if (budget > MAX_PROJECT_PRICE) {
     fieldErrors.budget = "Anggaran melebihi batas maksimum.";
   }
   if (!isValidIsoDate(deadline)) {
@@ -214,6 +208,9 @@ export function formatBriefDeadlineLabel(deadlineIso: string): string {
 }
 
 export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefItem {
+  if (raw.status === "draft") {
+    throw new Error("Brief berstatus draft tidak boleh ditampilkan di Papan Brief.");
+  }
   return {
     id: raw.id,
     title: raw.title,

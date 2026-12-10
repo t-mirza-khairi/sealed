@@ -1826,7 +1826,9 @@ export function DashboardShell({
                 <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
                   <p className="text-base font-semibold text-[#1d1d1f]">
                     {apiAvailability.briefsList
-                      ? "Belum ada Brief terbuka saat ini."
+                      ? isFreelancer
+                        ? "Belum ada Brief terbuka saat ini."
+                        : "Belum ada Brief yang diposting."
                       : "Papan Brief belum aktif di server API ini."}
                   </p>
                   <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
@@ -1836,7 +1838,7 @@ export function DashboardShell({
                         : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."
                       : isFreelancer
                       ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
-                      : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."}
+                      : "Endpoint daftar Brief belum aktif di server API ini."}
                   </p>
                   {isFreelancer ? (
                     <button
@@ -1848,14 +1850,16 @@ export function DashboardShell({
                       Buat proyek baru
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setBriefModalOpen(true)}
-                      className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
-                    >
-                      <Plus size={16} aria-hidden />
-                      Posting Brief pertama
-                    </button>
+                    apiAvailability.briefsList && (
+                      <button
+                        type="button"
+                        onClick={() => setBriefModalOpen(true)}
+                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                      >
+                        <Plus size={16} aria-hidden />
+                        Posting Brief pertama
+                      </button>
+                    )
                   )}
                 </div>
               )}

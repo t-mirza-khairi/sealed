@@ -27,6 +27,19 @@ test("validateBriefInput rejects invalid fields and normalizes valid brief", () 
     assert.ok(invalid.fieldErrors.city);
   }
 
+  const decimalBudget = validateBriefInput({
+    category: "graphic_design",
+    title: "Logo",
+    description: "Butuh logo",
+    budget: "1500000.5",
+    deadline: "2026-12-20",
+    city: "Malang",
+  });
+  assert.equal(decimalBudget.ok, false);
+  if (!decimalBudget.ok) {
+    assert.ok(decimalBudget.fieldErrors.budget);
+  }
+
   const valid = validateBriefInput({
     category: "graphic_design",
     title: "  Logo untuk kedai Kopi Senja  ",
