@@ -1,5 +1,12 @@
 import { clamp01, lerp, sg } from "./timeline.ts";
 
+/** Baris-baris paragraf outro yang dianimasikan naik per baris (harus persis sama dengan HERO_COPY.outroBody). */
+export const OUTRO_BODY_LINES = [
+  "Sealed menjaga kesepakatan Freelancer dan Klien",
+  "dari Brief sampai lunas, dengan seluruh Tagihan",
+  "dan Pembayaran tercatat rapi dalam Paket Bukti.",
+] as const;
+
 /** Parameter ritme animasi ketik kata per kata di section outro. */
 export const OUTRO_TYPING_CONFIG = {
   /** Jeda singkat setelah kartu masuk viewport agar kartu sempat terangkat sebelum ketikan mulai. */

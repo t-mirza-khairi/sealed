@@ -173,8 +173,8 @@ Di seluruh halaman web, antarmuka memakai fondasi netral berkontras tinggi (kanv
 Kami secara tegas menolak estetika "kartu dalam kartu" yang ramai, gradien dekoratif mencolok, emoji sebagai ikon, serta bahasa visual atau salinan yang menyiratkan escrow (saldo, dompet, dana ditahan).
 
 **Key Characteristics:**
-- **Kanvas netral satu ruangan:** Latar halaman menyatu dengan meja kerja di hero, sehingga overscroll, penutup, dan halaman lain tidak pernah jatuh ke putih polos bawaan browser.
-- **Taktil namun terkendali:** Tekstur halus (serat kertas, gabus, amplop kraft, stempel karet) hidup pada representasi dokumen, sedangkan tombol, input, dan navigasi tetap bersih dan fungsional.
+- **Kanvas netral terpadu:** Halaman fungsional (`/login`, `/register`, `/dashboard`, `/p/[token]`) dan seksi penutup memakai kanvas terang `#f5f5f7` (`desk-light`), sedangkan adegan 3D hero menampilkan ruang studio atelier siang hari (dinding krem linen berjendela baja 3×3, meja kayu *smoked teak*, dan alas kulit arang `#35393f`) yang menyambung mulus ke `#f5f5f7` lewat gradasi `.heroExitMask`.
+- **Taktil namun terkendali:** Tekstur nyata dan PBR (kertas, amplop kraft, stempel karet, cat dinding fBm, serat kayu *smoked teak*, dan kulit berjahit pelana) hidup pada panggung 3D hero, sedangkan antarmuka kontrol aplikasi dan formulir tetap bersih, datar, dan fungsional.
 - **Kontras teruji otomatis:** Semua pasangan teks dan permukaan kunci diuji memenuhi WCAG AA (≥ 4,5:1), termasuk saat kertas miring terkena lampu kunci di adegan 3D.
 - **Non-escrow dan taat GLOSSARY:** Warna status dan label UI selalu membedakan saran AI dari konfirmasi Freelancer, serta hanya membicarakan Tagihan dan Pembayaran.
 
@@ -246,12 +246,11 @@ Setiap tahap memakai warna dari palet material/tinta yang sudah ada sebagai gari
 
 Sistem tata letak bersifat **mobile-first** dengan satu breakpoint struktural utama di `768px` (`md:`).
 
-- **Landing Hero (`/`):** Seksi scroll vertikal tinggi (`550vh` di mobile, `700vh` di desktop) dengan kanvas `sticky top-0 h-svh overflow-hidden`. Overlay HTML ditempatkan di tepi kanvas agar area tengah bersih bagi adegan 3D:
-  - Kiri atas: `Logo` (`top-4 left-4` mobile, `top-6 left-8` desktop) dan `StepCaption` tepat di bawahnya (`top-14` mobile, `top-[4.5rem]` desktop, lebar maks `max-w-sm`).
-  - Kanan atas (desktop): pasangan tombol `AuthLinks` (`top-6 right-6`).
-  - Bawah kiri: blok judul `<h1>` + kalimat manfaat (memudar setelah tahap 1 di desktop agar tidak menutupi benda kerja) dan di mobile memuat `AuthLinks` + `ScrollHint`.
-  - Navigasi tahap (`ProgressRail`): bilah horizontal di bawah caption pada mobile (`top-[7.75rem]`), berubah menjadi rel vertikal di sisi kanan pada desktop (`right-6 top-20 bottom-6`).
-- **Penutup (Outro):** Seksi `min-h-svh` berpusat vertikal dalam kontainer `max-w-2xl` (`px-4 py-16`, `md:px-8`) di atas permukaan meja yang sama dengan vignette dicerminkan (`-scale-y-100`) agar sambungan dari hero mulus tanpa garis potong.
+- **Landing Hero (`/` — Varian B `Split Galeri`):** Seksi scroll vertikal tinggi (`550vh` di mobile, `700vh` di desktop) dengan kanvas `sticky top-0 h-svh overflow-hidden` yang diakhiri gradasi `.heroExitMask`. Overlay HTML ditempatkan agar panggung atelier dan dokumen 3D tetap terbaca jelas:
+  - Desktop (`>= 768px`, `p <= 0.042`): Kartu intro *frosted vellum* terpusat vertikal di kiri (`left-8`, `.introVellumCard`), memuat `Logo`, `<h1>` (`#hero-title`), kalimat manfaat, tombol pill `Daftar`/`Masuk`, catatan Klien, dan petunjuk scroll `.introScrollDot`. Saat scroll melewati `0.042`, kartu bergeser keluar dengan `inert` + `aria-hidden` sehingga bebas *ghost focus*.
+  - Mobile (`< 768px`): Kanopi atas terang (`.topStudioCanopy`) untuk `Logo`, judul, ringkasan, dan petunjuk scroll, sementara bar tombol pill `Daftar`/`Masuk` (`min-h-[46px]`) disematkan di tepi bawah (`bottom-5`) dalam zona jempol dan prop sudut meja disembunyikan.
+  - HUD atas & rel tahap (`p > 0.042`): Bar status atas (`aria-live="polite"`) menampilkan `Logo`, penghitung tahap `tabular-nums`, `StepCaption`, dan tautan cepat `Masuk`/`Daftar` di desktop; `ProgressRail` muncul sebagai rel vertikal di sisi kanan pada desktop (`right-5`) dengan area klik yang nyaman.
+- **Penutup (Outro):** Seksi terpusat di atas `#f5f5f7` dan lengkung konsentris teal (`ConcentricArcs`) dengan transisi puncak `.outroEntryMask`, menampilkan kartu putih terpusat `max-w-2xl` (`.elevatedCard`) berisi `Logo`, `<h2>` (*"Mulai proyek pertamamu"*), tiga baris ringkasan (`OUTRO_BODY_LINES`, dilengkapi `.sr-only`), tombol pill `Daftar`/`Masuk`, dan catatan Klien.
 - **Halaman Formulir & Bacaan (`/login`, `/register`, `/dashboard`, `/privacy`):** Kontainer berpusat `mx-auto` dengan padding seragam `32px` (`p-8`), lebar sempit untuk formulir (`max-w-sm`, `384px`), sedang untuk ringkasan (`max-w-md`, `448px`), dan lebar bacaan (`max-w-2xl`, `672px`).
 - **Ritme Spasi:** Kelipatan dasar `4px` (`4`, `8`, `12`, `16`, `24`, `32`, `64`). Jarak antar tombol sejajar minimal `12px` (`gap-3`), jarak antar field formulir `16px` (`gap-4`).
 
@@ -261,10 +260,10 @@ Sealed menerapkan **kedalaman hibrida**: kontrol antarmuka HTML bersifat **datar
 
 - **Lapisan atmosfer meja (CSS):** Tersusun dari 4 lapis tak-interaktif (`pointer-events-none`) di belakang konten: warna dasar meja + noise SVG halus (`opacity 0.04`), lampu kunci radial kiri-atas (`--hero-key-light`), wash warna babak cerita (`opacity 0.16` terang / `0.2` gelap: gabus → biru → amber → hijau), dan vignette tepi (`--hero-vignette`).
 - **Z-index terkendali:** Latar meja dan canvas berada di lapisan dasar; seluruh overlay teks, CTA, dan `ProgressRail` berada satu lapis di atasnya (`z-10`).
-- **Gerak & reduced-motion:** Transisi UI standar berlangsung cepat dan sopan (`150ms–200ms` untuk hover/dot/tooltip, `500ms ease-out` untuk buka-tutup blok manfaat hero). Semua transisi wajib menghormati `prefers-reduced-motion` (`motion-reduce:transition-none`, smooth scroll Lenis dimatikan, dan hero beralih ke poster statis per tahap).
+- **Gerak & reduced-motion:** Transisi UI kontrol aplikasi dan hover berlangsung cepat dan sopan (`120ms–200ms`). Di seksi penutup (`OutroSection`), kemunculan teks memakai animasi editorial berjenjang satu kali saat masuk viewport (`outroEditorialLift` `680ms` dengan *soft-focus blur* `11px → 0` dan `outroLineGlideUp` `820ms`, jeda `115ms` per baris). Semua animasi wajib menghormati `prefers-reduced-motion` (`@media (prefers-reduced-motion: reduce)` meniadakan `animation`, `transform`, dan `filter` sehingga konten tampil penuh seketika, smooth scroll Lenis dimatikan, dan hero beralih ke 12 poster statis per tahap).
 
 ### Named Rules
-**The Flat-Chrome, Tactile-Artifact Rule.** Komponen kontrol UI (tombol, input, navigasi, banner) tetap datar tanpa drop shadow dekoratif; kedalaman fisik dan bayangan jatuh dicadangkan untuk representasi dokumen kerja agar mata pengunjung langsung tertuju pada kesepakatan.
+**The Flat-Chrome, Tactile-Artifact Rule.** Komponen kontrol aplikasi (tombol, input, navigasi, banner, halaman `/dashboard` & `/p/[token]`) tetap datar tanpa *drop shadow* dekoratif; pengecualian terkendali hanya diberikan pada kartu panggung penceritaan di landing hero (`.introVellumCard` bermaterial *frosted vellum* dan `.elevatedCard` di `OutroSection`) agar teks HTML tetap memiliki pemisahan optik yang nyaman di atas tekstur ruang kerja 3D.
 
 ## Shapes
 
@@ -323,4 +322,4 @@ Komponen UI Sealed terasa **tegas, ringan, dan bebas ornamen**—prioritas pada 
 - **Don't** samakan gaya visual saran AI dengan keputusan yang sudah dikonfirmasi Freelancer; saran AI harus selalu terbaca sebagai usulan yang menunggu konfirmasi.
 - **Don't** tambahkan font web eksternal pemblokir render pada halaman `/` atau masukkan library `three` / `qrcode` ke JS awal klien.
 - **Don't** gunakan emoji sebagai ikon antarmuka, kartu bertumpuk tanpa alasan, atau warna gelap pada kertas dokumen fisik di adegan 3D saat mode gelap.
-- **Don't** ubah `hero.module.css` dan `three/theme.ts` secara terpisah; keduanya wajib sinkron dan lolos `theme.test.ts`.
+- **Don't** ubah palet status atau warna dokumen di `hero.module.css` dan `three/theme.ts` tanpa menjaga keterbacaan `>= 4,5:1`; setiap perubahan warna di hero wajib lolos `theme.test.ts` (sementara pencahayaan atmosfer hangat atelier di `HeroCanvas.tsx` dan cat krem `.introVellumCard` tetap diselaraskan dengan terang studio).
