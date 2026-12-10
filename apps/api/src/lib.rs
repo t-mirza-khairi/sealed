@@ -7,6 +7,7 @@ pub mod evidence;
 pub mod llm;
 pub mod milestone;
 pub mod payment;
+pub mod profile;
 pub mod project;
 pub mod revision;
 pub mod token;
@@ -139,6 +140,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/health", get(health))
         .merge(auth::router())
         .merge(brief::router())
+        .merge(profile::router())
         .merge(project::router())
         .merge(payment::router())
         .with_state(state)

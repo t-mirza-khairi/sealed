@@ -17,6 +17,7 @@ servers:
 tags:
   - name: Akun
   - name: Papan Brief
+  - name: Profil Freelancer
   - name: Proyek Freelancer
   - name: Milestone
   - name: Klien
@@ -269,7 +270,155 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/profile:
+    get:
+      tags: [Profil Freelancer]
+      summary: Profil Freelancer milik sendiri
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Profil
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FreelancerProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Profil Freelancer]
+      summary: Sunting nama, kota, dan kategori
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProfileBody" }
+      responses:
+        "200":
+          description: Profil tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FreelancerProfile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/profile/portfolio/images:
+    post:
+      tags: [Profil Freelancer]
+      summary: Unggah gambar portofolio
+      description: Body adalah byte file mentah. Pemeriksaan sama dengan unggahan Milestone, tetapi hanya PNG/JPG.
+      security: [{ session: [] }]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string, maxLength: 200, example: maskot.png }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 20971520 }
+      responses:
+        "201":
+          description: Gambar tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: File lebih dari 20 MB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Bukan PNG atau JPG
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/profile/portfolio/links:
+    post:
+      tags: [Profil Freelancer]
+      summary: Tambah link portofolio (http/https)
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              additionalProperties: false
+              properties:
+                url: { type: string, maxLength: 500, example: "https://www.behance.net/dimas" }
+      responses:
+        "201":
+          description: Link tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortfolioItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/profile/portfolio/{item_id}:
+    parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      tags: [Profil Freelancer]
+      summary: Hapus butir portofolio milik sendiri
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Terhapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/freelancers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [Profil Freelancer]
+      summary: Profil Freelancer untuk dinilai dari Penawaran
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Profil
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FreelancerProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /api/projects:
+    get:
+      tags: [Proyek Freelancer]
+      summary: Dashboard proyek (Freelancer atau Klien), terbaru di atas
+      description: |
+        Freelancer mendapat proyek miliknya. Klien mendapat proyek dari Penawaran terpilih pada Brief miliknya
+        yang Kontraknya bukan `draft`, ditambah `client_link` dan `freelancer_name`;
+        semua aksi Klien tetap lewat `client_link` (ADR-0004).
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Daftar proyek
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: "#/components/schemas/ProjectDetailFreelancer"
+                    - $ref: "#/components/schemas/ProjectListItemClient"
+        "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [Proyek Freelancer]
       summary: Buat proyek jalur pintas dengan draft Kontrak bawaan kategori
@@ -996,6 +1145,49 @@ components:
             milestones:
               type: array
               items: { $ref: "#/components/schemas/MilestoneViewClient" }
+
+    UpdateProfileBody:
+      type: object
+      required: [full_name, city, category]
+      additionalProperties: false
+      properties:
+        full_name: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 100 }
+        category: { $ref: "#/components/schemas/Category" }
+
+    PortfolioItem:
+      type: object
+      required: [id, kind, url]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [image, link] }
+        url:
+          type: string
+          description: Presigned URL gambar (10 menit) atau link luar apa adanya.
+
+    FreelancerProfile:
+      type: object
+      required: [id, full_name, city, category, portfolio]
+      properties:
+        id: { type: integer, format: int64 }
+        full_name: { type: string }
+        city: { type: [string, "null"] }
+        category:
+          oneOf:
+            - $ref: "#/components/schemas/Category"
+            - type: "null"
+        portfolio:
+          type: array
+          items: { $ref: "#/components/schemas/PortfolioItem" }
+
+    ProjectListItemClient:
+      allOf:
+        - $ref: "#/components/schemas/ProjectDetailClient"
+        - type: object
+          required: [client_link, freelancer_name]
+          properties:
+            client_link: { type: string, example: /p/abc123 }
+            freelancer_name: { type: string }
 
     MilestoneBase:
       type: object

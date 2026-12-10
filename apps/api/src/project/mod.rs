@@ -20,7 +20,10 @@ use crate::{error::ApiError, AppState};
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/api/projects", post(freelancer::create))
+        .route(
+            "/api/projects",
+            get(freelancer::list).post(freelancer::create),
+        )
         .route("/api/projects/{id}", get(freelancer::get))
         .route("/api/projects/{id}/evidence", get(freelancer::evidence))
         .route(
