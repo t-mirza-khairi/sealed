@@ -199,6 +199,44 @@ type EvidenceVerification = {
   broken_event_id: number | null; // id peristiwa pertama yang tidak cocok; null bila valid
   verified_at: string; // ISO 8601 UTC
 };
+
+type ScopeMissingItemKey =
+  | "final_deliverable"
+  | "initial_concepts"
+  | "format_and_size"
+  | "revision_quota"
+  | "milestones_and_payment"
+  | "deadline"
+  | "exclusions"
+  | "usage_rights";
+
+type BriefView = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number; // rupiah, bilangan bulat
+  deadline: string; // YYYY-MM-DD
+  city: string;
+  status: "draft" | "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  fallback: boolean;
+  client_name: string;
+};
+
+type BriefListItem = {
+  id: number;
+  category: Category;
+  title: string;
+  description: string;
+  budget: number;
+  deadline: string;
+  city: string;
+  status: "open" | "closed";
+  missing_items: ScopeMissingItemKey[];
+  client_name: string;
+  created_at: string; // ISO 8601 UTC
+};
 ```
 
 **Dua jenis Milestone.** `contract.milestones` (`MilestonePlan[]`) adalah rencana di Kontrak dan tidak punya id. Kunci `milestones` di tingkat atas respons (`MilestoneView[]`) adalah Milestone yang berjalan, punya `id`, `status`, dan `files`. Rute upload dan "Kirim milestone" memakai `id` dari `MilestoneView`.
@@ -217,6 +255,34 @@ type EvidenceVerification = {
 Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional (bawaan `freelancer`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
 
 Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
+
+## Papan Brief
+
+### `POST /api/briefs`
+
+Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa AI → satu panggilan `LlmClient` untuk deteksi joki + daftar butir scope kosong, atau jalur cadangan saat AI gagal/timeout/batas 5 panggilan per Brief tercapai).
+
+```json
+{
+  "brief_id": 12,
+  "category": "graphic_design",
+  "title": "Logo untuk kedai Kopi Senja",
+  "description": "Butuh logo baru untuk kedai kopi kecil di Malang.",
+  "budget": 1500000,
+  "deadline": "2026-12-20",
+  "city": "Malang",
+  "confirm": false
+}
+```
+
+- `brief_id` dan `confirm` opsional (`confirm` bawaan `false`).
+- Jika mengandung kata joki atau ditandai joki oleh AI, langsung ditolak `400` dengan alasan (tanpa override walau `confirm: true`).
+- Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
+- Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
+
+### `GET /api/briefs`
+
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer mengembalikan semua Brief `open` (`BriefListItem[]`).
 
 ## Freelancer: proyek dan Kontrak
 

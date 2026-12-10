@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE briefs\n                 SET category = $2, title = $3, description = $4, budget = $5,\n                     deadline = $6, city = $7, status = $8, missing_items = $9,\n                     ai_calls_used = $10, last_check_hash = $11, last_check_fallback = $12,\n                     updated_at = now()\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Int4",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3813d3025fd0d5c08089ee1b58d9f5244c2cf662862a4b91a171716ba446f1ff"
+}
