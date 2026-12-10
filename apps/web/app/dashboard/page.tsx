@@ -144,7 +144,12 @@ async function fetchBriefsIfSupported(
   }
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
   const cookie = (await cookies()).toString();
   const meResult = await fetchMe(cookie);
 
@@ -208,6 +213,7 @@ export default async function DashboardPage() {
       initialProjects={projectsResult.projects}
       initialBriefs={briefsResult.briefs}
       apiAvailability={apiAvailability}
+      initialTab={tab}
     />
   );
 }
