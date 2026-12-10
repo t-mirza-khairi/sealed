@@ -5,7 +5,7 @@ mod client;
 mod defaults;
 mod freelancer;
 mod link;
-mod milestone;
+pub mod snapshot;
 
 use axum::{
     extract::DefaultBodyLimit,
@@ -33,17 +33,38 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/projects/{id}/milestones/{milestone_id}/files",
-            post(milestone::upload).layer(DefaultBodyLimit::max(milestone::MAX_UPLOAD)),
+            post(crate::milestone::upload)
+                .layer(DefaultBodyLimit::max(crate::milestone::MAX_UPLOAD)),
         )
         .route(
             "/api/projects/{id}/milestones/{milestone_id}/submit",
-            post(milestone::submit),
+            post(crate::milestone::submit),
+        )
+        .route(
+            "/api/projects/{id}/revision-rounds/{round_id}/confirm",
+            post(freelancer::confirm_revision_round),
         )
         .route("/api/p/{token}", get(client::get))
         .route("/api/p/{token}/contract/approve", post(client::approve))
         .route(
             "/api/p/{token}/milestones/{milestone_id}/approve",
             post(client::approve_milestone),
+        )
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/revision-rounds",
+            post(client::create_revision_round),
+        )
+        .route(
+            "/api/p/{token}/revision-rounds/{round_id}/respond",
+            post(client::respond_revision_round),
+        )
+        .route(
+            "/api/p/{token}/milestones/{milestone_id}/payments",
+            post(client::create_payment),
+        )
+        .route(
+            "/api/p/{token}/payments/{payment_id}/simulate",
+            post(client::simulate_payment),
         )
 }
 
@@ -61,7 +82,7 @@ pub struct Scope {
     pub usage_rights: String,
 }
 
-#[derive(Serialize, Deserialize, sqlx::FromRow)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Milestone {
     pub title: String,
@@ -88,10 +109,10 @@ pub struct Project {
     pub category: String,
     pub client_name: String,
     pub client_whatsapp: Option<String>,
+    pub remaining_revision_quota: i32,
     pub contract: Contract,
 }
 
-#[derive(sqlx::FromRow)]
 struct ProjectRow {
     id: i64,
     name: String,
@@ -107,22 +128,31 @@ struct ProjectRow {
     contract_approved_at: Option<String>,
 }
 
-async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
-    let r: ProjectRow = sqlx::query_as(
-        r#"SELECT id, name, category, client_name, client_whatsapp, contract_status, price, scope,
+pub(crate) async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
+    let r = sqlx::query_as!(
+        ProjectRow,
+        r#"SELECT id, name, category, client_name, client_whatsapp, contract_status, price,
+                  scope AS "scope: Json<Scope>",
                   revision_quota, extra_revision_price, contract_approved_name,
                   to_char(contract_approved_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                     AS contract_approved_at
            FROM projects WHERE id = $1"#,
+        id,
     )
-    .bind(id)
     .fetch_one(&mut *conn)
     .await?;
-    let milestones = sqlx::query_as(
+    let milestones = sqlx::query_as!(
+        Milestone,
         "SELECT title, percent FROM milestones WHERE project_id = $1 ORDER BY position",
+        id,
     )
-    .bind(id)
     .fetch_all(&mut *conn)
+    .await?;
+    let used_quota: i64 = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM revision_rounds WHERE project_id = $1 AND used_quota = true"#,
+        id,
+    )
+    .fetch_one(&mut *conn)
     .await?;
     Ok(Project {
         id: r.id,
@@ -130,6 +160,7 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
         category: r.category,
         client_name: r.client_name,
         client_whatsapp: r.client_whatsapp,
+        remaining_revision_quota: crate::revision::remaining_quota(r.revision_quota, used_quota),
         contract: Contract {
             status: r.contract_status,
             price: r.price,
@@ -143,42 +174,24 @@ async fn load(conn: &mut PgConnection, id: i64) -> Result<Project, ApiError> {
     })
 }
 
-async fn replace_milestones(
-    conn: &mut PgConnection,
-    project_id: i64,
-    milestones: &[Milestone],
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM milestones WHERE project_id = $1")
-        .bind(project_id)
-        .execute(&mut *conn)
-        .await?;
-    for (i, m) in milestones.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO milestones (project_id, position, title, percent) VALUES ($1, $2, $3, $4)",
-        )
-        .bind(project_id)
-        .bind(i as i32)
-        .bind(&m.title)
-        .bind(m.percent)
-        .execute(&mut *conn)
-        .await?;
-    }
-    Ok(())
+pub(crate) const MAX_PRICE: i64 = 1_000_000_000_000;
+
+pub(crate) fn is_valid_price(price: i64) -> bool {
+    (1..=MAX_PRICE).contains(&price)
 }
 
-const MAX_PRICE: i64 = 1_000_000_000_000;
+pub(crate) fn trim_required(v: &str, max: usize) -> Option<String> {
+    let v = v.trim();
+    (!v.is_empty() && v.chars().count() <= max).then(|| v.to_owned())
+}
 
 /// Teks wajib: dipangkas, tidak kosong, paling banyak `max` karakter.
-fn required(v: &str, max: usize, msg: &'static str) -> Result<String, ApiError> {
-    let v = v.trim();
-    if v.is_empty() || v.chars().count() > max {
-        return Err(ApiError(StatusCode::BAD_REQUEST, msg));
-    }
-    Ok(v.to_owned())
+pub(crate) fn required(v: &str, max: usize, msg: &'static str) -> Result<String, ApiError> {
+    trim_required(v, max).ok_or(ApiError(StatusCode::BAD_REQUEST, msg))
 }
 
 fn check_price(price: i64) -> Result<(), ApiError> {
-    if !(1..=MAX_PRICE).contains(&price) {
+    if !is_valid_price(price) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "Harga harus lebih dari Rp0.",

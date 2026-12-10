@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status,\n                  (position = 0 AND position <> (SELECT max(position) FROM milestones\n                                                 WHERE project_id = $2)) AS \"is_concept!\"\n           FROM milestones WHERE id = $1 AND project_id = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_concept!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "01a4f9ac9a811d2093dc529cb1885f9c46243a40996b153c2f80b597bcabae6c"
+}

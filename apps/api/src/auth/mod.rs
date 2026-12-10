@@ -1,5 +1,6 @@
 //! Akun: daftar, masuk, keluar, dan extractor `CurrentUser` untuk rute yang butuh login.
 
+pub mod google;
 mod handlers;
 mod password;
 mod session;
@@ -19,4 +20,6 @@ pub fn router() -> Router<AppState> {
         .route("/api/auth/login", post(handlers::login))
         .route("/api/auth/logout", post(handlers::logout))
         .route("/api/auth/me", get(handlers::me))
+        .route("/api/auth/google", get(handlers::google_start))
+        .route("/api/auth/google/callback", get(handlers::google_callback))
 }

@@ -1,21 +1,50 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use sealed_api::{llm::FakeLlm, payment::FakePayment, AppState, Config};
+use sealed_api::{
+    auth::google::{GoogleOAuth, GoogleOAuthClient},
+    llm::{FakeLlm, GeminiLlm, LlmClient},
+    payment::{FakePayment, MidtransPayment, PaymentGateway, Qris},
+    AppState, Config,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     sealed_api::load_env();
     let cfg = Config::from_env()?;
+    let db = sealed_api::connect_db(&cfg).await?;
+    sealed_api::recover_awaiting_revision_rounds(&db).await?;
+    let llm: Arc<dyn LlmClient> = match GeminiLlm::from_env() {
+        Some(g) => Arc::new(g),
+        None => Arc::new(FakeLlm::default()),
+    };
+    let payment: Arc<dyn PaymentGateway> = match MidtransPayment::from_config(&cfg) {
+        Some(m) => Arc::new(m),
+        None => {
+            let fake = FakePayment::default();
+            if cfg.payment_mode.is_sandbox() {
+                // shortcut: bila MIDTRANS_SERVER_KEY kosong di mode sandbox lokal, pakai URL QRIS tiruan agar alur tetap jalan.
+                fake.set(Some(Qris {
+                    qr_url: "https://api.sandbox.midtrans.com/v2/qris/sandbox-demo/qr-code".into(),
+                }));
+            }
+            Arc::new(fake)
+        }
+    };
+    let google_oauth: Option<Arc<dyn GoogleOAuthClient>> =
+        GoogleOAuth::from_env().map(|g| Arc::new(g) as Arc<dyn GoogleOAuthClient>);
     let state = AppState {
-        db: sealed_api::connect_db(&cfg).await?,
+        db,
         s3: sealed_api::s3_client(&cfg, &cfg.s3_endpoint),
         s3_public: sealed_api::s3_client(&cfg, &cfg.s3_public_endpoint),
         bucket: cfg.s3_bucket.clone(),
         link_token_key: cfg.link_token_key,
-        // shortcut: fake yang selalu gagal (alur memakai jalur cadangan) dan tanpa QRIS,
-        // ganti dengan client LLM dan Midtrans asli di tiket Penjaga Scope dan Tagihan.
-        llm: Arc::new(FakeLlm::default()),
-        payment: Arc::new(FakePayment::default()),
+        llm,
+        llm_timeout: Duration::from_secs(15),
+        payment,
+        payment_mode: cfg.payment_mode,
+        midtrans_server_key: cfg.midtrans_server_key.clone(),
+        google_oauth,
+        google_redirect_uri: cfg.google_redirect_uri.clone(),
     };
     let addr = std::env::var("API_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;

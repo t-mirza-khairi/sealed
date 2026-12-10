@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE projects\n         SET contract_status = 'approved', contract_approved_name = $2, contract_approved_at = now()\n         WHERE client_token_hash = $1 AND contract_status = 'sent' RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fd34a1f6a1aa7a50d0f0fc0847b1fa00f38be33d6b822fdc3383e0f9236b47ad"
+}

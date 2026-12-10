@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO scope_items (round_id, kind, file_id, x, y, comment)\n             VALUES ($1, 'pin', $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Float8",
+        "Float8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0f052924595210f2ff07e91b68b0217ee9ad0016fa27a547e92459f9716b0728"
+}

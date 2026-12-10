@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.id, i.milestone_id, i.addendum_id, i.amount, i.status\n         FROM invoices i JOIN milestones m ON m.id = i.milestone_id\n         WHERE m.project_id = $1 ORDER BY i.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "milestone_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "addendum_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "amount",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a9fd06564620b74774cedd5992e4e3325d01b96b64e375856ea039f2e78d7611"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE projects SET ai_calls_used = ai_calls_used + 1\n         WHERE id = $1 AND ai_calls_used < $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2ed3ce2df4bfe18c39f005c54f790c68eeac3c49abc47553d0b453d1d3652fbf"
+}

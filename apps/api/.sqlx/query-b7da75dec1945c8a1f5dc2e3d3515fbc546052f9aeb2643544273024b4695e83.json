@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oauth_states SET expires_at = now() - interval '1 second' WHERE state_hash = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7da75dec1945c8a1f5dc2e3d3515fbc546052f9aeb2643544273024b4695e83"
+}

@@ -37,7 +37,7 @@ Tampilkan `message` apa adanya. Bila body tidak bisa dibaca sebagai JSON (jaring
 ```ts
 type Role = "freelancer" | "client";
 
-type CurrentUser = { id: number; email: string; role: Role };
+type CurrentUser = { id: number; full_name: string; email: string; phone: string; role: Role };
 
 type Category = "graphic_design" | "illustration" | "product_photo_editing";
 // Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".
@@ -73,6 +73,7 @@ type Project = {
   category: Category;
   client_name: string;
   client_whatsapp: string | null;
+  remaining_revision_quota: number; // sisa kuota Putaran proyek
   contract: Contract;
 };
 
@@ -92,15 +93,79 @@ type MilestoneView = {
   status: "in_progress" | "submitted" | "approved";
   files: FileView[];
   selected_file_id: number | null; // gambar konsep pilihan Klien
-  invoices: InvoiceView[]; // kosong sampai Milestone disetujui
+  invoices: InvoiceView[]; // kosong sampai Milestone atau Addendum disetujui
+  payments: PaymentView[]; // QRIS yang dibuat untuk Tagihan di Milestone ini
+  revision_rounds: RevisionRoundView[]; // dari GET /api/p/{token} tanpa field saran AI
+  addendums: AddendumView[]; // Addendum yang menempel pada Milestone ini
+};
+
+type RevisionRoundStatus = "awaiting_label" | "awaiting_freelancer" | "awaiting_client" | "done";
+
+type RevisionItemClient = {
+  id: number;
+  kind: "pin" | "note";
+  file_id: number | null;
+  x: number | null; // 0..1
+  y: number | null; // 0..1
+  comment: string;
+  final_label: "in_scope" | "out_of_scope" | null;
+  final_reason: string | null;
+  final_price: number | null;
+  status: "pending" | "approved" | "rejected";
+};
+
+type RevisionItemFreelancer = RevisionItemClient & {
+  ai_label: "in_scope" | "out_of_scope" | null;
+  ai_reason: string | null;
+  ai_suggested_price: number | null;
+};
+
+type RevisionRoundView = {
+  id: number;
+  status: RevisionRoundStatus;
+  used_quota: boolean;
+  extra_round_price: number | null;
+  extra_round_status: "pending" | "approved" | "rejected" | null;
+  ai_note?: string; // hanya di sisi Freelancer (mis. pesan cadangan saat AI gagal)
+  items: RevisionItemClient[] | RevisionItemFreelancer[];
+};
+
+type AddendumItemView = {
+  kind: "scope_item" | "extra_round";
+  item_id?: number; // ada bila kind = "scope_item"
+  description: string;
+  amount: number; // rupiah
+};
+
+type AddendumView = {
+  id: number;
+  round_id: number;
+  invoice_id: number;
+  total_amount: number; // rupiah
+  items: AddendumItemView[];
+  created_at: string; // ISO 8601 UTC
 };
 
 // Tagihan. Sealed tidak memegang dana: tampilkan hanya nominal dan status bayarnya.
 type InvoiceView = {
   id: number;
+  addendum_id?: number; // ada bila Tagihan milik Addendum
   amount: number; // rupiah
   status: "unpaid" | "paid";
 };
+
+// Pembayaran QRIS yang mengunci nominal dan daftar Tagihan saat QR dibuat.
+type PaymentView = {
+  id: number;
+  order_id: string;
+  amount: number; // rupiah, terkunci saat QR dibuat
+  qr_url: string;
+  status: "pending" | "paid";
+  invoice_ids: number[];
+  paid_at: string | null; // ISO 8601 UTC
+};
+
+type PaymentMode = "sandbox" | "production";
 ```
 
 **Dua jenis Milestone.** `contract.milestones` (`MilestonePlan[]`) adalah rencana di Kontrak dan tidak punya id. Kunci `milestones` di tingkat atas respons (`MilestoneView[]`) adalah Milestone yang berjalan, punya `id`, `status`, dan `files`. Rute upload dan "Kirim milestone" memakai `id` dari `MilestoneView`.
@@ -109,12 +174,16 @@ type InvoiceView = {
 
 | Endpoint | Body | Sukses |
 |---|---|---|
-| `POST /api/auth/register` | `{ email, password, role: Role }` | 201 `CurrentUser`, memasang cookie |
+| `POST /api/auth/register` | `{ full_name, email, phone, password, password_confirmation, role?: Role }` | 201 `CurrentUser`, memasang cookie |
 | `POST /api/auth/login` | `{ email, password }` | 200 `CurrentUser`, memasang cookie |
 | `POST /api/auth/logout` | tanpa body | 204, menghapus cookie |
 | `GET /api/auth/me` | - | 200 `CurrentUser`; 401 bila belum masuk |
+| `GET /api/auth/google?mode=login\|register` | - | 303 ke Google OAuth2 (atau `/{mode}?error=google_not_configured` bila belum dikonfigurasi) |
+| `GET /api/auth/google/callback` | - | 303 ke `/dashboard` + cookie sesi (atau `/{mode}?error=google_cancelled\|google_failed`; juga diteruskan dari `/auth/callback/google`) |
 
-Aturan daftar: email memuat `@`, password minimal 8 karakter. Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
+Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional (bawaan `freelancer`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
+
+Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
 
 ## Freelancer: proyek dan Kontrak
 
@@ -159,7 +228,7 @@ Mengganti seluruh isi Kontrak. Hanya saat `contract.status` = `draft`; selain it
 }
 ```
 
-Aturan: `price` ≥ 1; setiap butir `scope` paling panjang 2000 karakter; 1 sampai 10 Milestone; setiap `percent` 1 sampai 100 dan totalnya tepat 100; `revision_quota` 0 sampai 100; `extra_revision_price` ≥ 0.
+Aturan: `price` ≥ 1; setiap butir `scope` paling panjang 2000 karakter; 1 sampai 10 Milestone; setiap `percent` 1 sampai 100 dan totalnya tepat 100; `revision_quota` 0 sampai 100; `extra_revision_price` ≥ 1.
 
 Sukses 200: `Project`. Id `MilestoneView` berganti setiap kali Kontrak disimpan; ambil ulang `GET /api/projects/{id}` sebelum memakai id Milestone.
 
@@ -194,7 +263,26 @@ Sukses 201: `FileView`.
 
 ### `POST /api/projects/{id}/milestones/{milestone_id}/submit`
 
-"Kirim milestone": `in_progress → submitted`. Butuh minimal satu file; 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
+"Kirim milestone": `in_progress → submitted`. Butuh minimal satu file (dan bila ada Addendum baru di Milestone itu, butuh minimal satu file yang diunggah sesudah Addendum terbentuk); 409 bila belum ada file atau Milestone sudah dikirim. Sukses 200: `MilestoneView[]` seluruh proyek.
+
+### `POST /api/projects/{id}/revision-rounds/{round_id}/confirm`
+
+Freelancer mengonfirmasi label final, alasan opsional, dan harga final setiap Permintaan pada Paket Revisi berstatus `awaiting_freelancer`.
+
+```json
+{
+  "items": [
+    { "id": 101, "final_label": "in_scope", "final_reason": "Masih dalam scope.", "final_price": null },
+    { "id": 102, "final_label": "out_of_scope", "final_reason": "Stiker di luar Kontrak.", "final_price": 150000 }
+  ]
+}
+```
+
+- Semua Permintaan di Paket Revisi wajib disertakan tepat satu kali; `out_of_scope` wajib memiliki `final_price` 1..1.000.000.000.000, sedangkan `in_scope` harus `final_price: null`.
+- Paket memakai 1 Putaran bila minimal satu Permintaan berlabel final `in_scope` dan kuota masih ada; paket yang hanya berisi `out_of_scope` tidak memakai Putaran.
+- Bila semua `in_scope` dan kuota masih ada, paket melompat ke `done` dan Milestone kembali ke `in_progress`.
+- Bila kuota habis dan ada `in_scope`, `extra_round_price` (dari Kontrak) dan `extra_round_status: "pending"` muncul untuk persetujuan Klien.
+- Sukses 200: sama dengan `GET /api/projects/{id}`. 400 bila validasi item gagal; 404 bila proyek/paket tidak ditemukan; 409 bila status bukan `awaiting_freelancer`.
 
 ## Klien lewat link proyek
 
@@ -202,7 +290,7 @@ Klien tidak login. Halaman web `/p/{token}` memanggil API dengan token yang sama
 
 ### `GET /api/p/{token}`
 
-Sukses 200: `Project & { milestones: MilestoneView[] }` (tanpa `client_link`). 409 bila Kontrak masih `draft`: tampilkan `message` ("Kontrak sedang disiapkan Freelancer.").
+Sukses 200: `Project & { payment_mode: PaymentMode; milestones: MilestoneView[] }` (tanpa `client_link`). 409 bila Kontrak masih `draft`: tampilkan `message` ("Kontrak sedang disiapkan Freelancer.").
 
 ### `POST /api/p/{token}/contract/approve`
 
@@ -226,7 +314,66 @@ Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Mile
 
 - 400: Milestone konsep tanpa pilihan, gambar bukan milik Milestone itu, atau Milestone bukan konsep tetapi mengirim `selected_file_id`.
 - 404: token salah atau Milestone bukan milik proyek ini.
-- 409: Milestone belum dikirim atau sudah disetujui.
+- 409: Milestone belum dikirim, sudah disetujui, atau masih ada Paket Revisi yang belum `done` di Milestone itu.
+
+### `POST /api/p/{token}/milestones/{milestone_id}/revision-rounds`
+
+Klien mengirim satu Paket Revisi (kumpulan pin di gambar preview + catatan umum opsional) untuk Milestone berstatus `submitted`.
+
+```json
+{
+  "pins": [
+    { "file_id": 12, "x": 0.25, "y": 0.5, "comment": "Warna cokelat kurang gelap." }
+  ],
+  "note": "Sekalian desain stiker."
+}
+```
+
+- Minimal satu pin atau catatan wajib diisi; koordinat `x` dan `y` berada di `0..1` pada gambar (`kind: "image"`) milik Milestone tersebut.
+- Sukses 201: sama dengan `GET /api/p/{token}`; respons langsung kembali dengan status Paket Revisi `awaiting_label` sebelum Penjaga Scope selesai memberi saran label di latar belakang (`awaiting_label → awaiting_freelancer`). Rute Klien tidak pernah mengembalikan saran AI (`ai_label`, `ai_reason`, `ai_suggested_price`, `ai_note`).
+- 400: tanpa pin maupun catatan, koordinat di luar `0..1`, atau `file_id` bukan gambar milik Milestone ini.
+- 404: token salah atau Milestone bukan milik proyek ini.
+- 409: Milestone bukan `submitted`, atau masih ada Paket Revisi yang belum `done` di Milestone itu.
+
+### `POST /api/p/{token}/revision-rounds/{round_id}/respond`
+
+Klien memilih Setuju (`"approved"`) atau Tolak (`"rejected"`) per Permintaan `out_of_scope` dan biaya Putaran tambahan (jika `extra_round_status` = `"pending"`).
+
+```json
+{
+  "items": [{ "id": 102, "decision": "approved" }],
+  "extra_round": "approved"
+}
+```
+
+- `extra_round` wajib dikirim bila dan hanya bila Paket Revisi memiliki biaya Putaran tambahan (`extra_round_status` = `"pending"`).
+- Bila minimal satu disetujui, terbentuk satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone tempat Paket Revisi dikirim.
+- Bila biaya Putaran tambahan ditolak, semua Permintaan `in_scope` pada paket itu ikut berstatus `rejected` dan Putaran tidak terpakai.
+- Setelah paket `done`, Milestone kembali ke `in_progress`; Klien baru bisa menyetujui Milestone setelah Freelancer mengirim ulang Milestone.
+- Sukses 200: sama dengan `GET /api/p/{token}`. 400 bila keputusan tidak valid/tidak lengkap; 404 bila token atau paket tidak ditemukan; 409 bila status paket bukan `awaiting_client`.
+
+### `POST /api/p/{token}/milestones/{milestone_id}/payments`
+
+Membuat satu Pembayaran QRIS (Midtrans Core API `payment_type: qris`) yang mengunci nominal atas semua Tagihan `unpaid` di Milestone tersebut (termasuk Tagihan Addendum yang menempel) yang belum terikat QR `pending`.
+
+- Jika seluruh Tagihan `unpaid` di Milestone itu sudah terikat pada QR `pending`, mengembalikan `200` dengan data proyek saat ini (QR aktif yang sama).
+- Jika muncul Tagihan baru setelah QR sebelumnya dibuat, nominal QR lama tidak berubah; memanggil rute ini lagi membuat QR baru hanya untuk Tagihan baru tersebut.
+- Sukses 201 (baru dibuat) atau 200 (QR aktif sudah ada): sama dengan `GET /api/p/{token}`. 404 bila token atau Milestone tidak ditemukan; 409 bila tidak ada Tagihan yang perlu dibayar; 502 bila gateway Pembayaran gagal.
+
+### `POST /api/p/{token}/payments/{payment_id}/simulate`
+
+Khusus `PAYMENT_MODE=sandbox`: melunasi Pembayaran dan Tagihan yang terikat padanya melalui fungsi pelunasan yang sama dengan webhook Midtrans, serta mencatat `"Tagihan lunas"` ke Paket Bukti.
+
+- Sukses 200: sama dengan `GET /api/p/{token}`.
+- 404 bila `PAYMENT_MODE` bukan `sandbox`, token salah, atau Pembayaran bukan milik proyek ini.
+
+## Webhook Pembayaran
+
+### `POST /api/payments/midtrans/webhook`
+
+Menerima notifikasi pelunasan dari Midtrans. Memverifikasi `signature_key` (`SHA512(order_id + status_code + gross_amount + MIDTRANS_SERVER_KEY)`) dan kecocokan nominal. Idempoten: notifikasi ganda tidak melunasi ulang dan tidak menulis duplikat `"Tagihan lunas"` ke Paket Bukti.
+
+- Sukses 200: `{ "status": "ok" }`. 400 bila nominal tidak cocok; 401 bila signature salah; 404 bila `order_id` tidak ditemukan.
 
 ## Preview gambar
 
@@ -236,7 +383,9 @@ Milestone lain mengirim `{}`. Sukses 200: sama dengan `GET /api/p/{token}`; Mile
 
 - `contract.status`: `draft` → `sent` (Kirim kontrak) → `approved` (Klien setuju). `sent` → `draft` lewat Tarik kembali.
 - `MilestoneView.status`: `in_progress` → `submitted` (Kirim milestone) → `approved` (Klien setuju; terkunci, Tagihan terbit).
-- `InvoiceView.status`: `unpaid` → `paid` (belum ada endpoint Pembayaran).
+- `RevisionRound.status`: `awaiting_label` → `awaiting_freelancer` (Penjaga Scope selesai / cadangan) → `awaiting_client` → `done`.
+- `InvoiceView.status`: `unpaid` → `paid`.
+- `PaymentView.status`: `pending` → `paid` (lewat webhook Midtrans atau `"Simulasikan bayar"` saat sandbox).
 
 ## Lain-lain
 

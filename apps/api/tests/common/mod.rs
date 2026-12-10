@@ -4,7 +4,7 @@
 //! dari docker compose, dengan `LlmClient` dan `PaymentGateway` berupa fake.
 //! Jalankan `docker compose up -d postgres garage garage-init` sebelum `cargo test`.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     body::Body,
@@ -12,7 +12,12 @@ use axum::{
     Router,
 };
 use http_body_util::BodyExt;
-use sealed_api::{llm::FakeLlm, payment::FakePayment, AppState, Config};
+use sealed_api::{
+    auth::google::FakeGoogleOAuth,
+    llm::FakeLlm,
+    payment::{FakePayment, PaymentMode},
+    AppState, Config,
+};
 use serde_json::Value;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tower::ServiceExt;
@@ -22,6 +27,7 @@ pub struct TestApp {
     pub state: AppState,
     pub llm: Arc<FakeLlm>,
     pub payment: Arc<FakePayment>,
+    pub google_oauth: Arc<FakeGoogleOAuth>,
 }
 
 pub async fn app() -> TestApp {
@@ -32,9 +38,13 @@ pub async fn app() -> TestApp {
 pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
     sealed_api::load_env();
     let mut cfg = Config::from_env().expect("env tidak lengkap; salin .env.example ke .env");
+    cfg.payment_mode = PaymentMode::Sandbox;
+    cfg.midtrans_server_key = "SB-Mid-server-test-key".into();
+    cfg.google_redirect_uri = None;
     modify(&mut cfg);
     let llm = Arc::new(FakeLlm::default());
     let payment = Arc::new(FakePayment::default());
+    let google_oauth = Arc::new(FakeGoogleOAuth::default());
     let state = AppState {
         db: sealed_api::connect_db(&cfg)
             .await
@@ -44,12 +54,18 @@ pub async fn app_with(modify: impl FnOnce(&mut Config)) -> TestApp {
         bucket: cfg.s3_bucket.clone(),
         link_token_key: cfg.link_token_key,
         llm: llm.clone(),
+        llm_timeout: Duration::from_secs(15),
         payment: payment.clone(),
+        payment_mode: cfg.payment_mode,
+        midtrans_server_key: cfg.midtrans_server_key.clone(),
+        google_oauth: Some(google_oauth.clone()),
+        google_redirect_uri: cfg.google_redirect_uri.clone(),
     };
     TestApp {
         state,
         llm,
         payment,
+        google_oauth,
     }
 }
 
@@ -71,9 +87,23 @@ impl TestApp {
         body: Option<Value>,
         cookie: Option<&str>,
     ) -> TestResponse {
+        self.send_with_headers(method, uri, body, cookie, &[]).await
+    }
+
+    pub async fn send_with_headers(
+        &self,
+        method: &str,
+        uri: &str,
+        body: Option<Value>,
+        cookie: Option<&str>,
+        extra_headers: &[(&str, &str)],
+    ) -> TestResponse {
         let mut req = Request::builder().method(method).uri(uri);
         if let Some(c) = cookie {
             req = req.header(header::COOKIE, c);
+        }
+        for (k, v) in extra_headers {
+            req = req.header(*k, *v);
         }
         let body = match body {
             Some(v) => {
@@ -88,14 +118,23 @@ impl TestApp {
             .await
             .unwrap();
         let status = res.status().as_u16();
-        let set_cookie = res
+        let location = res
             .headers()
-            .get(header::SET_COOKIE)
+            .get(header::LOCATION)
             .map(|v| v.to_str().unwrap().to_owned());
+        let set_cookies: Vec<String> = res
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|v| v.to_str().unwrap().to_owned())
+            .collect();
+        let set_cookie = set_cookies.first().cloned();
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
         TestResponse {
             status,
+            location,
             set_cookie,
+            set_cookies,
             body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         }
     }
@@ -103,7 +142,9 @@ impl TestApp {
 
 pub struct TestResponse {
     pub status: u16,
+    pub location: Option<String>,
     pub set_cookie: Option<String>,
+    pub set_cookies: Vec<String>,
     pub body: Value,
 }
 
@@ -112,6 +153,14 @@ impl TestResponse {
     pub fn cookie(&self) -> String {
         let sc = self.set_cookie.as_deref().expect("tidak ada Set-Cookie");
         sc.split(';').next().unwrap().to_owned()
+    }
+
+    pub fn cookie_named(&self, name: &str) -> Option<String> {
+        let prefix = format!("{name}=");
+        self.set_cookies
+            .iter()
+            .find(|sc| sc.starts_with(&prefix))
+            .map(|sc| sc.split(';').next().unwrap().to_owned())
     }
 }
 

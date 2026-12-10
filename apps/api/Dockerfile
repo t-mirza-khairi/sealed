@@ -9,6 +9,7 @@ FROM chef AS build
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --recipe-path recipe.json
 COPY . .
+ENV SQLX_OFFLINE=true
 RUN cargo build --release --bin sealed-api && cp target/release/sealed-api /sealed-api
 
 FROM debian:trixie-slim

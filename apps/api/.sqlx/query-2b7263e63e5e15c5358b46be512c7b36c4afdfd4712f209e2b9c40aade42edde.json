@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.status, p.contract_status, p.name AS project_name,\n                      (m.position = (SELECT max(position) FROM milestones WHERE project_id = p.id))\n                        AS \"is_final!\",\n                      m.pending_addendum_upload,\n                      (SELECT count(*) FROM files WHERE milestone_id = m.id) AS \"files!\"\n               FROM milestones m JOIN projects p ON p.id = m.project_id\n               WHERE m.id = $1 AND p.id = $2 AND p.freelancer_id = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "contract_status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "project_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_final!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "pending_addendum_upload",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "files!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "2b7263e63e5e15c5358b46be512c7b36c4afdfd4712f209e2b9c40aade42edde"
+}

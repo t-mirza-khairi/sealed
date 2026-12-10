@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pi.payment_id, pi.invoice_id\n         FROM payment_invoices pi\n         JOIN payments p ON p.id = pi.payment_id\n         WHERE p.project_id = $1\n         ORDER BY pi.invoice_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "payment_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "invoice_id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d9d0d3e5281a4fec68532b6c45f62b85d9a79e44d6dfdffa24da8a48b30a3971"
+}

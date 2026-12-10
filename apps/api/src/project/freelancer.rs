@@ -5,16 +5,19 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use serde::Deserialize;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 
 use super::{
-    check_price, defaults, link, load, milestone, replace_milestones, required, Milestone, Project,
-    Scope, MAX_PRICE,
+    check_price, defaults, is_valid_price, link, load, required,
+    snapshot::{self, FreelancerProjectView},
+    Milestone, Project, Scope,
 };
 use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
+    milestone,
+    revision::{confirm_round, ConfirmRevisionRoundBody},
     token, AppState,
 };
 
@@ -43,7 +46,7 @@ pub async fn create(
     State(s): State<AppState>,
     user: CurrentUser,
     JsonBody(mut b): JsonBody<CreateBody>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
+) -> Result<(StatusCode, Json<CreatedProjectView>), ApiError> {
     if user.role != "freelancer" {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
@@ -59,69 +62,118 @@ pub async fn create(
     let token = token::new();
 
     let mut tx = s.db.begin().await?;
-    let id: i64 = sqlx::query_scalar(
+    let id: i64 = sqlx::query_scalar!(
         "INSERT INTO projects (freelancer_id, name, category, client_name, client_whatsapp,
                                client_token_hash, client_token_encrypted, price, scope, revision_quota,
                                extra_revision_price)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+        user.id,
+        &b.name,
+        &b.category,
+        &b.client_name,
+        b.client_whatsapp.as_deref(),
+        &token::hash(&token),
+        &link::encrypt(&s.link_token_key, &token),
+        b.price,
+        sqlx::types::Json(scope) as _,
+        defaults::REVISION_QUOTA,
+        defaults::EXTRA_REVISION_PRICE,
     )
-    .bind(user.id)
-    .bind(&b.name)
-    .bind(&b.category)
-    .bind(&b.client_name)
-    .bind(&b.client_whatsapp)
-    .bind(token::hash(&token))
-    .bind(link::encrypt(&s.link_token_key, &token))
-    .bind(b.price)
-    .bind(sqlx::types::Json(scope))
-    .bind(defaults::REVISION_QUOTA)
-    .bind(defaults::EXTRA_REVISION_PRICE)
     .fetch_one(&mut *tx)
     .await?;
-    replace_milestones(&mut tx, id, &defaults::milestones()).await?;
+    milestone::replace(&mut tx, id, &defaults::milestones()).await?;
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
 
-    Ok((StatusCode::CREATED, with_link(project, &token)?))
+    Ok((
+        StatusCode::CREATED,
+        Json(CreatedProjectView {
+            project,
+            client_link: format!("/p/{token}"),
+        }),
+    ))
 }
 
-/// Proyek untuk Freelancer, ditambah link Klien yang bisa ia kirim ulang.
-fn with_link(project: Project, token: &str) -> Result<Json<Value>, ApiError> {
-    let mut body = serde_json::to_value(project).map_err(|_| ApiError::internal())?;
-    body["client_link"] = format!("/p/{token}").into();
-    Ok(Json(body))
+#[derive(Serialize)]
+pub struct CreatedProjectView {
+    #[serde(flatten)]
+    project: Project,
+    client_link: String,
 }
 
 /// 404 bila proyek tidak ada atau bukan milik Freelancer ini.
-async fn owned(s: &AppState, user: &CurrentUser, id: i64) -> Result<(), ApiError> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2")
-        .bind(id)
-        .bind(user.id)
-        .fetch_optional(&s.db)
+async fn owned(
+    conn: &mut PgConnection,
+    user: &CurrentUser,
+    id: i64,
+    for_update: bool,
+) -> Result<(), ApiError> {
+    let found = if for_update {
+        sqlx::query_scalar!(
+            "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2 FOR UPDATE",
+            id,
+            user.id,
+        )
+        .fetch_optional(&mut *conn)
         .await?
+    } else {
+        sqlx::query_scalar!(
+            "SELECT id FROM projects WHERE id = $1 AND freelancer_id = $2",
+            id,
+            user.id,
+        )
+        .fetch_optional(&mut *conn)
+        .await?
+    };
+    found
         .map(|_| ())
         .ok_or(ApiError(StatusCode::NOT_FOUND, "Proyek tidak ditemukan."))
+}
+
+async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, ApiError> {
+    let row = sqlx::query!(
+        "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
+        id,
+    )
+    .fetch_one(&s.db)
+    .await?;
+    let token = link::decrypt(
+        &s.link_token_key,
+        &row.client_token_encrypted,
+        &row.client_token_hash,
+    )
+    .ok_or_else(|| {
+        eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
+        ApiError::internal()
+    })?;
+    Ok(Json(
+        snapshot::freelancer_project(s, id, format!("/p/{token}")).await?,
+    ))
 }
 
 pub async fn get(
     State(s): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
-    owned(&s, &user, id).await?;
-    let (hash, encrypted): (Vec<u8>, Vec<u8>) = sqlx::query_as(
-        "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
-    )
-    .bind(id)
-    .fetch_one(&s.db)
-    .await?;
-    let token = link::decrypt(&s.link_token_key, &encrypted, &hash).ok_or_else(|| {
-        eprintln!("token link proyek {id} gagal didekripsi; LINK_TOKEN_KEY berubah?");
-        ApiError::internal()
-    })?;
-    let Json(mut body) = with_link(load(&mut *s.db.acquire().await?, id).await?, &token)?;
-    body["milestones"] = serde_json::json!(milestone::list(&s, id).await?);
-    Ok(Json(body))
+) -> Result<Json<FreelancerProjectView>, ApiError> {
+    owned(&mut *s.db.acquire().await?, &user, id, false).await?;
+    detail(&s, id).await
+}
+
+/// Freelancer mengonfirmasi label final dan harga setiap Permintaan sebelum dikirim ke Klien.
+pub async fn confirm_revision_round(
+    State(s): State<AppState>,
+    user: CurrentUser,
+    Path((id, round_id)): Path<(i64, i64)>,
+    JsonBody(b): JsonBody<ConfirmRevisionRoundBody>,
+) -> Result<Json<FreelancerProjectView>, ApiError> {
+    let validated = b.validate()?;
+    let mut tx = s.db.begin().await?;
+    // Tanpa FOR UPDATE agar confirm_round tetap mengunci berurutan milestones -> projects -> revision_rounds.
+    owned(&mut tx, &user, id, false).await?;
+    confirm_round(&mut tx, id, round_id, validated).await?;
+    tx.commit().await?;
+    detail(&s, id).await
 }
 
 #[derive(Deserialize)]
@@ -141,8 +193,8 @@ impl ContractBody {
         if !(0..=100).contains(&self.revision_quota) {
             return Err(bad("Kuota Putaran harus 0 sampai 100."));
         }
-        if !(0..=MAX_PRICE).contains(&self.extra_revision_price) {
-            return Err(bad("Harga Putaran tambahan tidak valid."));
+        if !is_valid_price(self.extra_revision_price) {
+            return Err(bad("Harga Putaran tambahan harus lebih dari Rp0."));
         }
         let scope = &self.scope;
         for item in [
@@ -181,25 +233,25 @@ pub async fn update_contract(
     Path(id): Path<i64>,
     JsonBody(mut b): JsonBody<ContractBody>,
 ) -> Result<Json<Project>, ApiError> {
-    owned(&s, &user, id).await?;
     b.validate()?;
 
     let mut tx = s.db.begin().await?;
-    let updated = sqlx::query(
+    owned(&mut tx, &user, id, true).await?;
+    let updated = sqlx::query!(
         "UPDATE projects SET price = $2, scope = $3, revision_quota = $4, extra_revision_price = $5
          WHERE id = $1 AND contract_status = 'draft'",
+        id,
+        b.price,
+        sqlx::types::Json(&b.scope) as _,
+        b.revision_quota,
+        b.extra_revision_price,
     )
-    .bind(id)
-    .bind(b.price)
-    .bind(sqlx::types::Json(&b.scope))
-    .bind(b.revision_quota)
-    .bind(b.extra_revision_price)
     .execute(&mut *tx)
     .await?;
     if updated.rows_affected() == 0 {
         return Err(ApiError(StatusCode::CONFLICT, "Kontrak hanya bisa disunting saat masih draft. Tarik kembali dulu bila belum disetujui Klien."));
     }
-    replace_milestones(&mut tx, id, &b.milestones).await?;
+    milestone::replace(&mut tx, id, &b.milestones).await?;
     let project = load(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Json(project))
@@ -239,17 +291,20 @@ async fn set_status(
     to: &str,
     conflict: &'static str,
 ) -> Result<Json<Project>, ApiError> {
-    owned(s, user, id).await?;
-    let updated = sqlx::query(
+    let mut tx = s.db.begin().await?;
+    owned(&mut tx, user, id, true).await?;
+    let updated = sqlx::query!(
         "UPDATE projects SET contract_status = $3 WHERE id = $1 AND contract_status = $2",
+        id,
+        from,
+        to,
     )
-    .bind(id)
-    .bind(from)
-    .bind(to)
-    .execute(&s.db)
+    .execute(&mut *tx)
     .await?;
     if updated.rows_affected() == 0 {
         return Err(ApiError(StatusCode::CONFLICT, conflict));
     }
-    Ok(Json(load(&mut *s.db.acquire().await?, id).await?))
+    let project = load(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(Json(project))
 }

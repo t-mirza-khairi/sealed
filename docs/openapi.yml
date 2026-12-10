@@ -112,6 +112,53 @@ paths:
               schema: { $ref: "#/components/schemas/CurrentUser" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/auth/google:
+    get:
+      tags: [Akun]
+      summary: Mulai alur masuk/daftar dengan Google OAuth2 (PKCE)
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [login, register]
+            default: login
+      responses:
+        "303":
+          description: Redirect ke halaman persetujuan Google dengan cookie `oauth_state`, atau kembali ke `/{mode}?error=google_not_configured` bila belum dikonfigurasi
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie:
+              description: "`oauth_state=<state>; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`"
+              schema: { type: string }
+
+  /api/auth/google/callback:
+    get:
+      tags: [Akun]
+      summary: Callback Google OAuth2
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema: { type: string }
+        - name: state
+          in: query
+          required: false
+          schema: { type: string }
+        - name: error
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "303":
+          description: Redirect ke `/dashboard` dengan cookie sesi saat sukses, atau ke `/{mode}?error=google_cancelled|google_failed|google_not_configured`
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie: { $ref: "#/components/headers/SetSession" }
+
   /api/projects:
     post:
       tags: [Proyek Freelancer]
@@ -267,7 +314,7 @@ paths:
     post:
       tags: [Milestone]
       summary: Kirim milestone (in_progress → submitted)
-      description: Butuh minimal satu file.
+      description: Butuh minimal satu file (atau file baru sesudah Addendum terbentuk pada Milestone ini).
       security: [{ session: [] }]
       responses:
         "200":
@@ -276,7 +323,36 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/MilestoneView" }
+                items: { $ref: "#/components/schemas/MilestoneViewFreelancer" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/projects/{id}/revision-rounds/{round_id}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/RoundId"
+    post:
+      tags: [Proyek Freelancer]
+      summary: Freelancer mengonfirmasi label final dan harga setiap Permintaan
+      description: |
+        Hanya saat status Paket Revisi `awaiting_freelancer`. Paket memakai 1 Putaran jika minimal
+        satu Permintaan berlabel final `in_scope` dan kuota masih ada. Jika semua `in_scope` dan kuota ada,
+        paket melompat ke `done` dan Milestone kembali `in_progress`. Jika kuota habis dan ada `in_scope`,
+        biaya Putaran tambahan muncul untuk persetujuan Klien.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmRevisionRoundBody" }
+      responses:
+        "200":
+          description: Konfirmasi tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailFreelancer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -330,7 +406,8 @@ paths:
       summary: Klien menyetujui Milestone (submitted → approved) dan Tagihannya terbit
       description: |
         Milestone konsep (yang pertama, bila Kontrak punya lebih dari satu Milestone) wajib memilih
-        satu gambar miliknya lewat `selected_file_id`; Milestone lain mengirim `{}`. Setelah disetujui,
+        satu gambar miliknya lewat `selected_file_id`; Milestone lain mengirim `{}`. Tidak bisa dilakukan
+        saat masih ada Paket Revisi yang belum `done` pada Milestone itu (409). Setelah disetujui,
         Milestone terkunci dan satu Tagihan `unpaid` terbit. Milestone berikutnya tetap bisa dikerjakan.
       requestBody:
         required: true
@@ -346,6 +423,137 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/p/{token}/milestones/{milestone_id}/revision-rounds:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Klien]
+      summary: Klien mengirim Paket Revisi (pin + catatan opsional) untuk Milestone submitted
+      description: |
+        Minimal satu pin atau catatan. Respons 201 langsung kembali dengan status Paket Revisi
+        `awaiting_label` sebelum Penjaga Scope AI selesai di latar belakang. Rute Klien tidak
+        pernah mengembalikan label, alasan, atau harga saran AI.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateRevisionRoundBody" }
+      responses:
+        "201":
+          description: Paket Revisi tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/p/{token}/revision-rounds/{round_id}/respond:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/RoundId"
+    post:
+      tags: [Klien]
+      summary: Klien menyetujui atau menolak Permintaan di luar scope dan biaya Putaran tambahan
+      description: |
+        Hanya saat status Paket Revisi `awaiting_client`. Bila minimal satu disetujui, terbentuk
+        satu Addendum dan satu Tagihan (`unpaid`) yang menempel ke Milestone. Bila biaya Putaran tambahan
+        ditolak, semua Permintaan `in_scope` ikut `rejected` dan Putaran tidak terpakai. Setelah paket
+        `done`, Milestone kembali ke `in_progress`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RespondRevisionRoundBody" }
+      responses:
+        "200":
+          description: Keputusan Klien tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/p/{token}/milestones/{milestone_id}/payments:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/MilestoneId"
+    post:
+      tags: [Klien]
+      summary: Buat QRIS Pembayaran untuk Tagihan belum lunas pada satu Milestone
+      description: |
+        Mengunci nominal dan mengikat semua Tagihan `unpaid` di Milestone (termasuk Addendum yang
+        menempel) yang belum terikat QR `pending`. Bila semua Tagihan belum lunas sudah terikat QR
+        `pending`, mengembalikan 200 dengan QR aktif yang sama.
+      responses:
+        "200":
+          description: QRIS aktif sudah ada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "201":
+          description: Pembayaran QRIS baru dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502":
+          description: Gateway Pembayaran gagal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/p/{token}/payments/{payment_id}/simulate:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/PaymentId"
+    post:
+      tags: [Klien]
+      summary: Simulasikan bayar (khusus PAYMENT_MODE=sandbox)
+      description: |
+        Hanya tersedia saat `PAYMENT_MODE=sandbox`. Memanggil fungsi pelunasan yang sama dengan
+        webhook Midtrans dan mencatat `"Tagihan lunas"` ke Paket Bukti.
+      responses:
+        "200":
+          description: Pembayaran lunas (atau sudah lunas)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectDetailClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/payments/midtrans/webhook:
+    post:
+      tags: [Sistem]
+      summary: Webhook notifikasi Midtrans
+      description: |
+        Memverifikasi `signature_key` (SHA512 dari `order_id + status_code + gross_amount + server_key`)
+        dan nominal. Idempoten terhadap notifikasi ganda.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MidtransWebhookBody" }
+      responses:
+        "200":
+          description: Notifikasi diproses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Signature notifikasi tidak valid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
 components:
   securitySchemes:
@@ -371,6 +579,16 @@ components:
       in: path
       required: true
       description: "`MilestoneView.id`, bukan indeks `contract.milestones`"
+      schema: { type: integer, format: int64 }
+    PaymentId:
+      name: payment_id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    RoundId:
+      name: round_id
+      in: path
+      required: true
       schema: { type: integer, format: int64 }
     Token:
       name: token
@@ -426,22 +644,39 @@ components:
 
     CurrentUser:
       type: object
-      required: [id, email, role]
+      required: [id, full_name, email, phone, role]
       properties:
         id: { type: integer, format: int64 }
+        full_name: { type: string }
         email: { type: string, format: email }
+        phone: { type: string }
         role: { $ref: "#/components/schemas/Role" }
 
     RegisterBody:
       type: object
-      required: [email, password, role]
+      required: [full_name, email, phone, password, password_confirmation]
       properties:
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          description: Dipangkas sebelum divalidasi dan disimpan
         email:
           type: string
           maxLength: 254
           description: Harus memuat `@`; dipangkas dan dijadikan huruf kecil
-        password: { type: string, minLength: 8 }
-        role: { $ref: "#/components/schemas/Role" }
+        phone:
+          type: string
+          maxLength: 30
+          description: Dipangkas; minimal 9 digit angka
+        password: { type: string, minLength: 8, maxLength: 256 }
+        password_confirmation:
+          type: string
+          description: Harus sama persis dengan `password`
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Role"
+          default: freelancer
 
     LoginBody:
       type: object
@@ -511,7 +746,7 @@ components:
           description: Total `percent` harus tepat 100
           items: { $ref: "#/components/schemas/MilestonePlan" }
         revision_quota: { type: integer, minimum: 0, maximum: 100 }
-        extra_revision_price: { type: integer, format: int64, minimum: 0, maximum: 1000000000000 }
+        extra_revision_price: { $ref: "#/components/schemas/Price" }
 
     Contract:
       type: object
@@ -533,13 +768,14 @@ components:
 
     Project:
       type: object
-      required: [id, name, category, client_name, client_whatsapp, contract]
+      required: [id, name, category, client_name, client_whatsapp, remaining_revision_quota, contract]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
         category: { $ref: "#/components/schemas/Category" }
         client_name: { type: string }
         client_whatsapp: { type: [string, "null"] }
+        remaining_revision_quota: { type: integer, description: Sisa kuota Putaran proyek }
         contract: { $ref: "#/components/schemas/Contract" }
 
     ProjectWithLink:
@@ -556,25 +792,27 @@ components:
     ProjectDetailFreelancer:
       allOf:
         - $ref: "#/components/schemas/ProjectWithLink"
-        - $ref: "#/components/schemas/WithMilestones"
+        - type: object
+          required: [milestones]
+          properties:
+            milestones:
+              type: array
+              items: { $ref: "#/components/schemas/MilestoneViewFreelancer" }
 
     ProjectDetailClient:
       allOf:
         - $ref: "#/components/schemas/Project"
-        - $ref: "#/components/schemas/WithMilestones"
+        - type: object
+          required: [payment_mode, milestones]
+          properties:
+            payment_mode: { $ref: "#/components/schemas/PaymentMode" }
+            milestones:
+              type: array
+              items: { $ref: "#/components/schemas/MilestoneViewClient" }
 
-    WithMilestones:
+    MilestoneBase:
       type: object
-      required: [milestones]
-      properties:
-        milestones:
-          type: array
-          description: Milestone yang berjalan, dengan id, status, dan file
-          items: { $ref: "#/components/schemas/MilestoneView" }
-
-    MilestoneView:
-      type: object
-      required: [id, title, percent, status, files, selected_file_id, invoices]
+      required: [id, title, percent, status, files, selected_file_id, invoices, payments, addendums]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
@@ -589,16 +827,194 @@ components:
           description: Gambar konsep yang dipilih Klien saat menyetujui Milestone konsep.
         invoices:
           type: array
-          description: Kosong sampai Milestone disetujui.
+          description: Kosong sampai Milestone atau Addendum disetujui.
           items: { $ref: "#/components/schemas/InvoiceView" }
+        payments:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentView" }
+        addendums:
+          type: array
+          items: { $ref: "#/components/schemas/AddendumView" }
+
+    MilestoneView:
+      $ref: "#/components/schemas/MilestoneBase"
+
+    MilestoneViewClient:
+      allOf:
+        - $ref: "#/components/schemas/MilestoneBase"
+        - type: object
+          required: [revision_rounds]
+          properties:
+            revision_rounds:
+              type: array
+              items: { $ref: "#/components/schemas/ClientRevisionRoundView" }
+
+    MilestoneViewFreelancer:
+      allOf:
+        - $ref: "#/components/schemas/MilestoneBase"
+        - type: object
+          required: [revision_rounds]
+          properties:
+            revision_rounds:
+              type: array
+              items: { $ref: "#/components/schemas/FreelancerRevisionRoundView" }
+
+    CreateRevisionRoundBody:
+      type: object
+      properties:
+        pins:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [file_id, x, y, comment]
+            properties:
+              file_id: { type: integer, format: int64 }
+              x: { type: number, minimum: 0, maximum: 1 }
+              y: { type: number, minimum: 0, maximum: 1 }
+              comment: { type: string, minLength: 1, maxLength: 1000 }
+        note: { type: [string, "null"], maxLength: 2000 }
+
+    ConfirmRevisionRoundBody:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, final_label]
+            properties:
+              id: { type: integer, format: int64 }
+              final_label: { type: string, enum: [in_scope, out_of_scope] }
+              final_reason: { type: [string, "null"], maxLength: 1000 }
+              final_price: { type: [integer, "null"], format: int64, minimum: 1, maximum: 1000000000000 }
+
+    RespondRevisionRoundBody:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, decision]
+            properties:
+              id: { type: integer, format: int64 }
+              decision: { type: string, enum: [approved, rejected] }
+        extra_round: { type: [string, "null"], enum: [approved, rejected, null] }
+
+    ClientRevisionRoundView:
+      type: object
+      required: [id, status, used_quota, extra_round_price, extra_round_status, items]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [awaiting_label, awaiting_freelancer, awaiting_client, done] }
+        used_quota: { type: boolean }
+        extra_round_price: { type: [integer, "null"], format: int64 }
+        extra_round_status: { type: [string, "null"], enum: [pending, approved, rejected, null] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ClientRevisionItemView" }
+
+    FreelancerRevisionRoundView:
+      type: object
+      required: [id, status, used_quota, extra_round_price, extra_round_status, items]
+      properties:
+        id: { type: integer, format: int64 }
+        status: { type: string, enum: [awaiting_label, awaiting_freelancer, awaiting_client, done] }
+        used_quota: { type: boolean }
+        extra_round_price: { type: [integer, "null"], format: int64 }
+        extra_round_status: { type: [string, "null"], enum: [pending, approved, rejected, null] }
+        ai_note: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FreelancerRevisionItemView" }
+
+    ClientRevisionItemView:
+      type: object
+      required: [id, kind, file_id, x, y, comment, final_label, final_reason, final_price, status]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [pin, note] }
+        file_id: { type: [integer, "null"], format: int64 }
+        x: { type: [number, "null"] }
+        y: { type: [number, "null"] }
+        comment: { type: string }
+        final_label: { type: [string, "null"], enum: [in_scope, out_of_scope, null] }
+        final_reason: { type: [string, "null"] }
+        final_price: { type: [integer, "null"], format: int64 }
+        status: { type: string, enum: [pending, approved, rejected] }
+
+    FreelancerRevisionItemView:
+      allOf:
+        - $ref: "#/components/schemas/ClientRevisionItemView"
+        - type: object
+          required: [ai_label, ai_reason, ai_suggested_price]
+          properties:
+            ai_label: { type: [string, "null"], enum: [in_scope, out_of_scope, null] }
+            ai_reason: { type: [string, "null"] }
+            ai_suggested_price: { type: [integer, "null"], format: int64 }
+
+    AddendumItemView:
+      type: object
+      required: [kind, description, amount]
+      properties:
+        kind: { type: string, enum: [scope_item, extra_round] }
+        item_id: { type: integer, format: int64 }
+        description: { type: string }
+        amount: { type: integer, format: int64, description: Rupiah }
+
+    AddendumView:
+      type: object
+      required: [id, round_id, invoice_id, total_amount, items, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        round_id: { type: integer, format: int64 }
+        invoice_id: { type: integer, format: int64 }
+        total_amount: { type: integer, format: int64, description: Rupiah }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AddendumItemView" }
+        created_at: { type: string, format: date-time }
 
     InvoiceView:
       type: object
       required: [id, amount, status]
       properties:
         id: { type: integer, format: int64 }
+        addendum_id: { type: integer, format: int64 }
         amount: { type: integer, format: int64, description: Rupiah }
         status: { type: string, enum: [unpaid, paid] }
+
+    PaymentMode:
+      type: string
+      enum: [sandbox, production]
+
+    PaymentView:
+      type: object
+      required: [id, order_id, amount, qr_url, status, invoice_ids, paid_at]
+      properties:
+        id: { type: integer, format: int64 }
+        order_id: { type: string }
+        amount: { type: integer, format: int64, description: "Rupiah, terkunci saat QR dibuat" }
+        qr_url: { type: string, format: uri }
+        status: { type: string, enum: [pending, paid] }
+        invoice_ids:
+          type: array
+          items: { type: integer, format: int64 }
+        paid_at: { type: [string, "null"], format: date-time }
+
+    MidtransWebhookBody:
+      type: object
+      required: [order_id, status_code, gross_amount, signature_key, transaction_status]
+      properties:
+        order_id: { type: string }
+        status_code: { type: string }
+        gross_amount: { type: string }
+        signature_key: { type: string }
+        transaction_status: { type: string }
+        fraud_status: { type: [string, "null"] }
 
     ApproveMilestoneBody:
       type: object
