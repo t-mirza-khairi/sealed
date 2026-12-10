@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Phone, User } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { SealedDeskArtwork } from "@/components/auth/SealedDeskArtwork";
 import {
   type AuthFieldErrors,
@@ -78,7 +79,7 @@ function LockBadgeIcon() {
 }
 
 /**
- * Form autentikasi bersama untuk `/login` dan `/register` (Figma Make v9).
+ * Form autentikasi bersama untuk `/login` dan `/register`.
  * Cookie sesi `HttpOnly` dipasang oleh API lewat rewrite `/api/*`.
  */
 export default function AuthForm({ mode }: { mode: AuthMode }) {
@@ -196,22 +197,47 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   function handleGoogleClick() {
     if (busy) return;
     setFieldErrors({});
-    setFormError("Login dengan Google sedang disiapkan. Gunakan email dan password untuk saat ini.");
+    setFormError(null);
+    window.location.assign(`/api/auth/google?mode=${activeMode}`);
   }
 
   return (
     <div className={styles.authRoot} data-mode={activeMode}>
       <main className={styles.authFrame} aria-label="Autentikasi Sealed">
-          <div className={styles.frameBody}>
-            <div className={styles.formColumn}>
-              <section className={styles.formPane} aria-labelledby="auth-heading">
-                <div className={styles.formContainer}>
-                  <div
-                    className={styles.authTabs}
-                    role="tablist"
-                    aria-label="Mode autentikasi"
-                    data-active-mode={activeMode}
-                  >
+        <div className={styles.frameBody}>
+          <div className={styles.formColumn}>
+            <section className={styles.formPane} aria-labelledby="auth-heading">
+              <div className={styles.formContainer}>
+                <Link href="/" className={styles.formBrand} aria-label="Kembali ke beranda Sealed">
+                  <Logo />
+                </Link>
+
+                <div className={styles.formIntro}>
+                  <h1 id="auth-heading" className={styles.authTitle}>
+                    {isRegister ? "Mulai kesepakatan pertamamu" : "Selamat datang kembali"}
+                  </h1>
+                  <div className={styles.subtitleStack}>
+                    <p
+                      className={`${styles.authSubtitle} ${!isRegister ? styles.swapItemActive : styles.swapItemHiddenLeft}`}
+                      aria-hidden={isRegister}
+                    >
+                      Masuk untuk memantau Kontrak, Milestone, dan Tagihan proyekmu.
+                    </p>
+                    <p
+                      className={`${styles.authSubtitle} ${isRegister ? styles.swapItemActive : styles.swapItemHiddenRight}`}
+                      aria-hidden={!isRegister}
+                    >
+                      Buat akun untuk menjaga kesepakatan dari Brief sampai lunas.
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className={styles.authTabs}
+                  role="tablist"
+                  aria-label="Mode autentikasi"
+                  data-active-mode={activeMode}
+                >
                   <span className={styles.authTabsIndicator} aria-hidden="true" />
                   <button
                     ref={tabLoginRef}
@@ -242,26 +268,6 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                 </div>
 
                 <div id="auth-panel" role="tabpanel" aria-labelledby={isRegister ? "tab-register" : "tab-login"}>
-                  <div className={styles.formIntro}>
-                    <h1 id="auth-heading" className="sr-only">
-                      {isRegister ? "Daftar akun Sealed" : "Masuk ke Sealed"}
-                    </h1>
-                    <div className={styles.subtitleStack}>
-                      <p
-                        className={`${styles.authSubtitle} ${!isRegister ? styles.swapItemActive : styles.swapItemHiddenLeft}`}
-                        aria-hidden={isRegister}
-                      >
-                        Masuk untuk memantau Kontrak, Milestone, dan Tagihan proyekmu.
-                      </p>
-                      <p
-                        className={`${styles.authSubtitle} ${isRegister ? styles.swapItemActive : styles.swapItemHiddenRight}`}
-                        aria-hidden={!isRegister}
-                      >
-                        Buat akun untuk menjaga kesepakatan dari Brief sampai lunas.
-                      </p>
-                    </div>
-                  </div>
-
                   <form onSubmit={handleSubmit} className={styles.authForm} noValidate>
                     <div
                       className={`${styles.collapsibleField} ${isRegister ? styles.collapsibleFieldOpen : ""}`}
@@ -274,9 +280,11 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             <label htmlFor="fullname-input" className={styles.fieldLabel}>
                               Nama lengkap
                             </label>
-                            <div className={`${styles.inputShell} ${isRegister && fieldErrors.fullName ? styles.inputShellError : ""}`}>
+                            <div
+                              className={`${styles.inputShell} ${isRegister && fieldErrors.fullName ? styles.inputShellError : ""}`}
+                            >
                               <span className={styles.inputIconBadge} aria-hidden="true">
-                                <User size={15} strokeWidth={2.2} />
+                                <User size={15} strokeWidth={2.1} />
                               </span>
                               <input
                                 ref={fullNameRef}
@@ -286,7 +294,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                                 required={isRegister}
                                 disabled={!isRegister}
                                 autoComplete="name"
-                                placeholder="Raka Pratama"
+                                placeholder="Nama lengkapmu"
                                 value={values.fullName}
                                 onChange={(e) => updateField("fullName", e.target.value)}
                                 aria-invalid={isRegister && fieldErrors.fullName ? true : undefined}
@@ -320,7 +328,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                           required
                           autoComplete="email"
                           inputMode="email"
-                          placeholder="email@gmail.com"
+                          placeholder="nama@email.com"
                           value={values.email}
                           onChange={(e) => updateField("email", e.target.value)}
                           aria-invalid={fieldErrors.email ? true : undefined}
@@ -346,9 +354,11 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             <label htmlFor="phone-input" className={styles.fieldLabel}>
                               Nomor telepon
                             </label>
-                            <div className={`${styles.inputShell} ${isRegister && fieldErrors.phone ? styles.inputShellError : ""}`}>
+                            <div
+                              className={`${styles.inputShell} ${isRegister && fieldErrors.phone ? styles.inputShellError : ""}`}
+                            >
                               <span className={styles.inputIconBadge} aria-hidden="true">
-                                <Phone size={15} strokeWidth={2.2} />
+                                <Phone size={15} strokeWidth={2.1} />
                               </span>
                               <input
                                 ref={phoneRef}
@@ -435,7 +445,9 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             <label htmlFor="confirm-password-input" className={styles.fieldLabel}>
                               Konfirmasi password
                             </label>
-                            <div className={`${styles.inputShell} ${isRegister && fieldErrors.confirmPassword ? styles.inputShellError : ""}`}>
+                            <div
+                              className={`${styles.inputShell} ${isRegister && fieldErrors.confirmPassword ? styles.inputShellError : ""}`}
+                            >
                               <span className={styles.inputIconBadge} aria-hidden="true">
                                 <LockBadgeIcon />
                               </span>
@@ -502,7 +514,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                             className={isRegister ? styles.swapItemActive : styles.swapItemHiddenRight}
                             aria-hidden={!isRegister}
                           >
-                            {busy && isRegister ? "Mendaftarkan..." : "Daftar"}
+                            {busy && isRegister ? "Mendaftarkan..." : "Daftar sekarang"}
                           </span>
                         </span>
                       </button>
@@ -565,11 +577,11 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                 </div>
               </div>
             </section>
-            </div>
-
-            <SealedDeskArtwork />
           </div>
-        </main>
+
+          <SealedDeskArtwork />
+        </div>
+      </main>
     </div>
   );
 }
