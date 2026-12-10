@@ -3,13 +3,16 @@
 import { useState } from "react";
 import {
   FileText,
+  FolderOpen,
   Layers,
   Link2,
   Lock,
+  PenLine,
   Receipt,
   ShieldCheck,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
 import {
   BILLING_COPY,
@@ -21,7 +24,9 @@ import {
   formatRevisionRoundStatusLabel,
   formatRupiah,
   isRevisionRoundPending,
+  resolveClientTabStage,
   summarizeProjectBilling,
+  type ClientTabKey,
 } from "./billingModel";
 import type { ClientProjectView, ContractScope } from "./types";
 
@@ -87,7 +92,21 @@ export function ClientProjectShell({
     ? "Belum lunas"
     : "0";
 
-  const navItems = [
+  const billingToneState: BillingToneState =
+    totalInvoicesCount === 0
+      ? "none"
+      : summary.allFinalApprovedAndPaid
+      ? "paid"
+      : "unpaid";
+
+  const navItems: Array<{
+    key: ClientTabKey;
+    label: string;
+    badge: string;
+    done: boolean;
+    pending: boolean;
+    icon: typeof FileText;
+  }> = [
     {
       key: "kontrak",
       label: "Kontrak",
@@ -99,7 +118,7 @@ export function ClientProjectShell({
     ...project.milestones.map((ms, idx) => {
       const hasPendingRevision = ms.revision_rounds.some(isRevisionRoundPending);
       return {
-        key: `milestone-${ms.id}`,
+        key: `milestone-${ms.id}` as ClientTabKey,
         label: `${idx + 1}. ${ms.title}`,
         badge:
           ms.status === "approved"
@@ -175,7 +194,7 @@ export function ClientProjectShell({
                       isActive
                         ? "bg-[#48484d] text-[#4ad0be]"
                         : item.done
-                        ? "bg-[#eef6e7] text-[#27500a]"
+                        ? "bg-verified-green-bg text-verified-green-text"
                         : item.pending
                         ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                         : "bg-[#f5f5f7] text-[#6e6e73]"
@@ -215,7 +234,7 @@ export function ClientProjectShell({
               <span className="text-[#6e6e73]">Kemajuan proyek</span>
               <span
                 className={`font-mono font-medium tabular-nums ${
-                  summary.allFinalApprovedAndPaid ? "text-[#27500a]" : "text-[#1d1d1f]"
+                  summary.allFinalApprovedAndPaid ? "text-verified-green-text" : "text-[#1d1d1f]"
                 }`}
               >
                 {summary.completedSteps}/{summary.totalSteps}
@@ -224,7 +243,9 @@ export function ClientProjectShell({
             <div className="h-1 w-full overflow-hidden rounded-full bg-[#e5e5ea]">
               <div
                 className={`h-full rounded-full transition-all duration-200 motion-reduce:transition-none ${
-                  summary.allFinalApprovedAndPaid ? "bg-[#3b6d11]" : "bg-[#4ad0be]"
+                  summary.allFinalApprovedAndPaid
+                    ? "bg-verified-green-border"
+                    : "bg-stage-preview-accent"
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
@@ -235,22 +256,23 @@ export function ClientProjectShell({
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.key;
+              const stage = resolveClientTabStage(item.key, billingToneState);
               return (
                 <button
                   key={item.key}
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
                     isActive
-                      ? "bg-[#1d1d1f] text-[#f5f5f7]"
-                      : "text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                      ? "border-l-[#1d1d1f] bg-[#1d1d1f] text-[#f5f5f7]"
+                      : `${stage.accentBorderClass} text-[#1d1d1f] hover:bg-[#f5f5f7]`
                   }`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
                     <Icon
                       size={16}
-                      className={isActive ? "text-[#4ad0be]" : "text-[#6e6e73]"}
+                      className={isActive ? "text-[#4ad0be]" : stage.textClass}
                       aria-hidden
                     />
                     <span className="truncate">{item.label}</span>
@@ -260,7 +282,7 @@ export function ClientProjectShell({
                       isActive
                         ? "bg-[#48484d] text-[#4ad0be]"
                         : item.done
-                        ? "bg-[#eef6e7] text-[#27500a]"
+                        ? "bg-verified-green-bg text-verified-green-text"
                         : item.pending
                         ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                         : "bg-[#f5f5f7] text-[#6e6e73]"
@@ -297,10 +319,22 @@ export function ClientProjectShell({
           )}
 
           {activeTab === "kontrak" && (
-            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <section
+              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.contract.accentBorderClass}`}
+            >
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] px-6 py-4 ${STAGE_ACCENTS.contract.headerTintClass}`}
+              >
                 <div>
-                  <h1 className="text-2xl font-semibold text-[#1d1d1f]">Kontrak Proyek</h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                    >
+                      <PenLine size={12} aria-hidden />
+                      {STAGE_ACCENTS.contract.label}
+                    </span>
+                  </div>
+                  <h1 className="mt-1.5 text-2xl font-semibold text-[#1d1d1f]">Kontrak Proyek</h1>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6e6e73]">
                     <span>
                       Nilai Kontrak {formatRupiah(project.contract.price)} · Sisa Putaran{" "}
@@ -316,14 +350,14 @@ export function ClientProjectShell({
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${
                     project.contract.status === "approved"
-                      ? "bg-[#eef6e7] text-[#27500a]"
+                      ? "bg-verified-green-bg text-verified-green-text"
                       : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                   }`}
                 >
                   {project.contract.status === "approved" ? "Terkunci" : "Menunggu persetujuan"}
                 </span>
               </div>
-              <dl className="grid gap-3 border-t border-[#e5e5ea] pt-4 sm:grid-cols-2">
+              <dl className="grid gap-3 p-6 sm:grid-cols-2">
                 {SCOPE_LABELS.map((item) => (
                   <div key={item.key} className="space-y-1">
                     <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
@@ -337,17 +371,25 @@ export function ClientProjectShell({
           )}
 
           {selectedMilestone && (
-            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
+            <section
+              className={`space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6 ${STAGE_ACCENTS.preview.accentBorderClass}`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.preview.badgeClass}`}
+                    >
+                      <Layers size={12} aria-hidden />
+                      {STAGE_ACCENTS.preview.label}
+                    </span>
                     <h1 className="text-2xl font-semibold text-[#1d1d1f]">
                       Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
                     </h1>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         selectedMilestone.status === "approved"
-                          ? "bg-[#eef6e7] text-[#27500a]"
+                          ? "bg-verified-green-bg text-verified-green-text"
                           : selectedMilestone.status === "submitted"
                           ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                           : "border border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]"
@@ -362,8 +404,11 @@ export function ClientProjectShell({
                     )}
                   </div>
                   <p className="mt-1 text-xs text-[#6e6e73]">
-                    {selectedMilestone.files.length} berkas · Sisa Putaran{" "}
-                    {project.remaining_revision_quota} dari {project.contract.revision_quota}
+                    {selectedMilestone.files.length} berkas ·{" "}
+                    <span className="font-medium tabular-nums text-stage-preview-accent">
+                      Sisa Putaran {project.remaining_revision_quota} dari{" "}
+                      {project.contract.revision_quota}
+                    </span>
                   </p>
                 </div>
                 {selectedMilestone.invoices.length > 0 && (
@@ -428,7 +473,7 @@ export function ClientProjectShell({
                                 pending
                                   ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                                   : round.status === "done"
-                                  ? "bg-[#eef6e7] text-[#27500a]"
+                                  ? "bg-verified-green-bg text-verified-green-text"
                                   : "border border-[#d2d2d7] bg-white text-[#48484d]"
                               }`}
                             >
@@ -456,7 +501,7 @@ export function ClientProjectShell({
                                         itemPending
                                           ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                                           : item.status === "approved"
-                                          ? "bg-[#eef6e7] text-[#27500a]"
+                                          ? "bg-verified-green-bg text-verified-green-text"
                                           : "bg-[#f5f5f7] text-[#48484d]"
                                       }`}
                                     >
@@ -481,28 +526,47 @@ export function ClientProjectShell({
           )}
 
           {activeTab === "paket-bukti" && (
-            <section className="space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6">
-              <h1 className="text-2xl font-semibold text-[#1d1d1f]">Paket Bukti</h1>
-              {timeline.length === 0 ? (
-                <p className="text-sm text-[#6e6e73]">Belum ada peristiwa tercatat.</p>
-              ) : (
-                <ol className="space-y-3 border-t border-[#e5e5ea] pt-4">
-                  {timeline.map((ev) => (
-                    <li
-                      key={ev.id}
-                      className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f5f5f7] pb-3 last:border-b-0 last:pb-0"
-                    >
-                      <div>
-                        <p className="text-sm font-medium text-[#1d1d1f]">{ev.title}</p>
-                        <p className="text-xs text-[#6e6e73]">{ev.timeLabel}</p>
-                      </div>
-                      <span className="rounded-full bg-[#eefaf8] px-2.5 py-0.5 font-mono text-xs font-medium text-[#11786c]">
-                        {ev.codeTag}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+            <section
+              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.evidence.accentBorderClass}`}
+            >
+              <div
+                className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] px-6 py-4 ${STAGE_ACCENTS.evidence.headerTintClass}`}
+              >
+                <div>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1d1d1f] border border-stage-evidence-accent`}
+                  >
+                    <FolderOpen size={12} aria-hidden />
+                    {STAGE_ACCENTS.evidence.label}
+                  </span>
+                  <h1 className="mt-1.5 text-2xl font-semibold text-[#1d1d1f]">Paket Bukti</h1>
+                </div>
+                <span className="text-xs font-medium tabular-nums text-[#6e6e73]">
+                  {timeline.length} peristiwa
+                </span>
+              </div>
+              <div className="p-6">
+                {timeline.length === 0 ? (
+                  <p className="text-sm text-[#6e6e73]">Belum ada peristiwa tercatat.</p>
+                ) : (
+                  <ol className="space-y-3 rounded-xl bg-stage-evidence-tint p-4">
+                    {timeline.map((ev) => (
+                      <li
+                        key={ev.id}
+                        className="flex flex-wrap items-center justify-between gap-2 border-b border-white/80 pb-3 last:border-b-0 last:pb-0"
+                      >
+                        <div>
+                          <p className="text-sm font-medium text-[#1d1d1f]">{ev.title}</p>
+                          <p className="text-xs text-[#6e6e73]">{ev.timeLabel}</p>
+                        </div>
+                        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-stage-preview-accent">
+                          {ev.codeTag}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
             </section>
           )}
         </div>

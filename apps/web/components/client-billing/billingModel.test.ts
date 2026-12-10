@@ -14,6 +14,7 @@ import {
   formatShortOrderCode,
   isRevisionRoundPending,
   isSandboxMode,
+  resolveClientTabStage,
   summarizeMilestoneBilling,
   summarizeProjectBilling,
 } from "./billingModel.ts";
@@ -338,3 +339,33 @@ test("isRevisionRoundPending and formatRevisionRoundStatusLabel identify pending
     false,
   );
 });
+
+test("resolveClientTabStage maps /p/[token] tabs to stage accents and billing state", () => {
+  const kontrak = resolveClientTabStage("kontrak", "none");
+  assert.equal(kontrak.stageKey, "contract");
+  assert.equal(kontrak.label, "Kontrak & Addendum");
+  assert.match(kontrak.accentBorderClass, /stage-contract-accent/);
+
+  const milestone = resolveClientTabStage("milestone-12", "unpaid");
+  assert.equal(milestone.stageKey, "preview");
+  assert.equal(milestone.label, "Preview & Putaran");
+  assert.match(milestone.accentBorderClass, /stage-preview-accent/);
+
+  const noBilling = resolveClientTabStage("tagihan", "none");
+  assert.equal(noBilling.stageKey, "billing");
+  assert.doesNotMatch(noBilling.badgeClass, /pending-amber|verified-green/);
+
+  const unpaidBilling = resolveClientTabStage("tagihan", "unpaid");
+  assert.equal(unpaidBilling.stageKey, "billing");
+  assert.match(unpaidBilling.accentBorderClass, /pending-amber-border/);
+
+  const paidBilling = resolveClientTabStage("tagihan", "paid");
+  assert.equal(paidBilling.stageKey, "billing");
+  assert.match(paidBilling.accentBorderClass, /verified-green-border/);
+
+  const evidence = resolveClientTabStage("paket-bukti", "paid");
+  assert.equal(evidence.stageKey, "evidence");
+  assert.equal(evidence.label, "Paket Bukti");
+  assert.match(evidence.accentBorderClass, /stage-evidence-accent/);
+});
+

@@ -11,12 +11,41 @@
   --pending-amber-bg: #fef3c7;
   --pending-amber-text: #92400e;
   --pending-amber-border: #d97706;
+  /* Token status sah/lunas (verified-green):
+     kontras teks #27500a di atas #eef6e7 = 8,48:1; border #3b6d11 di atas #ffffff = 6,21:1. */
+  --verified-green-bg: #eef6e7;
+  --verified-green-text: #27500a;
+  --verified-green-border: #3b6d11;
+  /* Token aksen per tahap aplikasi (mode Operate):
+     tint #f8f3eb (Brief): #1d1d1f = 15,24:1, #6e6e73 = 4,59:1;
+     tint #eef4fc (Kontrak): #1d1d1f = 15,21:1, #6e6e73 = 4,58:1, #0051a8 = 6,92:1;
+     tint #f3f6fa (Paket Bukti): #1d1d1f = 15,53:1, #6e6e73 = 4,68:1;
+     #11786c (Preview/Putaran) di atas #ffffff = 5,35:1. */
+  --stage-brief-accent: #c4935c;
+  --stage-brief-tint: #f8f3eb;
+  --stage-offer-border: #dcc49c;
+  --stage-contract-accent: #0051a8;
+  --stage-contract-tint: #eef4fc;
+  --stage-preview-accent: #11786c;
+  --stage-evidence-accent: #bccde3;
+  --stage-evidence-tint: #f3f6fa;
 }
 
 @theme inline {
   --color-pending-amber-bg: var(--pending-amber-bg);
   --color-pending-amber-text: var(--pending-amber-text);
   --color-pending-amber-border: var(--pending-amber-border);
+  --color-verified-green-bg: var(--verified-green-bg);
+  --color-verified-green-text: var(--verified-green-text);
+  --color-verified-green-border: var(--verified-green-border);
+  --color-stage-brief-accent: var(--stage-brief-accent);
+  --color-stage-brief-tint: var(--stage-brief-tint);
+  --color-stage-offer-border: var(--stage-offer-border);
+  --color-stage-contract-accent: var(--stage-contract-accent);
+  --color-stage-contract-tint: var(--stage-contract-tint);
+  --color-stage-preview-accent: var(--stage-preview-accent);
+  --color-stage-evidence-accent: var(--stage-evidence-accent);
+  --color-stage-evidence-tint: var(--stage-evidence-tint);
 }
 
 @layer base {

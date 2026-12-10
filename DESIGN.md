@@ -12,10 +12,21 @@ colors:
   signature-ink: "#0051a8"
   verified-green: "#3b6d11"
   verified-green-deep: "#27500a"
+  verified-green-bg: "#eef6e7"
+  verified-green-text: "#27500a"
+  verified-green-border: "#3b6d11"
   scan-green: "#30d158"
   pending-amber-bg: "#fef3c7"
   pending-amber-text: "#92400e"
   pending-amber-border: "#d97706"
+  stage-brief-accent: "#c4935c"
+  stage-brief-tint: "#f8f3eb"
+  stage-offer-border: "#dcc49c"
+  stage-contract-accent: "#0051a8"
+  stage-contract-tint: "#eef4fc"
+  stage-preview-accent: "#11786c"
+  stage-evidence-accent: "#bccde3"
+  stage-evidence-tint: "#f3f6fa"
   error-light: "#b91c1c"
   error-dark: "#f87171"
   desk-light: "#f5f5f7"
@@ -177,11 +188,20 @@ Palet Sealed bertumpu pada netral monokrom tinggi-kontras untuk teks dan kontrol
 - **Signature Ink** (`signature-ink` `#0051a8`): Tinta pena tanda tangan Freelancer dan Klien serta tinta stempel karet resmi di atas kertas putih (`7,66:1`).
 
 ### Secondary
-- **Verified Green** (`verified-green` / `verified-green-deep`): Status persetujuan dan pelunasan—tanda "Disetujui Klien" pada Addendum, bingkai Penawaran terpilih, stempel "Lunas", dan pill "File asli terbuka" dengan teks putih (`6,21:1`).
+- **Verified Green** (`verified-green` / `verified-green-deep` serta token permukaan `verified-green-bg` `#eef6e7`, `verified-green-text` `#27500a`, `verified-green-border` `#3b6d11`): Status persetujuan dan pelunasan—tanda "Disetujui Klien" pada Addendum, bingkai Penawaran terpilih, stempel "Lunas", dan pill "File asli terbuka" dengan teks putih (`6,21:1`), serta badge/pita lunas (`8,48:1` pada `#27500a` di atas `#eef6e7`).
 - **Pending Amber** (`pending-amber-bg` `#fef3c7`, `pending-amber-text` `#92400e`, `pending-amber-border` `#d97706`): Status menunggu di halaman aplikasi—Tagihan belum lunas, Permintaan menunggu jawaban, dan Putaran hampir habis. Kontras terukur teks `#92400e` di atas `#fef3c7` mencapai `6,37:1` (`7,09:1` di atas `paper-white` `#ffffff`, `6,51:1` di atas `desk-light` `#f5f5f7`), dan border `#d97706` di atas `paper-white` mencapai `3,19:1`. Setiap pemakaiannya wajib disertai label teks.
 - **Scan Green** (`scan-green`): Aksen garis pemindai QRIS pada layar gelap ponsel di adegan Pembayaran.
 
 Arti warna status aplikasi terkunci pada tiga warna tetap: `pending-amber` = menunggu, `verified-green` = sah/lunas, dan `error-light` = galat.
+
+### Aksen Tahap Aplikasi (Mode Operate)
+Setiap tahap memakai warna dari palet material/tinta yang sudah ada sebagai garis aksen kiri (`4px`), bingkai tipis, atau tint header (tidak mengisi seluruh kartu) dan selalu disertai label nama tahap:
+- **Brief** (`stage-brief-accent` `#c4935c`, `stage-brief-tint` `#f8f3eb` — disesuaikan dari perkiraan `#f6efe4` agar teks sekunder tetap ≥ 4,5:1): Kontras terukur di atas `#f8f3eb`: `ink-primary` `#1d1d1f` = `15,24:1`, `ink-muted` `#6e6e73` = `4,59:1`.
+- **Penawaran** (`stage-offer-border` `#dcc49c`): Bingkai kartu atau penanda ringkasan Penawaran.
+- **Kontrak / Addendum** (`stage-contract-accent` `#0051a8`, `stage-contract-tint` `#eef4fc` — disesuaikan dari perkiraan `#eaf1fb` agar teks sekunder tetap ≥ 4,5:1): Kontras terukur di atas `#eef4fc`: `ink-primary` `#1d1d1f` = `15,21:1`, `ink-muted` `#6e6e73` = `4,58:1`, `signature-ink` `#0051a8` = `6,92:1`.
+- **Preview / Putaran** (`stage-preview-accent` `#11786c`): Penghitung Putaran dan bilah progress (`5,35:1` di atas `paper-white` `#ffffff`).
+- **Tagihan / Pembayaran**: Status menunggu memakai `pending-amber` lalu beralih ke `verified-green` saat lunas.
+- **Paket Bukti** (`stage-evidence-accent` `#bccde3`, `stage-evidence-tint` `#f3f6fa`): Header map dan latar tipis timeline (`ink-primary` = `15,53:1`, `ink-muted` = `4,68:1`, `ai-ink` = `4,93:1` di atas `#f3f6fa`).
 
 ### Tertiary
 - **Error Crimson** (`error-light` di terang / `error-dark` di gelap): Pesan galat formulir (`role="alert"`) pada autentikasi dan validasi masukan (`5,94:1` terang, `6,08:1` gelap).

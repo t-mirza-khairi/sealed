@@ -8,12 +8,15 @@ import {
   ChevronUp,
   Copy,
   Download,
+  FolderOpen,
   Lock,
+  PenLine,
   QrCode,
   Receipt,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   BILLING_COPY,
   CATEGORY_LABELS,
@@ -255,6 +258,14 @@ export function BillingWorkspace({
   }
 
   const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const hasAnyInvoices = project.milestones.some((m) => m.invoices.length > 0);
+  const projectBillingTone = getBillingStageTone(
+    !hasAnyInvoices
+      ? "none"
+      : projectSummary.totalRemaining === 0
+      ? "paid"
+      : "unpaid",
+  );
 
   return (
     <div className="space-y-6">
@@ -265,7 +276,13 @@ export function BillingWorkspace({
       {/* Header Workspace + 2 Kartu Metrik Datar (Ikon Centang & Struk, tanpa ikon dompet) */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.015em] text-[#1d1d1f]">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${projectBillingTone.badgeClass}`}
+          >
+            <Receipt size={12} aria-hidden />
+            {STAGE_ACCENTS.billing.label} · {projectBillingTone.statusLabel}
+          </span>
+          <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.015em] text-[#1d1d1f]">
             {BILLING_COPY.pageTitle}
           </h1>
           <p className="text-[13px] text-[#6e6e73]">
@@ -275,7 +292,7 @@ export function BillingWorkspace({
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2.5 rounded-xl border border-[#e5e5ea] bg-white py-2.5 pr-4 pl-2.5">
-            <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[#eef6e7] text-[#27500a]">
+            <span className="inline-flex size-9 items-center justify-center rounded-lg bg-verified-green-bg text-verified-green-text">
               <CheckCircle2 size={18} aria-hidden />
             </span>
             <div>
@@ -291,7 +308,7 @@ export function BillingWorkspace({
               className={`inline-flex size-9 items-center justify-center rounded-lg ${
                 projectSummary.totalRemaining > 0
                   ? "bg-pending-amber-bg text-pending-amber-text"
-                  : "bg-[#eef6e7] text-[#27500a]"
+                  : "bg-verified-green-bg text-verified-green-text"
               }`}
             >
               <Receipt size={18} aria-hidden />
@@ -312,6 +329,7 @@ export function BillingWorkspace({
         <div className="min-w-0 space-y-3.5">
           {project.milestones.map((ms, idx) => {
             const msSum = summarizeMilestoneBilling(ms);
+            const msBillingTone = getBillingStageTone(msSum.allPaid ? "paid" : "unpaid");
             const isSelected = activeMilestone?.id === ms.id;
             const latestPaid = msSum.paidPayments[msSum.paidPayments.length - 1] ?? null;
 
@@ -334,7 +352,7 @@ export function BillingWorkspace({
               <section
                 key={ms.id}
                 aria-labelledby={`ms-heading-${ms.id}`}
-                className={`overflow-hidden rounded-2xl border bg-white ${
+                className={`overflow-hidden rounded-2xl border bg-white ${msBillingTone.accentBorderClass} ${
                   isSelected && !msSum.allPaid
                     ? "border-[#d2d2d7]"
                     : "border-[#e5e5ea]"
@@ -350,7 +368,7 @@ export function BillingWorkspace({
                     </h2>
 
                     {msSum.allPaid ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#27500a]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-verified-green-text">
                         <CheckCircle2 size={15} aria-hidden />
                         Lunas
                       </span>
@@ -386,15 +404,22 @@ export function BillingWorkspace({
                       const qrTag = msSum.invoiceQrTagById.get(inv.id);
                       const isExpanded = addendum ? Boolean(expandedAddendums[addendum.id]) : false;
 
+                      const invTone = getBillingStageTone(inv.status === "paid" ? "paid" : "unpaid");
+
                       if (!addendum) {
                         return (
                           <li
                             key={inv.id}
-                            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                            className={`flex flex-wrap items-center justify-between gap-2 pl-2.5 text-sm ${invTone.accentBorderClass}`}
                           >
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-[#1d1d1f]">
                                 {ms.title} ({ms.percent}%)
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${invTone.badgeClass}`}
+                              >
+                                {invTone.statusLabel}
                               </span>
                               {qrTag && inv.status === "unpaid" && <QrTagChip label={qrTag} />}
                             </div>
@@ -406,7 +431,10 @@ export function BillingWorkspace({
                       }
 
                       return (
-                        <li key={inv.id} className="space-y-2 text-sm">
+                        <li
+                          key={inv.id}
+                          className={`space-y-2 pl-2.5 text-sm ${invTone.accentBorderClass}`}
+                        >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               <button
@@ -418,17 +446,26 @@ export function BillingWorkspace({
                                     [addendum.id]: !prev[addendum.id],
                                   }))
                                 }
-                                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg pr-2 text-left text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:text-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg pr-2 text-left text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:text-stage-contract-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                               >
-                                <span>
-                                  Addendum #{addendum.id} ({addendum.items.length} butir)
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                                >
+                                  <PenLine size={11} aria-hidden />
+                                  Addendum #{addendum.id}
                                 </span>
+                                <span>({addendum.items.length} butir)</span>
                                 {isExpanded ? (
                                   <ChevronUp size={14} className="text-[#6e6e73]" aria-hidden />
                                 ) : (
                                   <ChevronDown size={14} className="text-[#6e6e73]" aria-hidden />
                                 )}
                               </button>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${invTone.badgeClass}`}
+                              >
+                                {invTone.statusLabel}
+                              </span>
                               {qrTag && inv.status === "unpaid" && <QrTagChip label={qrTag} />}
                             </div>
                             <span className="font-medium tabular-nums text-[#1d1d1f]">
@@ -465,12 +502,12 @@ export function BillingWorkspace({
                 {/* Pita Footer Menyatu */}
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#d2d2d7] px-5 py-3 ${
-                    msSum.allPaid ? "bg-[#eef6e7]" : "bg-pending-amber-bg"
+                    msSum.allPaid ? "bg-verified-green-bg" : "bg-pending-amber-bg"
                   }`}
                 >
                   <span
                     className={`text-[13px] font-medium ${
-                      msSum.allPaid ? "text-[#27500a]" : "text-pending-amber-text"
+                      msSum.allPaid ? "text-verified-green-text" : "text-pending-amber-text"
                     }`}
                   >
                     {msSum.allPaid && latestPaid?.paid_at
@@ -479,7 +516,7 @@ export function BillingWorkspace({
                   </span>
                   <span
                     className={`text-base font-semibold tabular-nums ${
-                      msSum.allPaid ? "text-[#27500a]" : "text-pending-amber-text"
+                      msSum.allPaid ? "text-verified-green-text" : "text-pending-amber-text"
                     }`}
                   >
                     {formatRupiah(msSum.totalAmount)}
@@ -505,7 +542,7 @@ export function BillingWorkspace({
                 <span
                   className={`inline-flex items-center gap-1.5 text-xs font-medium ${
                     projectSummary.allFinalApprovedAndPaid
-                      ? "text-[#27500a]"
+                      ? "text-verified-green-text"
                       : "text-[#6e6e73]"
                   }`}
                 >
@@ -549,8 +586,8 @@ export function BillingWorkspace({
 
           {/* Kondisi 1: Semua Tagihan Proyek Lunas */}
           {projectSummary.allFinalApprovedAndPaid ? (
-            <section className="flex flex-col items-center space-y-4 rounded-2xl border border-[#3b6d11] bg-white px-5 py-6 text-center">
-              <span className="inline-block rotate-3 rounded border-2 border-[#3b6d11] bg-[#eef6e7] px-3 py-1 text-xs font-bold tracking-[0.14em] text-[#27500a]">
+            <section className="flex flex-col items-center space-y-4 rounded-2xl border border-verified-green-border bg-white px-5 py-6 text-center">
+              <span className="inline-block rotate-3 rounded border-2 border-verified-green-border bg-verified-green-bg px-3 py-1 text-xs font-bold tracking-[0.14em] text-verified-green-text">
                 LUNAS
               </span>
               <div>
@@ -814,17 +851,20 @@ export function BillingWorkspace({
             </section>
           )}
 
-          {/* Kartu Paket Bukti Terbaru dengan Rantai Hash #4ad0be */}
+          {/* Kartu Paket Bukti Terbaru dengan Rantai Hash */}
           {timeline.length > 0 && (
             <section
               aria-labelledby="evidence-preview-heading"
-              className="space-y-3.5 rounded-2xl border border-[#e5e5ea] bg-white px-5 py-4"
+              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.evidence.accentBorderClass}`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div
+                className={`flex items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-3 ${STAGE_ACCENTS.evidence.headerTintClass}`}
+              >
                 <h2
                   id="evidence-preview-heading"
-                  className="text-sm font-semibold text-[#1d1d1f]"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1d1d1f]"
                 >
+                  <FolderOpen size={14} aria-hidden />
                   {BILLING_COPY.evidenceHeading}
                 </h2>
                 <button
@@ -836,43 +876,45 @@ export function BillingWorkspace({
                 </button>
               </div>
 
-              <ol className="space-y-0">
-                {timeline.slice(0, 3).map((ev, i, arr) => {
-                  const isLast = i === arr.length - 1;
-                  const isPaid = ev.kind === "invoice_paid";
-                  return (
-                    <li key={ev.id} className="flex items-stretch gap-3">
-                      <div className="flex flex-col items-center">
-                        <span
-                          className={`inline-flex size-6.5 shrink-0 items-center justify-center rounded-full border ${
-                            isPaid
-                              ? "border-[#3b6d11] bg-[#eef6e7] text-[#27500a]"
-                              : "border-[#4ad0be] bg-[#eefaf8] text-[#11786c]"
-                          }`}
-                        >
-                          {isPaid ? (
-                            <ShieldCheck size={13} aria-hidden />
-                          ) : (
-                            <Receipt size={13} aria-hidden />
-                          )}
-                        </span>
-                        {!isLast && (
-                          <span className="my-0.5 w-0.5 flex-1 bg-[#4ad0be]" aria-hidden />
-                        )}
-                      </div>
-                      <div className={isLast ? "pb-0" : "pb-3"}>
-                        <p className="text-[13px] font-medium text-[#1d1d1f]">{ev.title}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#6e6e73]">
-                          <span>{ev.timeLabel}</span>
-                          <span className="font-mono text-[11px] font-medium text-[#11786c]">
-                            {ev.codeTag}
+              <div className="p-4">
+                <ol className="space-y-0 rounded-xl bg-stage-evidence-tint p-3">
+                  {timeline.slice(0, 3).map((ev, i, arr) => {
+                    const isLast = i === arr.length - 1;
+                    const isPaid = ev.kind === "invoice_paid";
+                    return (
+                      <li key={ev.id} className="flex items-stretch gap-3">
+                        <div className="flex flex-col items-center">
+                          <span
+                            className={`inline-flex size-6.5 shrink-0 items-center justify-center rounded-full border ${
+                              isPaid
+                                ? "border-verified-green-border bg-verified-green-bg text-verified-green-text"
+                                : "border-[#4ad0be] bg-[#eefaf8] text-[#11786c]"
+                            }`}
+                          >
+                            {isPaid ? (
+                              <ShieldCheck size={13} aria-hidden />
+                            ) : (
+                              <Receipt size={13} aria-hidden />
+                            )}
                           </span>
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+                          {!isLast && (
+                            <span className="my-0.5 w-0.5 flex-1 bg-[#4ad0be]" aria-hidden />
+                          )}
+                        </div>
+                        <div className={isLast ? "pb-0" : "pb-3"}>
+                          <p className="text-[13px] font-medium text-[#1d1d1f]">{ev.title}</p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#6e6e73]">
+                            <span>{ev.timeLabel}</span>
+                            <span className="font-mono text-[11px] font-medium text-[#11786c]">
+                              {ev.codeTag}
+                            </span>
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </section>
           )}
         </aside>
