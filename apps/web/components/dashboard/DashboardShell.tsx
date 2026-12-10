@@ -25,6 +25,15 @@ import {
 } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
+import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
+import { FreelancerProfileEditor } from "@/components/profile/FreelancerProfileEditor";
+import type { FreelancerProfile } from "@/components/profile/profileModel";
+import {
+  buildBriefsBoardUrl,
+  filterBriefsClientSide,
+  normalizeBriefApiToItem,
+  type BriefApiResponse,
+} from "@/components/brief/briefModel";
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   CATEGORY_LABELS,
@@ -62,6 +71,8 @@ type DashboardShellProps = {
   initialProjects: DashboardProjectItem[];
   initialBriefs: DashboardBriefItem[];
   apiAvailability: DashboardApiAvailability;
+  initialProfile: FreelancerProfile | null;
+  initialTab?: string;
 };
 
 type CreatedBannerState = {
@@ -156,18 +167,32 @@ export function DashboardShell({
   initialProjects,
   initialBriefs,
   apiAvailability,
+  initialProfile,
+  initialTab,
 }: DashboardShellProps) {
   const router = useRouter();
   const isFreelancer = user.role === "freelancer";
   const storageKey = `sealed.dashboard.projectIds.${user.id}`;
 
   const [projects, setProjects] = useState<DashboardProjectItem[]>(initialProjects);
-  const [briefs] = useState<DashboardBriefItem[]>(initialBriefs);
+  const [briefs, setBriefs] = useState<DashboardBriefItem[]>(initialBriefs);
+  const [briefCategory, setBriefCategory] = useState<Category | "all">("all");
+  const [briefCity, setBriefCity] = useState("");
+  const [loadingBriefs, setLoadingBriefs] = useState(false);
+  const [briefFilterError, setBriefFilterError] = useState<string | null>(null);
+  const [briefModalOpen, setBriefModalOpen] = useState(false);
+  const [briefBanner, setBriefBanner] = useState<string | null>(null);
   const [hydratingProjects, setHydratingProjects] = useState<boolean>(
     isFreelancer && !apiAvailability.projectsList && initialProjects.length === 0,
   );
 
-  const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const resolvedInitialTab: NavTab =
+    initialTab === "projects" ||
+    initialTab === "briefs" ||
+    (initialTab === "profile" && isFreelancer)
+      ? initialTab
+      : "overview";
+  const [activeTab, setActiveTab] = useState<NavTab>(resolvedInitialTab);
   const [filter, setFilter] = useState<DashboardStatusFilter>("all");
   const [query, setQuery] = useState("");
   const [origin, setOrigin] = useState("");
@@ -424,6 +449,40 @@ export function DashboardShell({
     }
   }
 
+  const refreshBriefsBoard = useCallback(
+    async (nextCategory: Category | "all", nextCity: string) => {
+      if (!apiAvailability.briefsList) return;
+      setLoadingBriefs(true);
+      setBriefFilterError(null);
+      try {
+        const res = await fetch(
+          buildBriefsBoardUrl({ category: nextCategory, city: nextCity }),
+          { cache: "no-store" },
+        );
+        if (res.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        const body = (await res.json().catch(() => null)) as
+          | BriefApiResponse[]
+          | { message?: string }
+          | null;
+        if (!res.ok || !Array.isArray(body)) {
+          setBriefFilterError(
+            extractApiErrorMessage(body, "Gagal memuat Papan Brief."),
+          );
+          return;
+        }
+        setBriefs(body.map(normalizeBriefApiToItem));
+      } catch {
+        setBriefFilterError("Gagal terhubung ke server API.");
+      } finally {
+        setLoadingBriefs(false);
+      }
+    },
+    [apiAvailability.briefsList, router],
+  );
+
   async function handleSubmitNewProject(e: React.FormEvent) {
     e.preventDefault();
     if (creating) return;
@@ -609,13 +668,13 @@ export function DashboardShell({
       return (
         <button
           type="button"
-          onClick={() => setActiveTab("briefs")}
-          className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white font-medium text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
-            compact ? "px-3.5 text-xs" : "px-4 text-sm"
+          onClick={() => setBriefModalOpen(true)}
+          className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#158477] font-semibold text-white shadow-[0_6px_14px_-6px_rgba(21,132,119,0.52)] transition-colors motion-reduce:transition-none hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+            compact ? "px-3.5 text-xs" : "px-4 text-[13.5px]"
           }`}
         >
-          <Briefcase size={16} aria-hidden />
-          Brief Saya
+          <Plus size={16} aria-hidden />
+          Posting Brief
         </button>
       );
     }
@@ -1747,77 +1806,255 @@ export function DashboardShell({
           )}
 
           {/* TAB 3: PAPAN BRIEF */}
-          {resolvedTab === "briefs" && (
-            <section className="space-y-4">
-              {briefs.length > 0 ? (
-                <div className="space-y-3">
-                  {briefs.map((b) => (
-                    <article
-                      key={b.id}
-                      className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.brief.accentBorderClass}`}
-                    >
-                      <div
-                        className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-2.5 ${STAGE_ACCENTS.brief.headerTintClass}`}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.brief.badgeClass}`}
-                          >
-                            {STAGE_ACCENTS.brief.label}
-                          </span>
-                          <p className="text-xs text-[#6e6e73]">
-                            {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} ·{" "}
-                            {b.deadlineLabel}
-                          </p>
-                        </div>
-                        <span className="rounded-full border border-[#d2d2d7] bg-white px-3 py-0.5 text-xs font-medium text-[#48484d]">
-                          {b.status === "open" ? "Terbuka" : "Tertutup"}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-                        <div>
-                          <h2 className="text-base font-semibold text-[#1d1d1f]">{b.title}</h2>
-                          <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
-                            Anggaran {formatRupiah(b.budget)}
-                          </p>
-                        </div>
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums ${STAGE_ACCENTS.offer.badgeClass}`}
-                        >
-                          {b.offerCount} {STAGE_ACCENTS.offer.label}
-                        </span>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
-                  <p className="text-base font-semibold text-[#1d1d1f]">
-                    {apiAvailability.briefsList
-                      ? "Belum ada Brief terbuka saat ini."
-                      : "Papan Brief belum aktif di server API ini."}
-                  </p>
-                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
-                    {apiAvailability.briefsList
-                      ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
-                      : isFreelancer
-                      ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
-                      : "Endpoint posting Brief (#14/#15) sedang disiapkan backend. Untuk proyek yang sudah dikirim Freelancer, gunakan link /p/{token} langsung."}
-                  </p>
-                  {isFreelancer && (
+          {resolvedTab === "briefs" && (() => {
+            const visibleBriefs = filterBriefsClientSide(briefs, {
+              category: briefCategory,
+              city: briefCity,
+              onlyOpen: isFreelancer,
+            });
+            const hasBriefFilter = briefCategory !== "all" || briefCity.trim().length > 0;
+
+            return (
+              <section className="space-y-4">
+                {briefBanner && (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#27500a]/25 bg-[#eef6e7] px-4 py-3 text-xs font-medium text-[#27500a]"
+                  >
+                    <span>{briefBanner}</span>
                     <button
                       type="button"
-                      onClick={openCreateModal}
-                      className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                      onClick={() => setBriefBanner(null)}
+                      className="cursor-pointer underline hover:no-underline"
                     >
-                      <Plus size={16} aria-hidden />
-                      Buat proyek baru
+                      Tutup
                     </button>
-                  )}
-                </div>
-              )}
-            </section>
-          )}
+                  </div>
+                )}
+
+                {apiAvailability.briefsList && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void refreshBriefsBoard(briefCategory, briefCity);
+                    }}
+                    className="flex flex-col gap-3 rounded-2xl border border-[#e5e5ea] bg-white p-4 sm:flex-row sm:items-end sm:justify-between"
+                  >
+                    <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="board-filter-category"
+                          className="block text-xs font-semibold text-[#1d1d1f]"
+                        >
+                          Kategori
+                        </label>
+                        <select
+                          id="board-filter-category"
+                          value={briefCategory}
+                          onChange={(e) => {
+                            const next = e.target.value as Category | "all";
+                            setBriefCategory(next);
+                            void refreshBriefsBoard(next, briefCity);
+                          }}
+                          className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                        >
+                          <option value="all">Semua kategori</option>
+                          {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                            <option key={k} value={k}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="board-filter-city"
+                          className="block text-xs font-semibold text-[#1d1d1f]"
+                        >
+                          Kota
+                        </label>
+                        <input
+                          id="board-filter-city"
+                          type="search"
+                          value={briefCity}
+                          onChange={(e) => setBriefCity(e.target.value)}
+                          placeholder="Cari kota (mis. Malang)"
+                          className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={loadingBriefs}
+                        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+                      >
+                        {loadingBriefs ? "Memuat..." : "Terapkan filter"}
+                      </button>
+                      {hasBriefFilter && (
+                        <button
+                          type="button"
+                          disabled={loadingBriefs}
+                          onClick={() => {
+                            setBriefCategory("all");
+                            setBriefCity("");
+                            void refreshBriefsBoard("all", "");
+                          }}
+                          className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium text-[#11786c] hover:underline"
+                        >
+                          Reset
+                        </button>
+                      )}
+                      {!isFreelancer && (
+                        <button
+                          type="button"
+                          onClick={() => setBriefModalOpen(true)}
+                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
+                        >
+                          <Plus size={15} aria-hidden />
+                          Posting Brief baru
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+
+                {briefFilterError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-[#b91c1c]/30 bg-[#fef2f2] px-4 py-2.5 text-xs font-medium text-[#b91c1c]"
+                  >
+                    {briefFilterError}
+                  </p>
+                )}
+
+                {visibleBriefs.length > 0 ? (
+                  <div className="space-y-3">
+                    {visibleBriefs.map((b) => (
+                      <article
+                        key={b.id}
+                        className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.brief.accentBorderClass}`}
+                      >
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-2.5 ${STAGE_ACCENTS.brief.headerTintClass}`}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.brief.badgeClass}`}
+                            >
+                              {STAGE_ACCENTS.brief.label}
+                            </span>
+                            <p className="text-xs text-[#6e6e73]">
+                              {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} ·{" "}
+                              {b.deadlineLabel}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+                              b.status === "open"
+                                ? "border-[#27500a]/25 bg-[#eef6e7] text-[#27500a]"
+                                : "border-[#d2d2d7] bg-white text-[#48484d]"
+                            }`}
+                          >
+                            {b.status === "open" ? "Terbuka" : "Tertutup"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                          <div>
+                            <Link
+                              href={`/briefs/${b.id}`}
+                              className="text-base font-semibold text-[#1d1d1f] hover:text-[#11786c] hover:underline"
+                            >
+                              {b.title}
+                            </Link>
+                            <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
+                              Anggaran {formatRupiah(b.budget)} · Oleh {b.clientName}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums ${STAGE_ACCENTS.offer.badgeClass}`}
+                            >
+                              {b.offerCount} {STAGE_ACCENTS.offer.label}
+                            </span>
+                            <Link
+                              href={`/briefs/${b.id}`}
+                              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                            >
+                              {isFreelancer
+                                ? "Lihat detail & ajukan penawaran"
+                                : b.offerCount > 0 && b.status === "open"
+                                ? "Bandingkan Penawaran"
+                                : "Lihat detail"}
+                              <ChevronRight size={14} aria-hidden />
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
+                    <p className="text-base font-semibold text-[#1d1d1f]">
+                      {apiAvailability.briefsList
+                        ? hasBriefFilter
+                          ? "Tidak ada Brief yang cocok dengan filter."
+                          : isFreelancer
+                          ? "Belum ada Brief terbuka saat ini."
+                          : "Belum ada Brief yang diposting."
+                        : "Papan Brief belum aktif di server API ini."}
+                    </p>
+                    <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
+                      {apiAvailability.briefsList
+                        ? hasBriefFilter
+                          ? "Coba pilih kategori lain atau hapus kata kunci kota."
+                          : isFreelancer
+                          ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
+                          : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."
+                        : isFreelancer
+                        ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
+                        : "Endpoint daftar Brief belum aktif di server API ini."}
+                    </p>
+                    {hasBriefFilter ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBriefCategory("all");
+                          setBriefCity("");
+                          void refreshBriefsBoard("all", "");
+                        }}
+                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-5 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                      >
+                        Reset filter
+                      </button>
+                    ) : isFreelancer ? (
+                      <button
+                        type="button"
+                        onClick={openCreateModal}
+                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                      >
+                        <Plus size={16} aria-hidden />
+                        Buat proyek baru
+                      </button>
+                    ) : (
+                      apiAvailability.briefsList && (
+                        <button
+                          type="button"
+                          onClick={() => setBriefModalOpen(true)}
+                          className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                        >
+                          <Plus size={16} aria-hidden />
+                          Posting Brief pertama
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* TAB 4: PROFIL FREELANCER */}
           {resolvedTab === "profile" && isFreelancer && (
@@ -1833,7 +2070,7 @@ export function DashboardShell({
                   <div>
                     <h2 className="text-base font-semibold text-[#1d1d1f]">{displayName}</h2>
                     <p className="text-xs text-[#6e6e73]">
-                      Akun Freelancer terdaftar · ID #{user.id}
+                      Akun Freelancer terdaftar
                     </p>
                   </div>
                 </div>
@@ -1857,17 +2094,19 @@ export function DashboardShell({
                   </div>
                 </dl>
 
-                {!apiAvailability.profileEdit && (
+                {!(apiAvailability.profileEdit && initialProfile) && (
                   <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] p-4 text-xs text-[#48484d]">
                     <Info size={16} className="mt-0.5 shrink-0 text-[#11786c]" aria-hidden />
                     <p className="leading-relaxed">
-                      Penyuntingan kota, kategori keahlian, ringkasan bio, dan unggah portofolio ke
-                      object storage akan aktif setelah endpoint profil Freelancer (#16) tersedia di
-                      server API.
+                      Profil Freelancer belum dapat dimuat dari server API. Muat ulang halaman untuk
+                      menyunting kota, kategori, dan portofolio.
                     </p>
                   </div>
                 )}
               </div>
+              {apiAvailability.profileEdit && initialProfile && (
+                <FreelancerProfileEditor initialProfile={initialProfile} />
+              )}
             </section>
           )}
         </div>
@@ -2139,6 +2378,14 @@ export function DashboardShell({
                         Buka tampilan Klien
                       </Link>
                     )}
+
+                    <Link
+                      href={`/projects/${detailModal.item.id}/evidence`}
+                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                    >
+                      <FileCheck size={13} aria-hidden />
+                      Paket Bukti
+                    </Link>
                   </div>
                   {detailModal.item.contractStatus === "draft" && (
                     <p className="mt-2.5 text-[11px] text-[#6e6e73]">
@@ -2309,6 +2556,20 @@ export function DashboardShell({
             </div>
           </div>
         </div>
+      )}
+
+      {!isFreelancer && (
+        <CreateBriefModal
+          open={briefModalOpen}
+          onClose={() => setBriefModalOpen(false)}
+          onCreated={(item) => {
+            setBriefs((prev) => [item, ...prev.filter((b) => b.id !== item.id)]);
+            setBriefCategory("all");
+            setBriefCity("");
+            setBriefBanner(`Brief "${item.title}" berhasil diposting ke Papan Brief.`);
+            setActiveTab("briefs");
+          }}
+        />
       )}
     </div>
   );

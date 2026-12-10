@@ -136,6 +136,8 @@ export type DashboardBriefItem = {
   offerCount: number;
   clientName: string;
   status: "open" | "closed";
+  selectedOfferId?: number | null;
+  projectId?: number | null;
 };
 
 export type CreateProjectPayload = {

@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { normalizeBriefApiToItem, type BriefApiResponse } from "@/components/brief/briefModel";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
   extractApiErrorMessage,
   normalizeProjectToItem,
@@ -121,8 +123,8 @@ async function fetchBriefsIfSupported(
       return { available: false, briefs: [] };
     }
     const body = (await res.json().catch(() => null)) as
-      | DashboardBriefItem[]
-      | { items?: DashboardBriefItem[]; briefs?: DashboardBriefItem[] }
+      | BriefApiResponse[]
+      | { items?: BriefApiResponse[]; briefs?: BriefApiResponse[] }
       | null;
     if (!body) {
       return { available: false, briefs: [] };
@@ -137,13 +139,27 @@ async function fetchBriefsIfSupported(
     if (!list) {
       return { available: false, briefs: [] };
     }
-    return { available: true, briefs: list };
+    return { available: true, briefs: list.map(normalizeBriefApiToItem) };
   } catch {
     return { available: false, briefs: [] };
   }
 }
 
-export default async function DashboardPage() {
+async function fetchOwnProfile(cookie: string): Promise<FreelancerProfile | null> {
+  try {
+    const res = await fetch(`${API}/api/profile`, { cache: "no-store", headers: { cookie } });
+    return res.ok ? ((await res.json()) as FreelancerProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
   const cookie = (await cookies()).toString();
   const meResult = await fetchMe(cookie);
 
@@ -190,15 +206,16 @@ export default async function DashboardPage() {
   }
 
   const user = meResult.user;
-  const [projectsResult, briefsResult] = await Promise.all([
+  const [projectsResult, briefsResult, profile] = await Promise.all([
     fetchProjectsIfSupported(cookie, user),
     fetchBriefsIfSupported(cookie),
+    user.role === "freelancer" ? fetchOwnProfile(cookie) : Promise.resolve(null),
   ]);
 
   const apiAvailability: DashboardApiAvailability = {
     projectsList: projectsResult.available,
     briefsList: briefsResult.available,
-    profileEdit: false,
+    profileEdit: profile !== null,
   };
 
   return (
@@ -207,6 +224,8 @@ export default async function DashboardPage() {
       initialProjects={projectsResult.projects}
       initialBriefs={briefsResult.briefs}
       apiAvailability={apiAvailability}
+      initialProfile={profile}
+      initialTab={tab}
     />
   );
 }
