@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HERO_COPY } from "./heroOverlay.ts";
 import {
+  OUTRO_BODY_LINES,
   OUTRO_TYPING_CONFIG,
   buildOutroTypingTimeline,
   countRevealedWordsAt,
@@ -14,6 +15,8 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTRO_SECTION_PATH = join(HERE, "OutroSection.tsx");
+const SEALED_HERO_PATH = join(HERE, "SealedHero.tsx");
+const HERO_CSS_PATH = join(HERE, "hero.module.css");
 
 test("splitWords preserves exact Indonesian outro title and body words", () => {
   assert.deepEqual(splitWords(HERO_COPY.outroTitle), ["Mulai", "proyek", "pertamamu"]);
@@ -118,4 +121,37 @@ test("OutroSection preserves accessible full text and Framer Motion scroll hooks
   assert.match(src, /id="outro-title"/);
   assert.match(src, /className="sr-only select-none"/);
   assert.match(src, /aria-hidden="true"/);
+  assert.match(src, /\bOUTRO_BODY_LINES\b/);
+});
+
+test("OUTRO_BODY_LINES matches HERO_COPY.outroBody verbatim so visual lines never drift from screen-reader copy", () => {
+  assert.ok(OUTRO_BODY_LINES.length >= 2);
+  for (const line of OUTRO_BODY_LINES) {
+    assert.ok(line.trim().length > 0, "outro line must not be blank");
+    assert.equal(line, line.trim(), "outro line must not have leading/trailing whitespace");
+  }
+  assert.equal(OUTRO_BODY_LINES.join(" "), HERO_COPY.outroBody);
+});
+
+test("hero.module.css disables outro lift/glide animations under prefers-reduced-motion and SealedHero uses vellum card", () => {
+  const css = readFileSync(HERO_CSS_PATH, "utf8");
+  assert.match(css, /\.introVellumCard\s*\{/);
+  assert.match(css, /\.outroLiftActive\s*\{[\s\S]*outroEditorialLift/);
+  assert.match(css, /\.outroLineActive\s*\{[\s\S]*outroLineGlideUp/);
+
+  const reducedBlock = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*)\}\s*$/);
+  assert.ok(reducedBlock, "hero.module.css must declare @media (prefers-reduced-motion: reduce)");
+  for (const cls of [".outroLiftPending", ".outroLiftActive", ".outroLinePending", ".outroLineActive"]) {
+    assert.ok(reducedBlock[1].includes(cls), `reduced-motion block missing ${cls}`);
+  }
+  assert.match(reducedBlock[1], /animation:\s*none;/);
+  assert.match(reducedBlock[1], /opacity:\s*1;/);
+  assert.match(reducedBlock[1], /transform:\s*none;/);
+  assert.match(reducedBlock[1], /filter:\s*none;/);
+
+  const heroSrc = readFileSync(SEALED_HERO_PATH, "utf8");
+  assert.match(heroSrc, /styles\.introVellumCard/);
+  assert.match(heroSrc, /id="hero-title"/);
+  assert.match(heroSrc, /href="\/register"/);
+  assert.match(heroSrc, /href="\/login"/);
 });

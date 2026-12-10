@@ -176,22 +176,22 @@ function Stage({
           scrolledPastIntro ? "pointer-events-none" : ""
         }`}
       >
-        <div className={`flex flex-col gap-6 p-9 lg:p-10 ${styles.elevatedCard}`}>
+        <div className={`flex flex-col gap-[26px] px-[38px] pb-8 pt-[38px] ${styles.introVellumCard}`}>
           <Logo className="text-2xl text-[var(--hero-ink)]" />
 
-          <div>
+          <div className="flex flex-col gap-[13px]">
             <h1
               id="hero-title"
-              className="text-balance text-[2.2rem] font-semibold leading-[1.09] tracking-[-0.028em] text-[var(--hero-ink)] lg:text-[2.55rem]"
+              className="text-balance text-[clamp(2.15rem,2.45vw,2.5rem)] font-semibold leading-[1.07] tracking-[-0.03em] text-[var(--hero-ink)]"
             >
               {HERO_COPY.title}
             </h1>
-            <p className="mt-3.5 text-pretty text-[0.95rem] leading-relaxed text-[var(--hero-ink-secondary)]">
+            <p className="max-w-[36ch] text-pretty text-[0.9375rem] leading-[1.62] text-[var(--hero-ink-secondary)]">
               {HERO_COPY.desktopSubtitle}
             </p>
           </div>
 
-          <div className="flex gap-2.5">
+          <div className="flex gap-3">
             <Link href="/register" className={`${styles.btnPrimaryPill} flex-1`}>
               Daftar
             </Link>
@@ -200,12 +200,15 @@ function Stage({
             </Link>
           </div>
 
-          <div className="space-y-2.5 border-t border-[var(--hero-paper-edge)] pt-4">
-            <p className="text-pretty text-xs leading-relaxed text-[var(--hero-ink-muted)]">
+          <div className="flex flex-col gap-3 border-t border-[rgba(206,198,186,0.72)] pt-[18px]">
+            <p className="text-pretty text-[0.76rem] leading-normal text-[var(--hero-ink-muted)]">
               {HERO_COPY.clientNoteShort}
             </p>
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--hero-ai-ink)]">
-              {HERO_COPY.desktopScrollHint} <ArrowDown size={13} aria-hidden />
+            <p className="inline-flex items-center gap-2 text-[0.78rem] font-semibold text-[var(--hero-ai-ink)]">
+              <span className={styles.introScrollDot} aria-hidden>
+                <ArrowDown size={12} />
+              </span>
+              {HERO_COPY.desktopScrollHint}
             </p>
           </div>
         </div>

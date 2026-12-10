@@ -31,7 +31,9 @@ import { HeroThemeContext } from "./HeroThemeContext";
 import InvoiceCard3D from "./InvoiceCard3D";
 import OfferCards3D from "./OfferCards3D";
 import PreviewCard3D from "./PreviewCard3D";
+import StudioBackdrop3D from "./StudioBackdrop3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
+import styles from "../hero.module.css";
 import { DESK_SHADOW_Z } from "./deskSurface";
 
 const LIGHT_DISTANCE = 10;
@@ -383,6 +385,7 @@ export default function HeroCanvas({
     >
       {/* Memakai "percentage" (PCFShadowMap) bukan "basic" agar SoftShadows memicu kompilasi ulang shader PCSS tanpa peringatan PCFSoftShadowMap. */}
       <Canvas
+        className={styles.canvasAtelierStage}
         aria-hidden="true"
         shadows="percentage"
         frameloop={active ? "demand" : "never"}
@@ -392,7 +395,7 @@ export default function HeroCanvas({
           alpha: true,
           preserveDrawingBuffer,
           toneMapping: THREE.NeutralToneMapping,
-          toneMappingExposure: 1.04,
+          toneMappingExposure: 1.05,
         }}
         camera={{ near: 0.1, far: 100 }}
         onCreated={() => {
@@ -403,7 +406,7 @@ export default function HeroCanvas({
         <SoftShadows size={56} samples={12} focus={0} />
         <HeroThemeContext value={theme}>
           <HeroMotionContext value={motionRef}>
-            <HeroEnvironment intensity={theme.environmentIntensity * 1.22} />
+            <HeroEnvironment intensity={theme.environmentIntensity * 1.36} />
             <CameraRig
               progress={progress}
               variant={variant}
@@ -414,12 +417,12 @@ export default function HeroCanvas({
               lightRef={lightRef}
               motionRef={motionRef}
             />
-            <ambientLight intensity={theme.ambientIntensity * 0.88} />
+            <hemisphereLight color="#faf4e8" groundColor="#e0d9ce" intensity={theme.ambientIntensity * 0.9} />
             <directionalLight
               ref={lightRef}
               position={LIGHT_POS}
-              color="#fff5e4"
-              intensity={theme.keyLightIntensity * 1.15}
+              color="#fff6e6"
+              intensity={theme.keyLightIntensity * 1.2}
               castShadow
               shadow-mapSize={[1024, 1024]}
               shadow-camera-near={2}
@@ -431,17 +434,17 @@ export default function HeroCanvas({
               shadow-bias={-0.0005}
               shadow-normalBias={0.02}
             />
+            <directionalLight position={[6.5, 4.5, 4.5]} color="#e6f5f2" intensity={0.34} />
 
-            {/* Meja studio & prop sudut berada di luar StoryStageLiftGroup: selalu diam menapak horizontal */}
+            {/* Dinding atelier berjendela dan meja studio berada di luar StoryStageLiftGroup */}
+            <StudioBackdrop3D />
             <DeskSurface3D showProps={showDesktopProps} />
 
-            {/* Bidang penerima bayangan di atas alas meja, tetap di luar grup angkat */}
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
               <planeGeometry args={[18, 18]} />
-              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity * 1.22} transparent depthWrite={false} />
+              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity * 1.34} transparent depthWrite={false} />
             </mesh>
 
-            {/* Hanya panggung item cerita yang terangkat dan menegak menghadap pembaca saat scroll */}
             <StoryStageLiftGroup progress={progress} variant={variant}>
               <BriefCard3D
                 progress={progress}
