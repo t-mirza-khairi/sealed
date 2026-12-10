@@ -27,8 +27,8 @@ export default function HeroPosters({
                 active ? "opacity-100" : "opacity-0"
               }`}
             >
-              {/* Jalur canvas: poster tahap 1 desktop memakai kamera desktop agar tidak melompat saat canvas siap. */}
-              {i === 0 && !preloadAll && <source srcSet={desktopPosterPath()} media="(min-width: 768px)" />}
+              {/* Poster tahap 1 desktop memakai rasio lebar agar penuh edge-to-edge dan mulus saat canvas siap. */}
+              {i === 0 && <source srcSet={desktopPosterPath()} media="(min-width: 768px)" />}
               <img
                 src={posterPath(i)}
                 alt=""
@@ -36,7 +36,7 @@ export default function HeroPosters({
                 height={POSTER_STAGE_HEIGHT}
                 decoding="async"
                 fetchPriority={i === 0 ? "high" : "auto"}
-                className="block size-full select-none"
+                className="block size-full select-none md:object-cover"
               />
             </picture>
           );

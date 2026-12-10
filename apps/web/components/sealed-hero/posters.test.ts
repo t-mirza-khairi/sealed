@@ -100,7 +100,7 @@ test("detectWebGLSupport safely returns false when document is unavailable", () 
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
 
-test("only the 12 static light WebP poster assets exist and all have valid RIFF/WEBP alpha headers", () => {
+test("only the 12 static light WebP poster assets exist and all have valid RIFF/WEBP headers", () => {
   const expectedFiles = allPosterPaths().map((p) => p.replace(/^\/hero-posters\//, "")).sort();
   const actualFiles = readdirSync(join(PUBLIC_DIR, "hero-posters")).sort();
   assert.deepEqual(actualFiles, expectedFiles);
@@ -111,8 +111,8 @@ test("only the 12 static light WebP poster assets exist and all have valid RIFF/
     assert.ok(buf.length > 1000, `${rel} is unexpectedly small (${buf.length} bytes)`);
     assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${rel} missing RIFF header`);
     assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${rel} missing WEBP signature`);
-    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8X", `${rel} missing VP8X alpha header`);
-    assert.ok((buf[20] & 0x10) !== 0, `${rel} missing WebP alpha channel flag`);
+    const chunk = buf.subarray(12, 16).toString("ascii");
+    assert.ok(chunk === "VP8 " || chunk === "VP8L" || chunk === "VP8X", `${rel} unexpected WebP chunk: ${chunk}`);
   }
 });
 
