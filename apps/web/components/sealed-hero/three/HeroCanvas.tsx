@@ -376,7 +376,11 @@ export default function HeroCanvas({
   }, []);
 
   return (
-    <div ref={containerRef} aria-hidden className={`absolute inset-0 ${visible ? "opacity-100" : "opacity-0"}`}>
+    <div
+      ref={containerRef}
+      aria-hidden
+      className={`absolute inset-0 brightness-[0.98] contrast-[1.04] ${visible ? "opacity-100" : "opacity-0"}`}
+    >
       {/* Memakai "percentage" (PCFShadowMap) bukan "basic" agar SoftShadows memicu kompilasi ulang shader PCSS tanpa peringatan PCFSoftShadowMap. */}
       <Canvas
         aria-hidden="true"
@@ -388,7 +392,7 @@ export default function HeroCanvas({
           alpha: true,
           preserveDrawingBuffer,
           toneMapping: THREE.NeutralToneMapping,
-          toneMappingExposure: 1,
+          toneMappingExposure: 1.04,
         }}
         camera={{ near: 0.1, far: 100 }}
         onCreated={() => {
@@ -396,10 +400,10 @@ export default function HeroCanvas({
           scheduleReady();
         }}
       >
-        <SoftShadows size={65} samples={16} focus={0} />
+        <SoftShadows size={56} samples={12} focus={0} />
         <HeroThemeContext value={theme}>
           <HeroMotionContext value={motionRef}>
-            <HeroEnvironment intensity={theme.environmentIntensity} />
+            <HeroEnvironment intensity={theme.environmentIntensity * 1.22} />
             <CameraRig
               progress={progress}
               variant={variant}
@@ -410,12 +414,12 @@ export default function HeroCanvas({
               lightRef={lightRef}
               motionRef={motionRef}
             />
-            <ambientLight intensity={theme.ambientIntensity} />
+            <ambientLight intensity={theme.ambientIntensity * 0.88} />
             <directionalLight
               ref={lightRef}
               position={LIGHT_POS}
-              color={theme.keyLightColor}
-              intensity={theme.keyLightIntensity}
+              color="#fff5e4"
+              intensity={theme.keyLightIntensity * 1.15}
               castShadow
               shadow-mapSize={[1024, 1024]}
               shadow-camera-near={2}
@@ -434,7 +438,7 @@ export default function HeroCanvas({
             {/* Bidang penerima bayangan di atas alas meja, tetap di luar grup angkat */}
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
               <planeGeometry args={[18, 18]} />
-              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
+              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity * 1.22} transparent depthWrite={false} />
             </mesh>
 
             {/* Hanya panggung item cerita yang terangkat dan menegak menghadap pembaca saat scroll */}
