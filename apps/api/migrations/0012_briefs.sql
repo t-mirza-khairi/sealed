@@ -13,7 +13,6 @@ CREATE TABLE briefs (
     ai_calls_used INT NOT NULL DEFAULT 0,
     last_check_hash TEXT,
     last_check_fallback BOOLEAN NOT NULL DEFAULT false,
-    is_demo BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -1197,13 +1197,14 @@ components:
 
     PostBriefBody:
       type: object
+      additionalProperties: false
       required: [category, title, description, budget, deadline, city]
       properties:
         brief_id: { type: [integer, "null"], format: int64 }
         category: { $ref: "#/components/schemas/Category" }
         title: { type: string, minLength: 1, maxLength: 150 }
         description: { type: string, minLength: 1, maxLength: 5000 }
-        budget: { type: integer, format: int64, minimum: 1 }
+        budget: { $ref: "#/components/schemas/Price" }
         deadline: { type: string, format: date }
         city: { type: string, minLength: 1, maxLength: 100 }
         confirm: { type: boolean, default: false }
@@ -1228,7 +1229,7 @@ components:
 
     BriefListItem:
       type: object
-      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, offer_count, created_at]
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, created_at]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: "#/components/schemas/Category" }
@@ -1242,5 +1243,4 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
         client_name: { type: string }
-        offer_count: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }

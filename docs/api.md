@@ -235,7 +235,6 @@ type BriefListItem = {
   status: "open" | "closed";
   missing_items: ScopeMissingItemKey[];
   client_name: string;
-  offer_count: number;
   created_at: string; // ISO 8601 UTC
 };
 ```
@@ -283,7 +282,7 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 
 ### `GET /api/briefs`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer mengembalikan semua Brief `open` non-demo (`BriefListItem[]`).
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer mengembalikan semua Brief `open` (`BriefListItem[]`).
 
 ## Freelancer: proyek dan Kontrak
 

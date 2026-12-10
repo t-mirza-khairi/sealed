@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,\n                      b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                      u.full_name AS client_name,\n                      to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n               FROM briefs b\n               JOIN users u ON u.id = b.client_id\n               WHERE b.status = 'open' AND b.is_demo = false\n               ORDER BY b.created_at DESC, b.id DESC",
+  "query": "SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,\n                  b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  u.full_name AS client_name,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))\n              OR (NOT $1 AND b.status = 'open')\n           ORDER BY b.created_at DESC, b.id DESC",
   "describe": {
     "columns": [
       {
@@ -60,7 +60,10 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Bool",
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -76,5 +79,5 @@
       null
     ]
   },
-  "hash": "16329577c8973c3f4aba99dc06e11435fbfe5c417acbe518e00f58f037f34466"
+  "hash": "5c8b168a806a13ff7ec7da92c4211cb3137f446f4a2ca57865517fa6521161ff"
 }

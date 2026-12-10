@@ -154,7 +154,6 @@ struct BriefListItem {
     status: String,
     missing_items: Vec<String>,
     client_name: String,
-    offer_count: i64,
     created_at: String,
 }
 
@@ -295,7 +294,7 @@ pub fn build_brief_check_prompt(input: &Value) -> String {
          - final_deliverable (hasil akhir yang diharapkan)\n\
          - initial_concepts (jumlah konsep awal)\n\
          - format_and_size (format file dan ukuran)\n\
-         - revision_quota (kuota revisi)\n\
+         - revision_quota (kuota Putaran)\n\
          - milestones_and_payment (pembagian milestone dan pembayaran)\n\
          - deadline (tenggat waktu)\n\
          - exclusions (hal yang tidak termasuk)\n\
@@ -344,6 +343,7 @@ fn parse_ai_output(raw: &str) -> Option<AiBriefOutput> {
 }
 
 /// Pengecekan sederhana butir scope yang belum disebut saat AI tidak tersedia atau kuota habis.
+/// `deadline` sudah terisi wajib di form Brief, sehingga tidak ditandai kosong pada mode cadangan.
 fn fallback_missing_items(fields: &ValidatedFields) -> Vec<String> {
     let text = normalize_words(&format!("{} {}", fields.title, fields.description));
     let has_any = |needles: &[&str]| {
@@ -573,36 +573,23 @@ async fn list_briefs(
     user: CurrentUser,
     State(s): State<AppState>,
 ) -> Result<Json<Vec<BriefListItem>>, ApiError> {
-    let rows = if user.role == "client" {
-        sqlx::query_as!(
-            BriefListRow,
-            r#"SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,
-                      b.missing_items AS "missing_items: SqlxJson<Vec<String>>",
-                      u.full_name AS client_name,
-                      to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
-               FROM briefs b
-               JOIN users u ON u.id = b.client_id
-               WHERE b.client_id = $1 AND b.status IN ('open', 'closed') AND b.is_demo = false
-               ORDER BY b.created_at DESC, b.id DESC"#,
-            user.id,
-        )
-        .fetch_all(&s.db)
-        .await?
-    } else {
-        sqlx::query_as!(
-            BriefListRow,
-            r#"SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,
-                      b.missing_items AS "missing_items: SqlxJson<Vec<String>>",
-                      u.full_name AS client_name,
-                      to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
-               FROM briefs b
-               JOIN users u ON u.id = b.client_id
-               WHERE b.status = 'open' AND b.is_demo = false
-               ORDER BY b.created_at DESC, b.id DESC"#,
-        )
-        .fetch_all(&s.db)
-        .await?
-    };
+    let is_client = user.role == "client";
+    let rows = sqlx::query_as!(
+        BriefListRow,
+        r#"SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,
+                  b.missing_items AS "missing_items: SqlxJson<Vec<String>>",
+                  u.full_name AS client_name,
+                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
+           FROM briefs b
+           JOIN users u ON u.id = b.client_id
+           WHERE ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
+              OR (NOT $1 AND b.status = 'open')
+           ORDER BY b.created_at DESC, b.id DESC"#,
+        is_client,
+        user.id,
+    )
+    .fetch_all(&s.db)
+    .await?;
 
     let items = rows
         .into_iter()
@@ -617,7 +604,6 @@ async fn list_briefs(
             status: r.status,
             missing_items: r.missing_items.0,
             client_name: r.client_name,
-            offer_count: 0,
             created_at: r.created_at,
         })
         .collect();
