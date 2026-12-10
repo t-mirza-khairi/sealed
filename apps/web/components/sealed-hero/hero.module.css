@@ -1,13 +1,39 @@
 .hero {
+  color-scheme: light;
+
   --hero-desk-base: #f5f5f7;
-  --hero-desk-grain: #b8afa3;
+  --hero-desk-grain: #c4bab0;
   --hero-desk-highlight: #ffffff;
-  --hero-coffee-ring: #7a5233;
   --hero-ink: #1d1d1f;
-  --hero-ink-muted: #6e6e73;
-  --hero-rail-track: rgba(29, 29, 31, 0.18);
+  --hero-ink-secondary: #48484d;
+  --hero-ink-muted: #5c5c61;
+  --hero-chrome-on-ink: #ffffff;
+  --hero-rail-track: rgba(29, 29, 31, 0.14);
   --hero-rail-dot: #8e8e93;
-  --hero-rail-active: #007aff;
+  --hero-rail-active: #158477;
+
+  --hero-accent: #4ad0be;
+  --hero-cta-bg: #158477;
+  --hero-cta-bg-hover: #11786c;
+  --hero-cta-bg-active: #0e6359;
+  --hero-cta-ink: #ffffff;
+  --hero-cta-shadow:
+    0 6px 16px -6px rgba(21, 132, 119, 0.42),
+    0 2px 5px -1px rgba(29, 29, 31, 0.08);
+  --hero-cta-shadow-hover:
+    0 8px 20px -6px rgba(17, 120, 108, 0.48),
+    0 3px 6px -1px rgba(29, 29, 31, 0.1);
+  --hero-btn-secondary-bg: #ffffff;
+  --hero-btn-secondary-border: #d2d2d7;
+  --hero-btn-secondary-hover: #f0f2f4;
+
+  --hero-arc-outer: #d9f4f0;
+  --hero-arc-mid: #98e3d9;
+  --hero-arc-inner: #4ad0be;
+
+  --hero-card-shadow:
+    0 18px 42px -18px rgba(29, 29, 31, 0.14),
+    0 4px 12px -2px rgba(29, 29, 31, 0.06);
 
   --hero-paper: #ffffff;
   --hero-paper-border: #d2d2d7;
@@ -16,17 +42,17 @@
   --hero-paper-highlight: rgba(255, 255, 255, 0.88);
   --hero-paper-sheen: rgba(255, 255, 255, 0.55);
   --hero-card-ink: #1d1d1f;
-  --hero-card-muted: #48484d;
+  --hero-card-muted: #3f3f44;
   --hero-envelope: #dcc49c;
   --hero-envelope-flap: #d3b98d;
   --hero-envelope-inner: #bd9f70;
   --hero-thermal-paper: #fbfbfd;
   --hero-thermal-edge: #d2d2d7;
   --hero-thermal-ink: #1d1d1f;
-  --hero-thermal-muted: #48484d;
+  --hero-thermal-muted: #3f3f44;
   --hero-shadow-color: #1d1d1f;
   --hero-grain-opacity: 0.04;
-  --hero-wash-opacity: 0.16;
+  --hero-wash-opacity: 0.14;
 
   --hero-key-light: radial-gradient(
     ellipse 72% 65% at 14% 8%,
@@ -40,99 +66,155 @@
     rgba(29, 29, 31, 0.14) 100%
   );
 
-  --hero-success: #3b6d11;
+  --hero-success: #34630f;
   --hero-success-deep: #27500a;
-  --hero-success-border: #3b6d11;
-  --hero-success-pill-bg: #3b6d11;
+  --hero-success-border: #34630f;
+  --hero-success-pill-bg: #34630f;
   --hero-success-pill-border: #27500a;
   --hero-success-pill-ink: #ffffff;
   --hero-stamp-blend: multiply;
 
   --hero-ai-bg: #ffffff;
-  --hero-ai-border: #007aff;
-  --hero-ai-ink: #0066cc;
-  --hero-ai-confirmed-bg: #0062cc;
-  --hero-ai-confirmed-border: #004c99;
+  --hero-ai-border: #4ad0be;
+  --hero-ai-ink: #11786c;
+  --hero-ai-confirmed-bg: #158477;
+  --hero-ai-confirmed-border: #0e6359;
   --hero-ai-confirmed-ink: #ffffff;
-  --hero-hash-thread: #007aff;
+  --hero-hash-thread: #158477;
+
+  position: relative;
+  color: var(--hero-ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  .hero {
-    --hero-desk-base: #1d1d1f;
-    --hero-desk-grain: #0e0e10;
-    --hero-desk-highlight: #343230;
-    --hero-coffee-ring: #8c623d;
-    --hero-ink: #f5f5f7;
-    --hero-ink-muted: #aaaaaa;
-    --hero-rail-track: rgba(245, 245, 247, 0.2);
-    --hero-rail-dot: #8e8e93;
-    --hero-rail-active: #0a84ff;
-
-    --hero-paper: #ffffff;
-    --hero-paper-border: #d2d2d7;
-    --hero-paper-edge: #e5e5ea;
-    --hero-paper-edge-deep: #aaaaaa;
-    --hero-paper-highlight: rgba(255, 255, 255, 0.6);
-    --hero-paper-sheen: rgba(255, 255, 255, 0.4);
-    --hero-card-ink: #1d1d1f;
-    --hero-card-muted: #48484d;
-    --hero-envelope: #dcc49c;
-    --hero-envelope-flap: #d3b98d;
-    --hero-envelope-inner: #bd9f70;
-    --hero-thermal-paper: #fbfbfd;
-    --hero-thermal-edge: #d2d2d7;
-    --hero-thermal-ink: #1d1d1f;
-    --hero-thermal-muted: #48484d;
-    --hero-shadow-color: #000000;
-    --hero-grain-opacity: 0.045;
-    --hero-wash-opacity: 0.2;
-
-    --hero-key-light: radial-gradient(
-      ellipse 64% 58% at 13% 8%,
-      rgba(255, 255, 255, 0.12) 0%,
-      rgba(255, 255, 255, 0.05) 42%,
-      transparent 74%
-    );
-    --hero-vignette: radial-gradient(
-      ellipse 76% 72% at 46% 44%,
-      transparent 32%,
-      rgba(0, 0, 0, 0.64) 100%
-    );
-
-    --hero-success: #3b6d11;
-    --hero-success-deep: #27500a;
-    --hero-success-border: #3b6d11;
-    --hero-success-pill-bg: #3b6d11;
-    --hero-success-pill-border: #27500a;
-    --hero-success-pill-ink: #ffffff;
-    --hero-stamp-blend: normal;
-
-    --hero-ai-bg: #2c2c2e;
-    --hero-ai-border: #0a84ff;
-    --hero-ai-ink: #64a8ff;
-    --hero-ai-confirmed-bg: #0062cc;
-    --hero-ai-confirmed-border: #004c99;
-    --hero-ai-confirmed-ink: #ffffff;
-    --hero-hash-thread: #0a84ff;
-  }
+.hero ::selection {
+  background-color: var(--hero-cta-bg);
+  color: var(--hero-cta-ink);
 }
 
-.desk {
-  background-color: var(--hero-desk-base);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)' opacity='0.04'/%3E%3C/svg%3E");
+.btnPrimaryPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  background: var(--hero-cta-bg);
+  box-shadow: var(--hero-cta-shadow);
+  color: var(--hero-cta-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
-.keyLight {
-  background: var(--hero-key-light);
+.btnPrimaryPill:hover {
+  background: var(--hero-cta-bg-hover);
+  box-shadow: var(--hero-cta-shadow-hover);
 }
 
-.wash {
-  opacity: var(--hero-wash-opacity);
+.btnPrimaryPill:active {
+  background: var(--hero-cta-bg-active);
+  transform: translateY(1px);
 }
 
-.vignette {
-  background: var(--hero-vignette);
+.btnPrimaryPill:focus-visible {
+  outline: 2px solid var(--hero-ink);
+  outline-offset: 2px;
+}
+
+.btnSecondaryPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 9999px;
+  border: 1px solid var(--hero-btn-secondary-border);
+  background: var(--hero-btn-secondary-bg);
+  color: var(--hero-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.btnSecondaryPill:hover {
+  background: var(--hero-btn-secondary-hover);
+  border-color: #b8b8bf;
+}
+
+.btnSecondaryPill:active {
+  transform: translateY(1px);
+}
+
+.btnSecondaryPill:focus-visible {
+  outline: 2px solid var(--hero-ink);
+  outline-offset: 2px;
+}
+
+.elevatedCard {
+  background-color: var(--hero-paper);
+  border: 1px solid rgba(210, 210, 215, 0.72);
+  border-radius: 20px;
+  box-shadow: var(--hero-card-shadow);
+}
+
+/* Kartu intro desktop bergaya vellum atelier translusen yang menyatu dengan dinding krem & meja kayu. */
+.introVellumCard {
+  border-radius: 22px;
+  background: rgba(255, 254, 250, 0.93);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  border: 1px solid rgba(214, 206, 194, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 24px 52px -20px rgba(24, 22, 18, 0.24),
+    0 4px 14px -2px rgba(24, 22, 18, 0.08);
+}
+
+.introScrollDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: rgba(74, 208, 190, 0.16);
+  border: 1px solid rgba(21, 132, 119, 0.28);
+  color: var(--hero-ai-ink);
+}
+
+/* Gradasi penyambung mulus antara panggung 3D hero dan section outro tanpa garis potong keras. */
+.heroExitMask {
+  background: linear-gradient(
+    180deg,
+    rgba(245, 245, 247, 0) 0%,
+    rgba(245, 245, 247, 0.72) 55%,
+    #f5f5f7 100%
+  );
+}
+
+/* Gradasi penyambung mulus di puncak outro agar lengkung konsentris teal muncul perlahan dari #f5f5f7. */
+.outroEntryMask {
+  background: linear-gradient(
+    180deg,
+    #f5f5f7 0%,
+    rgba(245, 245, 247, 0.72) 45%,
+    rgba(245, 245, 247, 0) 100%
+  );
+}
+
+/* Kanopi atas terang di mobile agar judul & subjudul tetap kontras tinggi tanpa kotak keras. */
+.topStudioCanopy {
+  background: radial-gradient(
+    ellipse 85% 95% at 50% 28%,
+    rgba(245, 245, 247, 0.96) 0%,
+    rgba(245, 245, 247, 0.84) 58%,
+    rgba(245, 245, 247, 0) 100%
+  );
 }
 
 /* Ukuran bingkai poster menyamai stageScaleForViewport di pose.ts (880×560 unit dunia). */
@@ -141,10 +223,95 @@
   flex-shrink: 0;
   width: min(calc(100vw * 880 / 500), 880px);
   aspect-ratio: 880 / 560;
+  mask-image: linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%);
 }
 
 @media (min-width: 768px) {
   .posterFrame {
-    width: min(100vw, calc(100svh * 880 / 560), 1188px);
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    mask-image: none;
+  }
+}
+
+/* Penyelesaian optik studio atelier pada kanvas 3D hero. */
+.canvasAtelierStage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: contrast(1.04) brightness(1.01);
+}
+
+/* Animasi masuk teks outro dari bawah dengan soft-focus editorial lift (28px, blur 11px -> tajam). */
+@keyframes outroEditorialLift {
+  from {
+    transform: translateY(28px) scale(0.985);
+    filter: blur(11px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+    opacity: 1;
+  }
+}
+
+.outroLiftPending {
+  opacity: 0;
+  transform: translateY(28px) scale(0.985);
+  filter: blur(11px);
+}
+
+.outroLiftActive {
+  animation: outroEditorialLift 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animasi baris paragraf outro naik mulus keluar dari garis dasar tertutup (820ms, jeda 115ms/baris). */
+@keyframes outroLineGlideUp {
+  from {
+    transform: translate3d(0, 118%, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.outroLineClip {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.outroLinePending {
+  display: block;
+  transform: translate3d(0, 118%, 0);
+  opacity: 0;
+}
+
+.outroLineActive {
+  display: block;
+  will-change: transform, opacity;
+  animation: outroLineGlideUp 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btnPrimaryPill,
+  .btnSecondaryPill {
+    transition: none;
+  }
+
+  .outroLiftPending,
+  .outroLiftActive,
+  .outroLinePending,
+  .outroLineActive {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
   }
 }

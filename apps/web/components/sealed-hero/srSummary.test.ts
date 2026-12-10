@@ -14,7 +14,7 @@ test("formatHeroSrSummary includes all 11 step captions, all 7 real objects, con
   }
 
   for (const objectTerm of [
-    "papan gabus",
+    "kartu Brief di folio",
     "amplop",
     "Kontrak A4",
     "stempel Terkunci",
@@ -45,6 +45,7 @@ test("formatHeroSrSummary includes all 11 step captions, all 7 real objects, con
     "amandemen",
     "lowongan",
     "proposal",
+    "papan gabus",
   ]) {
     assert.ok(!lower.includes(forbidden), `forbidden term "${forbidden}" found in sr-only summary`);
   }

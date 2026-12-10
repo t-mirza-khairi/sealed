@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BRIEF_BOARD_BOX,
+  BRIEF_FOLIO_BOX,
+  BRIEF_REST_OFFSET_Z,
   CARD_BOXES,
+  DESK_REST_SHOT,
   DESKTOP_SHOTS,
   KEY_LIGHT,
   KEY_LIGHT_THREE,
@@ -18,6 +20,9 @@ import {
   poseAt,
   stageFovForViewport,
   stageScaleForViewport,
+  storyStageLiftAt,
+  studioCameraAt,
+  studioIdleCameraOffset,
   ZERO_IDLE_OFFSET,
   activeCardAt,
   applyCameraIdleOffset,
@@ -566,7 +571,7 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
     const pose = poseAt(p, variant);
     const cards: ReadonlyArray<readonly [string, CardBox, ElementPose]> = [
       ["brief", CARD_BOXES.brief, pose.brief],
-      ["briefBoard", BRIEF_BOARD_BOX, pose.brief],
+      ["briefFolio", BRIEF_FOLIO_BOX, pose.brief],
       ["offers[0]", CARD_BOXES.offers[0], pose.offers[0]],
       ["offers[1]", CARD_BOXES.offers[1], pose.offers[1]],
       ["offers[2]", CARD_BOXES.offers[2], pose.offers[2]],
@@ -609,8 +614,8 @@ test("mobile and reduced variants keep every visible card within 375px after 0.7
         `3D ${name} overflows 375px at p=${p}: [${minX.toFixed(1)}, ${maxX.toFixed(1)}]`,
       );
 
-      // Lembar A4 (Kontrak, Addendum), papan Brief, dan struk Pembayaran tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
-      if (["contract", "addendum", "briefBoard", "invoice"].includes(name)) {
+      // Lembar A4 (Kontrak, Addendum), folio Brief, dan struk Pembayaran tinggi: tepi atas/bawahnya juga harus muat di layar 375×667.
+      if (["contract", "addendum", "briefFolio", "invoice"].includes(name)) {
         const ys = [
           [0, 0],
           [box.width, 0],
@@ -1495,4 +1500,83 @@ test("reduced variant shows full hashChain at Paket Bukti end pose with no growt
   for (const p of [0.89, 0.9, 0.95, 1]) {
     assert.deepEqual(poseAt(p, "reduced").hashChain, [1, 1], `reduced hashChain must be full at p=${p}`);
   }
+});
+
+test("storyStageLiftAt rests flat on the desk at p = 0, lifts upright over 0 -> 0.065, and is deterministic forward/reverse", () => {
+  for (const variant of ["desktop", "mobile"] as const) {
+    const rest = storyStageLiftAt(0, variant);
+    assert.equal(rest.lift, 0);
+    assert.equal(rest.isRestingOnDesk, true);
+    assert.equal(rest.offsetX, 0);
+    assert.equal(rest.offsetY, 0);
+    assert.equal(rest.offsetZ, BRIEF_REST_OFFSET_Z);
+    assert.equal(rest.rotateXRad, 0);
+    assert.equal(rest.rotateZRad, 0);
+
+    const mid = storyStageLiftAt(0.03, variant);
+    assert.ok(mid.lift > 0 && mid.lift < 1, `${variant} mid lift=${mid.lift}`);
+    assert.equal(mid.isRestingOnDesk, false);
+    assert.ok(mid.rotateXRad > 0 && mid.rotateXRad < (variant === "desktop" ? 0.7 : 0.64));
+
+    const lifted = storyStageLiftAt(0.065, variant);
+    assert.equal(lifted.lift, 1);
+    assert.equal(lifted.isRestingOnDesk, false);
+    assert.equal(lifted.rotateXRad, variant === "desktop" ? 0.7 : 0.64);
+    assert.ok(lifted.offsetZ > 0.9);
+
+    const pts = [0, 0.002, 0.01, 0.03, 0.065, 0.12, 0.25, 0.5, 0.85, 0.95, 1];
+    const recorded = pts.map((p) => storyStageLiftAt(p, variant));
+    for (let i = pts.length - 1; i >= 0; i--) {
+      assert.deepEqual(storyStageLiftAt(pts[i], variant), recorded[i]);
+    }
+  }
+});
+
+test("studioCameraAt keeps horizontal desk angle (desktop rotateX 48-54, rotateY +-5; mobile 48->46, x=0) and runs 11-step choreography", () => {
+  assert.deepEqual(studioCameraAt(0, "desktop"), DESK_REST_SHOT.desktop);
+  assert.deepEqual(studioCameraAt(0, "mobile"), DESK_REST_SHOT.mobile);
+
+  for (const p of SAMPLES) {
+    const desk = studioCameraAt(p, "desktop");
+    assert.ok(desk.rotateX >= 48 && desk.rotateX <= 54, `desktop rotateX=${desk.rotateX} out of [48, 54] at p=${p}`);
+    assert.ok(desk.rotateY >= -5 && desk.rotateY <= 5, `desktop rotateY=${desk.rotateY} out of [-5, 5] at p=${p}`);
+    for (const v of [desk.x, desk.y, desk.z, desk.rotateX, desk.rotateY, desk.perspectiveOriginX, desk.perspectiveOriginY]) {
+      assert.ok(Number.isFinite(v), `non-finite desktop studio camera at p=${p}`);
+    }
+
+    const mob = studioCameraAt(p, "mobile");
+    assert.equal(mob.x, 0, `mobile x must stay 0 at p=${p}`);
+    assert.ok(mob.rotateX >= 46 && mob.rotateX <= 48, `mobile rotateX=${mob.rotateX} out of [46, 48] at p=${p}`);
+    assert.ok(mob.rotateY >= -5 && mob.rotateY <= 5, `mobile rotateY=${mob.rotateY} out of [-5, 5] at p=${p}`);
+  }
+
+  // Koreografi 11 tahap di atas meja horizontal: pan kiri ke Addendum, pan kanan ke struk QRIS, dolly zoom ke Pin & AI chip.
+  const camContract = studioCameraAt(STEPS[2].restAt, "desktop");
+  const camAiChip = studioCameraAt(STEPS[5].restAt, "desktop");
+  const camAddendum = studioCameraAt(STEPS[7].restAt, "desktop");
+  const camReceipt = studioCameraAt(STEPS[8].restAt, "desktop");
+  assert.ok(camAiChip.z > camContract.z, "camera dollies closer for AI chip close-up");
+  assert.ok(camAddendum.x > 0, "camera pans left toward Addendum (positive camera x shifts world right)");
+  assert.ok(camReceipt.x < 0, "camera pans right toward QRIS receipt (negative camera x shifts world left)");
+
+  // Determinisme maju/mundur penuh untuk kamera meja horizontal.
+  const pts = [...new Set([...STEPS.map((s) => s.captionAt), ...STEPS.map((s) => s.restAt), 0.03, 1])].sort((a, b) => a - b);
+  for (const variant of ["desktop", "mobile"] as const) {
+    const recorded = pts.map((p) => studioCameraAt(p, variant));
+    for (let i = pts.length - 1; i >= 0; i--) {
+      assert.deepEqual(studioCameraAt(pts[i], variant), recorded[i]);
+    }
+  }
+});
+
+test("studioIdleCameraOffset disables cursor parallax while resting on desk (p = 0) and softens it after lifting", () => {
+  const raw = idleOffsetAt({ x: 1, y: -1 }, 1, "desktop", true);
+  assert.deepEqual(studioIdleCameraOffset(raw, storyStageLiftAt(0, "desktop")), ZERO_IDLE_OFFSET);
+  assert.deepEqual(studioIdleCameraOffset(raw, storyStageLiftAt(0.002, "desktop")), ZERO_IDLE_OFFSET);
+
+  const lifted = studioIdleCameraOffset(raw, storyStageLiftAt(0.065, "desktop"));
+  assert.ok(Math.abs(lifted.cameraRotateX - raw.cameraRotateX * 0.45) < 1e-9);
+  assert.ok(Math.abs(lifted.cameraRotateY - raw.cameraRotateY * 0.55) < 1e-9);
+  assert.ok(Math.abs(lifted.cameraRotateX) < Math.abs(raw.cameraRotateX));
+  assert.ok(Math.abs(lifted.cameraRotateY) < Math.abs(raw.cameraRotateY));
 });

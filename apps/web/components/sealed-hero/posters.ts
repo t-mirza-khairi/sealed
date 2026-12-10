@@ -2,9 +2,6 @@ import { STEPS } from "./timeline.ts";
 
 export const POSTER_STAGE_WIDTH = 880;
 export const POSTER_STAGE_HEIGHT = 560;
-export const POSTER_THEMES = ["light", "dark"] as const;
-
-export type PosterTheme = (typeof POSTER_THEMES)[number];
 
 export type HeroDisplayMode = {
   mountCanvas: boolean;
@@ -12,16 +9,21 @@ export type HeroDisplayMode = {
   preloadAllPosters: boolean;
 };
 
-/** Clamp index tahap ke 0..STEPS.length-1 dan kembalikan path aset WebP statisnya. */
-export function posterPath(step: number, theme: PosterTheme): string {
+/** Clamp index tahap ke 0..STEPS.length-1 dan kembalikan path aset WebP Light Mode statisnya. */
+export function posterPath(step: number): string {
   const clamped = Math.max(0, Math.min(STEPS.length - 1, Math.trunc(step)));
   const index = String(clamped + 1).padStart(2, "0");
-  return `/hero-posters/step-${index}-${theme}.webp`;
+  return `/hero-posters/step-${index}-light.webp`;
 }
 
 /** Poster tahap 1 untuk viewport desktop: kamera desktop berbeda dari poster mobile, jadi serah-terima ke canvas tanpa lompatan. */
-export function desktopPosterPath(theme: PosterTheme): string {
-  return `/hero-posters/step-01-desktop-${theme}.webp`;
+export function desktopPosterPath(): string {
+  return "/hero-posters/step-01-desktop-light.webp";
+}
+
+/** Seluruh 12 jalur poster Light Mode (11 tahap + 1 komposisi awal desktop). */
+export function allPosterPaths(): string[] {
+  return [...STEPS.map((_, i) => posterPath(i)), desktopPosterPath()];
 }
 
 /** Progress p yang dipakai untuk merender poster akhir tahap ke-i (tahap 1 tepat di p=0 agar seragam dengan canvas awal). */

@@ -206,27 +206,24 @@ test("contract copy uses exact GLOSSARY terms and stays non-escrow", () => {
   }
 });
 
-test("signature ink and pen tokens keep required contrast against paper and lit Kontrak in light and dark modes", () => {
+test("signature ink and pen tokens keep required contrast against paper and lit Kontrak", () => {
   const normals = [0, 7, 14].map((deg) => {
     const ay = (deg * Math.PI) / 180;
     return [Math.sin(ay), 0, Math.cos(ay)] as const;
   });
 
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    const ratio = contrastRatio(theme.signatureInk, theme.paper);
-    assert.ok(ratio >= 4.5, `${mode} signatureInk contrast ${ratio.toFixed(2)} < 4.5`);
+  const ratio = contrastRatio(HERO_THEME.signatureInk, HERO_THEME.paper);
+  assert.ok(ratio >= 4.5, `signatureInk contrast ${ratio.toFixed(2)} < 4.5`);
 
-    const inkLum = relativeLuminance(theme.signatureInk);
-    for (const normal of normals) {
-      const paperLum = litPaperLuminance(theme, normal, KEY_LIGHT_THREE);
-      const litContrast = contrastFromLuminance(inkLum, paperLum);
-      assert.ok(litContrast >= 4.5, `${mode} lit signatureInk contrast ${litContrast.toFixed(2)} < 4.5`);
-    }
-
-    const bodyRatio = contrastRatio(theme.penBody, theme.paper);
-    assert.ok(bodyRatio >= 4.5, `${mode} penBody contrast ${bodyRatio.toFixed(2)} < 4.5`);
-    const nibRatio = contrastRatio(theme.penNib, theme.paper);
-    assert.ok(nibRatio >= 4.5, `${mode} penNib contrast ${nibRatio.toFixed(2)} < 4.5`);
+  const inkLum = relativeLuminance(HERO_THEME.signatureInk);
+  for (const normal of normals) {
+    const paperLum = litPaperLuminance(HERO_THEME, normal, KEY_LIGHT_THREE);
+    const litContrast = contrastFromLuminance(inkLum, paperLum);
+    assert.ok(litContrast >= 4.5, `lit signatureInk contrast ${litContrast.toFixed(2)} < 4.5`);
   }
+
+  const bodyRatio = contrastRatio(HERO_THEME.penBody, HERO_THEME.paper);
+  assert.ok(bodyRatio >= 4.5, `penBody contrast ${bodyRatio.toFixed(2)} < 4.5`);
+  const nibRatio = contrastRatio(HERO_THEME.penNib, HERO_THEME.paper);
+  assert.ok(nibRatio >= 4.5, `penNib contrast ${nibRatio.toFixed(2)} < 4.5`);
 });

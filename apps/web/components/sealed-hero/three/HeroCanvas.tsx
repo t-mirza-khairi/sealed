@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { Lightformer, SoftShadows } from "@react-three/drei";
 import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
 import type { MotionValue } from "motion/react";
@@ -14,9 +14,11 @@ import {
   idleOffsetAt,
   isIdleActive,
   keyLightPosition,
-  poseAt,
   stageFovForViewport,
   stageScaleForViewport,
+  storyStageLiftAt,
+  studioCameraAt,
+  studioIdleCameraOffset,
   type PoseVariant,
 } from "../pose";
 import AddendumCard3D from "./AddendumCard3D";
@@ -29,13 +31,14 @@ import { HeroThemeContext } from "./HeroThemeContext";
 import InvoiceCard3D from "./InvoiceCard3D";
 import OfferCards3D from "./OfferCards3D";
 import PreviewCard3D from "./PreviewCard3D";
+import StudioBackdrop3D from "./StudioBackdrop3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
+import styles from "../hero.module.css";
 import { DESK_SHADOW_Z } from "./deskSurface";
 
 const LIGHT_DISTANCE = 10;
 const LIGHT_POS = keyLightPosition(LIGHT_DISTANCE);
 const SCROLL_IDLE_MS = 180;
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 const FINE_POINTER_QUERY = "(pointer: fine)";
 
 function createMediaQueryStore(query: string, serverSnapshot: boolean) {
@@ -50,7 +53,6 @@ function createMediaQueryStore(query: string, serverSnapshot: boolean) {
   ] as const;
 }
 
-const DARK_STORE = createMediaQueryStore(DARK_QUERY, false);
 const FINE_POINTER_STORE = createMediaQueryStore(FINE_POINTER_QUERY, false);
 
 function subscribeVisibility(onChange: () => void) {
@@ -96,13 +98,18 @@ function CameraRig({
   const targetPointerRef = useRef({ x: 0, y: 0 });
   const currentPointerRef = useRef({ x: 0, y: 0 });
   const scrollIdleRef = useRef(true);
-  const breatheWeightRef = useRef(1);
+  const breatheWeightRef = useRef(0);
   const timeRef = useRef(0);
 
   const applyRig = useCallback(
     (p: number) => {
-      const offset = motionRef.current.offset;
-      const cam = cameraToThree(applyCameraIdleOffset(poseAt(p, variantRef.current).camera, offset));
+      const liftState = storyStageLiftAt(p, variantRef.current);
+      // Di p = 0 (menempel di meja), matikan paralaks agar meja & kartu Brief diam mantap.
+      // Setelah terangkat (p > 0), aktifkan paralaks lembut agar adegan terasa hidup saat kursor bergerak.
+      const camOffset = studioIdleCameraOffset(motionRef.current.offset, liftState);
+      const camPose = studioCameraAt(p, variantRef.current);
+      const cam = cameraToThree(applyCameraIdleOffset(camPose, camOffset));
+
       camera.position.set(cam.position[0], cam.position[1], cam.position[2]);
       camera.rotation.set(cam.rotation[0], cam.rotation[1], cam.rotation[2], cam.order);
 
@@ -116,7 +123,8 @@ function CameraRig({
       }
 
       if (lightRef.current) {
-        const lightPos = keyLightPosition(LIGHT_DISTANCE, offset);
+        const lightOffset = liftState.isRestingOnDesk ? ZERO_IDLE_OFFSET : motionRef.current.offset;
+        const lightPos = keyLightPosition(LIGHT_DISTANCE, lightOffset);
         lightRef.current.position.set(lightPos[0], lightPos[1], lightPos[2]);
       }
     },
@@ -151,7 +159,7 @@ function CameraRig({
       targetPointerRef.current = { x: 0, y: 0 };
       currentPointerRef.current = { x: 0, y: 0 };
       scrollIdleRef.current = true;
-      breatheWeightRef.current = 1;
+      breatheWeightRef.current = 0;
       timeRef.current = 0;
       motionRef.current.offset = ZERO_IDLE_OFFSET;
       if (activeRef.current) invalidate();
@@ -168,7 +176,9 @@ function CameraRig({
         x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
         y: ((e.clientY - rect.top) / rect.height) * 2 - 1,
       };
-      invalidate();
+      if (!storyStageLiftAt(progress.get(), variantRef.current).isRestingOnDesk) {
+        invalidate();
+      }
     };
 
     const resetPointer = () => {
@@ -186,7 +196,7 @@ function CameraRig({
       document.documentElement.removeEventListener("pointerleave", resetPointer);
       window.removeEventListener("blur", resetPointer);
     };
-  }, [idleActive, containerRef, motionRef, invalidate]);
+  }, [idleActive, containerRef, motionRef, progress, invalidate]);
 
   // SoftShadows memodifikasi shader shadow map di useEffect; pastikan frame pertama & ganti tema di-render ulang saat aktif.
   useEffect(() => {
@@ -198,7 +208,9 @@ function CameraRig({
   useFrame((_, delta) => {
     const p = progress.get();
     motionRef.current.activeCard = activeCardAt(p);
-    if (idleActiveRef.current) {
+    const liftState = storyStageLiftAt(p, variantRef.current);
+
+    if (idleActiveRef.current && !liftState.isRestingOnDesk) {
       const dt = Math.min(delta, 0.1);
       const alpha = 1 - Math.exp(-dt * 8);
       currentPointerRef.current.x += (targetPointerRef.current.x - currentPointerRef.current.x) * alpha;
@@ -218,22 +230,61 @@ function CameraRig({
       };
       invalidate();
     } else {
+      breatheWeightRef.current = 0;
       motionRef.current.offset = ZERO_IDLE_OFFSET;
     }
+
     applyRig(p);
   });
 
   return null;
 }
 
-/** Environment lighting prosedural dari Lightformer drei tanpa file HDR; intensitas mengikuti tema. */
+/**
+ * Mengangkat HANYA item cerita (Brief -> Paket Bukti) dari permukaan meja horizontal
+ * dan menegakkannya menghadap pembaca, sementara meja studio & prop tetap diam menapak di tempat.
+ */
+function StoryStageLiftGroup({
+  progress,
+  variant,
+  children,
+}: {
+  progress: MotionValue<number>;
+  variant: PoseVariant;
+  children: ReactNode;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const variantRef = useRef(variant);
+  variantRef.current = variant;
+
+  const applyLift = useCallback(() => {
+    const g = groupRef.current;
+    if (!g) return;
+    const { offsetX, offsetY, offsetZ, rotateXRad, rotateZRad } = storyStageLiftAt(
+      progress.get(),
+      variantRef.current,
+    );
+    g.position.set(offsetX, offsetY, offsetZ);
+    g.rotation.set(rotateXRad, 0, rotateZRad);
+  }, [progress]);
+
+  useLayoutEffect(() => {
+    applyLift();
+  }, [applyLift, variant]);
+
+  useFrame(applyLift);
+
+  return <group ref={groupRef}>{children}</group>;
+}
+
+/** Environment lighting studio terang prosedural dari Lightformer drei tanpa file HDR. */
 function HeroEnvironment({ intensity }: { intensity: number }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const [virtualScene] = useState(() => {
     const s = new THREE.Scene();
-    s.background = new THREE.Color("#1a1816");
+    s.background = new THREE.Color("#eef3f4");
     return s;
   });
 
@@ -261,10 +312,9 @@ function HeroEnvironment({ intensity }: { intensity: number }) {
 
   return createPortal(
     <group>
-      <Lightformer form="rect" intensity={2.8} color="#fff8ee" position={[-5, 5, 6]} scale={[5, 3, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.8} color="#eef4ff" position={[5, 4, 4]} scale={[4, 1.4, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={1.2} color="#ffffff" position={[0.8, 2.2, 7]} scale={[3.5, 1.2, 1]} target={[0, 0, 0]} />
-      <Lightformer form="rect" intensity={0.6} color="#f0e4d2" position={[0, -5, 4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={3.0} color="#ffffff" position={[-5, 5, 6]} scale={[6, 4, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.8} color="#e2f7f4" position={[5, 4, 4]} scale={[5, 2.2, 1]} target={[0, 0, 0]} />
+      <Lightformer form="rect" intensity={1.1} color="#fffaf2" position={[0, -5, 4]} scale={[8, 4, 1]} target={[0, 0, 0]} />
     </group>,
     virtualScene,
   );
@@ -290,12 +340,12 @@ export default function HeroCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const motionRef = useRef<HeroMotionState>({ ...INITIAL_HERO_MOTION });
-  const dark = useSyncExternalStore(...DARK_STORE);
   const finePointer = useSyncExternalStore(...FINE_POINTER_STORE);
   const pageVisible = useSyncExternalStore(subscribeVisibility, getPageVisible, getServerPageVisible);
   const active = inView && pageVisible;
   const idleActive = isIdleActive({ variant, finePointer, inView, pageVisible });
-  const [theme, setTheme] = useState<HeroTheme>(() => HERO_THEME[dark ? "dark" : "light"]);
+  const showDesktopProps = variant === "desktop";
+  const [theme, setTheme] = useState<HeroTheme>(HERO_THEME);
   const readyNotifiedRef = useRef(false);
   const briefReadyRef = useRef(false);
   const canvasCreatedRef = useRef(false);
@@ -324,13 +374,18 @@ export default function HeroCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    setTheme(readHeroTheme(containerRef.current, dark));
-  }, [dark]);
+    setTheme(readHeroTheme(containerRef.current));
+  }, []);
 
   return (
-    <div ref={containerRef} aria-hidden className={`absolute inset-0 ${visible ? "opacity-100" : "opacity-0"}`}>
+    <div
+      ref={containerRef}
+      aria-hidden
+      className={`absolute inset-0 brightness-[0.98] contrast-[1.04] ${visible ? "opacity-100" : "opacity-0"}`}
+    >
       {/* Memakai "percentage" (PCFShadowMap) bukan "basic" agar SoftShadows memicu kompilasi ulang shader PCSS tanpa peringatan PCFSoftShadowMap. */}
       <Canvas
+        className={styles.canvasAtelierStage}
         aria-hidden="true"
         shadows="percentage"
         frameloop={active ? "demand" : "never"}
@@ -340,7 +395,7 @@ export default function HeroCanvas({
           alpha: true,
           preserveDrawingBuffer,
           toneMapping: THREE.NeutralToneMapping,
-          toneMappingExposure: 1,
+          toneMappingExposure: 1.05,
         }}
         camera={{ near: 0.1, far: 100 }}
         onCreated={() => {
@@ -348,10 +403,10 @@ export default function HeroCanvas({
           scheduleReady();
         }}
       >
-        <SoftShadows size={75} samples={20} focus={0} />
+        <SoftShadows size={56} samples={12} focus={0} />
         <HeroThemeContext value={theme}>
           <HeroMotionContext value={motionRef}>
-            <HeroEnvironment intensity={theme.environmentIntensity} />
+            <HeroEnvironment intensity={theme.environmentIntensity * 1.36} />
             <CameraRig
               progress={progress}
               variant={variant}
@@ -362,45 +417,50 @@ export default function HeroCanvas({
               lightRef={lightRef}
               motionRef={motionRef}
             />
-            <ambientLight intensity={theme.ambientIntensity} />
+            <hemisphereLight color="#faf4e8" groundColor="#e0d9ce" intensity={theme.ambientIntensity * 0.9} />
             <directionalLight
               ref={lightRef}
               position={LIGHT_POS}
-              color={theme.keyLightColor}
-              intensity={theme.keyLightIntensity}
+              color="#fff6e6"
+              intensity={theme.keyLightIntensity * 1.2}
               castShadow
               shadow-mapSize={[1024, 1024]}
-              shadow-camera-near={5}
-              shadow-camera-far={17}
-              shadow-camera-left={-5.5}
-              shadow-camera-right={5.5}
-              shadow-camera-top={5.5}
-              shadow-camera-bottom={-5.5}
+              shadow-camera-near={2}
+              shadow-camera-far={22}
+              shadow-camera-left={-7.5}
+              shadow-camera-right={7.5}
+              shadow-camera-top={7.5}
+              shadow-camera-bottom={-7.5}
               shadow-bias={-0.0005}
               shadow-normalBias={0.02}
             />
-            {theme.rimLightIntensity > 0 && (
-              <directionalLight position={[-LIGHT_POS[0], -LIGHT_POS[1], LIGHT_POS[2] * 0.4]} color="#cfe4ff" intensity={theme.rimLightIntensity} />
-            )}
-            <DeskSurface3D />
+            <directionalLight position={[6.5, 4.5, 4.5]} color="#e6f5f2" intensity={0.34} />
+
+            {/* Dinding atelier berjendela dan meja studio berada di luar StoryStageLiftGroup */}
+            <StudioBackdrop3D />
+            <DeskSurface3D showProps={showDesktopProps} />
+
             <mesh position={[0, 0, DESK_SHADOW_Z]} renderOrder={-1} receiveShadow>
-              <planeGeometry args={[14, 14]} />
-              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity} transparent depthWrite={false} />
+              <planeGeometry args={[18, 18]} />
+              <shadowMaterial color={theme.shadow} opacity={theme.shadowOpacity * 1.34} transparent depthWrite={false} />
             </mesh>
-            <BriefCard3D
-              progress={progress}
-              variant={variant}
-              onReady={() => {
-                briefReadyRef.current = true;
-                scheduleReady();
-              }}
-            />
-            <OfferCards3D progress={progress} variant={variant} />
-            <ContractCard3D progress={progress} variant={variant} />
-            <PreviewCard3D progress={progress} variant={variant} />
-            <AddendumCard3D progress={progress} variant={variant} />
-            <InvoiceCard3D qrDataUrl={qrDataUrl} progress={progress} variant={variant} />
-            <EvidenceCard3D progress={progress} variant={variant} />
+
+            <StoryStageLiftGroup progress={progress} variant={variant}>
+              <BriefCard3D
+                progress={progress}
+                variant={variant}
+                onReady={() => {
+                  briefReadyRef.current = true;
+                  scheduleReady();
+                }}
+              />
+              <OfferCards3D progress={progress} variant={variant} />
+              <ContractCard3D progress={progress} variant={variant} />
+              <PreviewCard3D progress={progress} variant={variant} />
+              <AddendumCard3D progress={progress} variant={variant} />
+              <InvoiceCard3D qrDataUrl={qrDataUrl} progress={progress} variant={variant} />
+              <EvidenceCard3D progress={progress} variant={variant} />
+            </StoryStageLiftGroup>
           </HeroMotionContext>
         </HeroThemeContext>
       </Canvas>

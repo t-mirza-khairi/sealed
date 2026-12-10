@@ -1,0 +1,1062 @@
+/* ==========================================================================
+   Sealed — Halaman Masuk & Daftar (Light Mode, Figma frame 11:176)
+   ========================================================================== */
+
+.authRoot {
+  color-scheme: light;
+
+  --seal-teal: #4ad0be;
+  --seal-teal-deep: #158477;
+  --ai-ink: #11786c;
+  --error: #b91c1c;
+  --error-bg: rgba(185, 28, 28, 0.08);
+  --error-border: rgba(185, 28, 28, 0.28);
+
+  --desk-bg: #f5f5f7;
+  --frame-bg: #f5f5f7;
+  --card-bg: #ffffff;
+  --ink-primary: #1d1d1f;
+  --ink-muted: #6e6e73;
+  --ink-tab-inactive: #48484d;
+  --paper-thermal: #fbfbfd;
+  --paper-border: #d2d2d7;
+  --paper-edge: #e5e5ea;
+
+  --cta-bg: #158477;
+  --cta-bg-hover: #11786c;
+  --cta-bg-active: #0e6359;
+  --cta-shadow:
+    0 8px 20px -8px rgba(21, 132, 119, 0.53),
+    0 2px 4px rgba(29, 29, 31, 0.08);
+  --cta-shadow-hover:
+    0 10px 22px -8px rgba(17, 120, 108, 0.58),
+    0 3px 6px rgba(29, 29, 31, 0.1);
+  --tab-active-bg: #efe3d0;
+  --tab-active-shadow:
+    inset 0 0 0 1px #c4935c,
+    0 2px 6px rgba(196, 147, 92, 0.22);
+
+  --input-bg: #f5f5f7;
+  --input-bg-hover: #efeff2;
+  --input-bg-focus: #ffffff;
+  --input-border: #e5e5ea;
+  --input-placeholder: #76767a;
+  --input-focus-border: #158477;
+  --input-focus-halo: rgba(21, 132, 119, 0.15);
+  --input-icon-bg: #e6f6f3;
+  --input-icon-ink: #11786c;
+
+  --arc-outer: #d9f4f0;
+  --arc-mid: #98e3d9;
+  --arc-inner: #4ad0be;
+  --visual-desc-ink: #2c2c2e;
+
+  --focus-ring: #1d1d1f;
+  --card-shadow:
+    0 18px 42px -18px rgba(29, 29, 31, 0.16),
+    0 2px 8px -2px rgba(29, 29, 31, 0.05);
+  --track-shadow: inset 0 1px 2px rgba(29, 29, 31, 0.04);
+
+  position: relative;
+  min-height: 100svh;
+  color: var(--ink-primary);
+  background-color: var(--desk-bg);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ==========================================================================
+   Bingkai Utama Full-Viewport
+   ========================================================================== */
+
+.authFrame {
+  width: 100%;
+  min-height: 100svh;
+  background-color: var(--frame-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+.frameBody {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 556fr) minmax(0, 504fr);
+  overflow-x: hidden;
+}
+
+@keyframes authCardMoveIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-100px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes authVisualMoveIn {
+  from {
+    opacity: 0;
+    transform: translate3d(100px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes authFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Kolom Kiri — Kartu Putih Form Autentikasi
+   ========================================================================== */
+
+.formColumn {
+  display: flex;
+  padding: 0 12px 0 0;
+}
+
+.formPane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 28px 42px;
+  background-color: var(--card-bg);
+  border: 1px solid var(--paper-edge);
+  border-width: 0 1px 0 0;
+  border-radius: 0 24px 24px 0;
+  box-shadow: var(--card-shadow);
+  animation: authCardMoveIn 1300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.formContainer {
+  width: 100%;
+  max-width: 428px;
+  margin: auto 0;
+}
+
+.formBrand {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 10px;
+  color: var(--ink-primary);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.formBrand:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.authTitle {
+  margin: 0 0 6px;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink-primary);
+}
+
+/* Segmented Switcher */
+.authTabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  min-height: 46px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: var(--frame-bg);
+  border: 1px solid var(--paper-edge);
+  box-shadow: var(--track-shadow);
+  margin-bottom: 18px;
+  isolation: isolate;
+  transition: margin-bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.authTabsIndicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 9px;
+  background: var(--tab-active-bg);
+  box-shadow: var(--tab-active-shadow);
+  transform: translateX(0);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.authTabs[data-active-mode="register"] .authTabsIndicator {
+  transform: translateX(100%);
+}
+
+.authTab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--ink-tab-inactive);
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.authTab:hover:not(.authTabActive) {
+  color: var(--ink-primary);
+}
+
+.authTabActive {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.authTab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.formIntro {
+  margin-bottom: 18px;
+  transition: margin-bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subtitleStack,
+.contextNoteStack,
+.btnLabelStack {
+  display: grid;
+  align-items: center;
+}
+
+.subtitleStack > *,
+.contextNoteStack > *,
+.btnLabelStack > * {
+  grid-area: 1 / 1;
+  transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.swapItemActive {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.swapItemHiddenLeft {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.swapItemHiddenRight {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+}
+
+.authSubtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  transition: gap 260ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsibleField {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-6px);
+  margin-top: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 140ms ease,
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    margin-top 240ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.collapsibleFieldOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+  margin-top: -4px;
+  pointer-events: auto;
+  transition:
+    grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease 55ms,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapsibleInner {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 5px;
+  margin-inline: -5px;
+}
+
+.collapsibleBody {
+  padding: 4px 0 7px;
+}
+
+.collapsibleBody > .fieldGroup {
+  margin-bottom: 0;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-primary);
+}
+
+.fieldHint {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.fieldHintVisible {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* Input Field Studio: permukaan lembut, ikon mint beradius 8px di kiri */
+.inputShell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 7px;
+  padding-right: 6px;
+  overflow: hidden;
+  background-color: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.inputShell:hover {
+  background-color: var(--input-bg-hover);
+}
+
+.inputShell:focus-within {
+  background-color: var(--input-bg-focus);
+  border-color: var(--input-focus-border);
+  box-shadow: 0 0 0 3px var(--input-focus-halo);
+}
+
+.inputShellError {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.12);
+}
+
+.inputIconBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background-color: var(--input-icon-bg);
+  color: var(--input-icon-ink);
+}
+
+.inputControl {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--ink-primary);
+  caret-color: var(--ink-primary);
+}
+
+.inputControl::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+.inputControl:focus {
+  outline: none;
+}
+
+.inputControl::-ms-reveal,
+.inputControl::-ms-clear {
+  display: none;
+}
+
+/* Cegah kotak biru autofill/autocomplete browser menembus keluar pil input */
+.inputControl:-webkit-autofill,
+.inputControl:-webkit-autofill:hover,
+.inputControl:-webkit-autofill:focus,
+.inputControl:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--ink-primary);
+  -webkit-box-shadow: 0 0 0 100px var(--input-bg) inset;
+  box-shadow: 0 0 0 100px var(--input-bg) inset;
+  background-clip: padding-box;
+  border-radius: 9999px;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+.inputShell:hover .inputControl:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--input-bg-hover) inset;
+  box-shadow: 0 0 0 100px var(--input-bg-hover) inset;
+}
+
+.inputShell:focus-within .inputControl:-webkit-autofill,
+.inputShell:focus-within .inputControl:-webkit-autofill:hover,
+.inputShell:focus-within .inputControl:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px var(--input-bg-focus) inset;
+  box-shadow: 0 0 0 100px var(--input-bg-focus) inset;
+}
+
+.inputControl:autofill {
+  color: var(--ink-primary);
+  box-shadow: 0 0 0 100px var(--input-bg) inset;
+  border-radius: 9999px;
+}
+
+.inputShell:focus-within .inputControl:autofill {
+  box-shadow: 0 0 0 100px var(--input-bg-focus) inset;
+}
+
+.passwordToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  border-radius: 9999px;
+  transition: color 150ms ease;
+}
+
+.passwordToggle:hover {
+  color: var(--ink-primary);
+}
+
+.passwordToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--error);
+}
+
+.formAlert {
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--error-border);
+  background-color: var(--error-bg);
+  color: var(--error);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+/* Tombol Aksi Pil Penuh */
+.actionStack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 8px;
+  transition: margin-top 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 46px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 12px;
+  background: var(--cta-bg);
+  box-shadow: var(--cta-shadow);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms ease, opacity 150ms ease;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--cta-bg-hover);
+  box-shadow: var(--cta-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.btnPrimary:active:not(:disabled) {
+  background: var(--cta-bg-active);
+  transform: translateY(0);
+  box-shadow:
+    0 3px 10px -3px rgba(21, 132, 119, 0.36),
+    0 1px 3px rgba(29, 29, 31, 0.1);
+}
+
+.btnPrimary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.authDivider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1;
+  transition: margin 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.authDivider::before,
+.authDivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--paper-edge);
+}
+
+.btnGoogle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--paper-border);
+  border-radius: 12px;
+  background-color: var(--card-bg);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease, opacity 150ms ease;
+}
+
+.btnGoogle:hover:not(:disabled) {
+  background-color: var(--frame-bg);
+  border-color: #b8b8bf;
+}
+
+.btnGoogle:active:not(:disabled) {
+  background-color: #eceef1;
+  transform: translateY(1px);
+}
+
+.btnGoogle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.btnGoogle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.contextNote {
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--paper-edge);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  text-align: center;
+  transition: margin-top 260ms cubic-bezier(0.22, 1, 0.36, 1), padding-top 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.contextNoteLink {
+  color: var(--ai-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.contextNoteLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ==========================================================================
+   Kolom Kanan — Lengkung Konsentris & Adegan Meja Kerja Tersegel
+   ========================================================================== */
+
+.visualPane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  overflow: hidden;
+  background-color: var(--frame-bg);
+}
+
+.concentricLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: authFadeIn 1300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.concentricSvg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.arcOuter {
+  fill: var(--arc-outer);
+}
+
+.arcMid {
+  fill: var(--arc-mid);
+}
+
+.arcInner {
+  fill: var(--arc-inner);
+}
+
+.artifactStage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: min(420px, 54svh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: authVisualMoveIn 1300ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.deskIllustration {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.visualCaption {
+  position: relative;
+  z-index: 1;
+  margin-top: 20px;
+  text-align: center;
+  max-width: 340px;
+  animation: authVisualMoveIn 1400ms cubic-bezier(0.22, 0.61, 0.36, 1) 120ms both;
+}
+
+.visualTitle {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.visualDesc {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--visual-desc-ink);
+}
+
+/* ==========================================================================
+   Mode Daftar — Ritme Vertikal Sedikit Lebih Rapat (Ukuran Kontrol Konsisten)
+   ========================================================================== */
+
+.authRoot[data-mode="register"] .authTabs {
+  margin-bottom: 12px;
+}
+
+.authRoot[data-mode="register"] .formIntro {
+  margin-bottom: 10px;
+}
+
+.authRoot[data-mode="register"] .fieldGroup {
+  gap: 3px;
+  margin-bottom: 7px;
+}
+
+.authRoot[data-mode="register"] .actionStack {
+  margin-top: 4px;
+}
+
+.authRoot[data-mode="register"] .authDivider {
+  margin: 9px 0;
+}
+
+.authRoot[data-mode="register"] .contextNote {
+  margin-top: 11px;
+  padding-top: 10px;
+}
+
+/* ==========================================================================
+   Responsif
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  .authRoot,
+  .authFrame {
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
+  }
+
+  .frameBody {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .formColumn,
+  .visualPane {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .artifactStage {
+    max-width: min(460px, 56svh);
+  }
+}
+
+@media (min-width: 900px) and (max-height: 695px) {
+  .formColumn {
+    padding: 0 10px 0 0;
+  }
+
+  .formPane {
+    padding: 14px 32px;
+  }
+
+  .formContainer {
+    max-width: 420px;
+  }
+
+  .authTabs {
+    min-height: 40px;
+    padding: 3px;
+    margin-bottom: 14px;
+  }
+
+  .authTabsIndicator {
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+  }
+
+  .authTab {
+    min-height: 32px;
+    font-size: 0.875rem;
+  }
+
+  .formIntro {
+    margin-bottom: 12px;
+  }
+
+  .authSubtitle {
+    font-size: 0.8125rem;
+  }
+
+  .fieldGroup {
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .fieldLabel {
+    font-size: 0.8125rem;
+  }
+
+  .inputShell {
+    min-height: 36px;
+  }
+
+  .inputIconBadge {
+    width: 26px;
+    height: 26px;
+  }
+
+  .inputIconBadge svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .inputControl {
+    height: 34px;
+    font-size: 0.875rem;
+  }
+
+  .passwordToggle {
+    width: 32px;
+    height: 32px;
+  }
+
+  .passwordToggle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .btnPrimary,
+  .btnGoogle {
+    height: 38px;
+    font-size: 0.875rem;
+  }
+
+  .btnGoogle svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .authDivider {
+    margin: 10px 0;
+  }
+
+  .contextNote {
+    margin-top: 12px;
+    padding-top: 10px;
+    font-size: 0.75rem;
+  }
+
+  .authRoot[data-mode="register"] .authTabs {
+    margin-bottom: 8px;
+  }
+
+  .authRoot[data-mode="register"] .formIntro {
+    margin-bottom: 8px;
+  }
+
+  .authRoot[data-mode="register"] .fieldGroup {
+    gap: 2px;
+    margin-bottom: 6px;
+  }
+
+  .authRoot[data-mode="register"] .collapsibleBody {
+    padding: 4px 0 6px;
+  }
+
+  .authRoot[data-mode="register"] .actionStack {
+    margin-top: 2px;
+  }
+
+  .authRoot[data-mode="register"] .authDivider {
+    margin: 6px 0;
+  }
+
+  .authRoot[data-mode="register"] .contextNote {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  .visualPane {
+    padding: 16px 24px;
+  }
+
+  .artifactStage {
+    max-width: min(320px, 44svh);
+  }
+
+  .visualCaption {
+    margin-top: 12px;
+  }
+}
+
+@media (max-width: 899px) {
+  .frameBody {
+    grid-template-columns: 1fr;
+  }
+
+  .formColumn {
+    padding: 16px;
+  }
+
+  .formPane {
+    padding: 32px 24px;
+    overflow-y: visible;
+    border-width: 1px;
+    border-radius: 16px;
+  }
+
+  .visualPane {
+    padding: 28px 24px 36px;
+  }
+}
+
+@media (max-width: 639px) {
+  .formColumn {
+    padding: 12px;
+  }
+
+  .formPane {
+    padding: 28px 20px;
+    border-radius: 12px;
+  }
+
+  .authTabs,
+  .authRoot[data-mode="register"] .authTabs {
+    min-height: 50px;
+    margin-bottom: 18px;
+  }
+
+  .authTab {
+    min-height: 40px;
+    font-size: 0.9375rem;
+  }
+
+  .fieldGroup,
+  .authRoot[data-mode="register"] .fieldGroup {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .collapsibleBody {
+    padding: 4px 0 14px;
+  }
+
+  .formAlert {
+    margin-bottom: 14px;
+  }
+
+  .inputShell {
+    min-height: 46px;
+    padding-left: 7px;
+    padding-right: 4px;
+  }
+
+  .inputIconBadge {
+    width: 32px;
+    height: 32px;
+  }
+
+  .inputControl {
+    height: 44px;
+    padding: 0 12px;
+    font-size: 0.9375rem;
+  }
+
+  .passwordToggle {
+    width: 42px;
+    height: 42px;
+  }
+
+  .btnPrimary {
+    height: 46px;
+    font-size: 0.9375rem;
+  }
+
+  .authDivider,
+  .authRoot[data-mode="register"] .authDivider {
+    margin: 14px 0;
+  }
+
+  .btnGoogle {
+    height: 46px;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formPane,
+  .concentricLayer,
+  .artifactStage,
+  .visualCaption,
+  .authTabs,
+  .authTabsIndicator,
+  .authTab,
+  .formIntro,
+  .fieldGroup,
+  .collapsibleField,
+  .collapsibleFieldOpen,
+  .subtitleStack > *,
+  .contextNoteStack > *,
+  .btnLabelStack > *,
+  .fieldHint,
+  .inputShell,
+  .passwordToggle,
+  .actionStack,
+  .btnPrimary,
+  .authDivider,
+  .btnGoogle,
+  .contextNote {
+    animation: none !important;
+    transition: none !important;
+  }
+}

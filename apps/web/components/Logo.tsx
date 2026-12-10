@@ -2,7 +2,7 @@
 export function LogoMark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 57 93" aria-hidden className={className}>
-      <path d="M25 0A25 25 0 0 0 25 50Z" fill="#007aff" />
+      <path d="M25 0A25 25 0 0 0 25 50Z" fill="#4ad0be" />
       <path d="M32 43A25 25 0 0 1 32 93Z" fill="currentColor" />
     </svg>
   );

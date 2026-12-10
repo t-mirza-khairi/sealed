@@ -1,16 +1,65 @@
 import * as THREE from "three";
-import { smoothValueNoise } from "./paperMaterial.ts";
+import { createRoundedRectShape, smoothValueNoise } from "./paperMaterial.ts";
 
+/** Bidang penerima bayangan berada tepat di atas permukaan meja studio. */
 export const DESK_SHADOW_Z = -0.06;
-export const DESK_SURFACE_Z = DESK_SHADOW_Z - 0.01;
-export const DESK_COFFEE_RING_Z = DESK_SURFACE_Z + 0.004;
-export const DESK_PLANE_SIZE = [28, 22] as const;
-export const DESK_WOOD_REPEAT = [4, 3.2] as const;
 
-export const DESK_COFFEE_RING = {
-  position: [-3.2, 1.8, DESK_COFFEE_RING_Z] as readonly [number, number, number],
-  radius: 0.5,
-  size: 1.25,
+/** Z puncak meja kerja studio horizontal, tepat di bawah bidang bayangan agar tidak z-fighting. */
+export const DESK_TOP_Z = -0.064;
+
+/** Pengulangan default tekstur serat kayu prosedural. */
+export const DESK_WOOD_REPEAT = [10, 4.5] as const;
+
+/** Dimensi, posisi prop sudut, dan palet meja kerja studio horizontal (Varian B). */
+export const STUDIO_DESK = {
+  tableTop: "#f9fafb",
+  tableBackEdge: "#dde2e8",
+  tableFrontLip: "#cbd3dc",
+  wallShadowTint: "#8c9fa0",
+  grain: "#cbd2dc",
+  grainHighlight: "#ffffff",
+  grainOpacity: 0.18,
+  grainRepeat: DESK_WOOD_REPEAT,
+  tableW: 24,
+  tableH: 9.6,
+  backEdgeY: 2.65,
+  tableCenterY: 2.65 - 9.6 / 2,
+  matFill: "#e2f4f1",
+  matBorder: "#b4e1d9",
+  matW: 4.5,
+  matH: 3.1,
+  matX: 0,
+  matY: 0.85,
+  matRadius: 0.16,
+  matBorderPad: 0.05,
+  matBorderRadius: 0.18,
+  laptop: {
+    pos: [-2.72, 1.42] as readonly [number, number],
+    rotZ: -0.22,
+    scale: 0.74,
+    baseW: 2.25,
+    baseD: 1.56,
+    baseH: 0.055,
+    lidW: 2.2,
+    lidH: 1.42,
+    lidT: 0.036,
+    zOffset: 0.012,
+  },
+  mug: {
+    pos: [2.52, 1.48] as readonly [number, number],
+    scale: 0.9,
+    saucerRadius: 0.55,
+    cupOuterRadius: 0.36,
+    cupHeight: 0.455,
+  },
+  layers: {
+    tableZ: DESK_TOP_Z - 0.012,
+    grainZ: DESK_TOP_Z - 0.01,
+    backEdgeZ: DESK_TOP_Z - 0.008,
+    backShadowZ: DESK_TOP_Z - 0.007,
+    matBorderZ: DESK_TOP_Z - 0.005,
+    matZ: DESK_TOP_Z - 0.002,
+  },
 } as const;
 
 export type DeskWoodColors = {
@@ -27,13 +76,9 @@ function parseHexRgb(hex: string): readonly [number, number, number] {
   ];
 }
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
-
 /**
  * Tekstur serat kayu meja kerja yang tileable dan deterministik dengan kanal alpha translucent,
- * sehingga warna dasar meja CSS (`.desk`), key light, dan vignette tetap menyatu tanpa garis sambung.
+ * sehingga warna dasar meja studio tetap menyatu halus tanpa garis sambung.
  */
 export function generateDeskWoodTextureData(size = 512, colors: DeskWoodColors): Uint8Array {
   const data = new Uint8Array(size * size * 4);
@@ -78,55 +123,6 @@ export function generateDeskWoodTextureData(size = 512, colors: DeskWoodColors):
   return data;
 }
 
-/**
- * Masker noda cincin gelas kopi prosedural (RGB putih + alpha organik)
- * untuk diwarnai lewat `material.color` (`theme.coffeeRing`) dan `theme.coffeeRingOpacity`.
- */
-export function generateCoffeeRingTextureData(size = 256): Uint8Array {
-  const data = new Uint8Array(size * size * 4);
-  const half = size / 2;
-
-  for (let y = 0; y < size; y++) {
-    const ny = (y + 0.5 - half) / half;
-    for (let x = 0; x < size; x++) {
-      const nx = (x + 0.5 - half) / half;
-      const r = Math.hypot(nx, ny);
-      const idx = (y * size + x) * 4;
-      data[idx] = 255;
-      data[idx + 1] = 255;
-      data[idx + 2] = 255;
-
-      if (r >= 0.94) {
-        data[idx + 3] = 0;
-        continue;
-      }
-
-      const angle = Math.atan2(ny, nx);
-      const ca = Math.cos(angle);
-      const sa = Math.sin(angle);
-      const angNoise = smoothValueNoise(ca * 2.5 + 4, sa * 2.5 + 4, 311);
-      const grain = smoothValueNoise(nx * 14 + 20, ny * 14 + 20, 337);
-
-      const rimR = 0.72 + (angNoise - 0.5) * 0.045;
-      const outerRim = Math.exp(-(((r - rimR) / 0.032) ** 2));
-      const innerRim = 0.45 * Math.exp(-(((r - (rimR - 0.055)) / 0.025) ** 2));
-
-      // Satu sisi lengkung lebih pekat dan sisi seberang terputus seperti sisa kopi mengering.
-      const arcWeight = clamp01(0.55 + 0.48 * (ca * 0.65 - sa * 0.76) + (angNoise - 0.5) * 0.35);
-      const sediment = 0.65 + 0.35 * grain;
-      const ringAlpha = (outerRim + innerRim) * arcWeight * sediment;
-
-      // Dua tetes kecil deterministik di dekat cincin (tetap di luar pusat agar bagian tengah bersih).
-      const dropA = Math.exp(-((Math.hypot(nx + 0.34, ny - 0.42) / 0.036) ** 2)) * 0.55;
-      const dropB = Math.exp(-((Math.hypot(nx - 0.48, ny + 0.28) / 0.026) ** 2)) * 0.42;
-
-      data[idx + 3] = Math.min(230, Math.round(clamp01(ringAlpha + dropA + dropB) * 230));
-    }
-  }
-
-  return data;
-}
-
 export function createDeskWoodTexture(colors: DeskWoodColors, size = 512): THREE.DataTexture {
   const tex = new THREE.DataTexture(generateDeskWoodTextureData(size, colors), size, size, THREE.RGBAFormat);
   tex.wrapS = THREE.RepeatWrapping;
@@ -140,11 +136,94 @@ export function createDeskWoodTexture(colors: DeskWoodColors, size = 512): THREE
   return tex;
 }
 
-export function createCoffeeRingTexture(size = 256): THREE.DataTexture {
-  const tex = new THREE.DataTexture(generateCoffeeRingTextureData(size), size, size, THREE.RGBAFormat);
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.needsUpdate = true;
-  return tex;
+/** Geometri alas meja (desk mat) mint matte dan garis pinggirnya. */
+export function createDeskMatGeometries(): {
+  matGeo: THREE.ShapeGeometry;
+  matBorderGeo: THREE.ShapeGeometry;
+} {
+  const matGeo = new THREE.ShapeGeometry(
+    createRoundedRectShape(STUDIO_DESK.matW, STUDIO_DESK.matH, STUDIO_DESK.matRadius),
+    10,
+  );
+  const matBorderGeo = new THREE.ShapeGeometry(
+    createRoundedRectShape(
+      STUDIO_DESK.matW + STUDIO_DESK.matBorderPad,
+      STUDIO_DESK.matH + STUDIO_DESK.matBorderPad,
+      STUDIO_DESK.matBorderRadius,
+    ),
+    10,
+  );
+  return { matGeo, matBorderGeo };
+}
+
+/** Geometri bodi dasar dan tutup layar laptop terbuka untuk prop sudut kiri meja. */
+export function createLaptopGeometries(): {
+  baseGeo: THREE.ExtrudeGeometry;
+  lidGeo: THREE.ExtrudeGeometry;
+} {
+  const { baseW, baseD, baseH, lidW, lidH, lidT } = STUDIO_DESK.laptop;
+  const baseGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(baseW, baseD, 0.09), {
+    depth: baseH,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  const lidGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(lidW, lidH, 0.08), {
+    depth: lidT,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  lidGeo.translate(0, lidH / 2, -lidT / 2);
+  return { baseGeo, lidGeo };
+}
+
+const CUP_PROFILE: readonly (readonly [number, number])[] = [
+  [0.0, 0.025],
+  [0.24, 0.025],
+  [0.29, 0.05],
+  [0.33, 0.18],
+  [0.355, 0.38],
+  [0.36, 0.44],
+  [0.34, 0.455],
+  [0.315, 0.44],
+  [0.295, 0.16],
+  [0.24, 0.08],
+  [0.0, 0.08],
+];
+
+const SAUCER_PROFILE: readonly (readonly [number, number])[] = [
+  [0.0, 0.0],
+  [0.32, 0.0],
+  [0.44, 0.012],
+  [0.54, 0.042],
+  [0.55, 0.052],
+  [0.525, 0.056],
+  [0.42, 0.028],
+  [0.28, 0.022],
+  [0.0, 0.022],
+];
+
+/** Geometri cangkir keramik berongga dan tatakan (saucer) berdiri menghadap +Z di atas meja. */
+export function createCoffeeMugGeometries(): {
+  cupGeo: THREE.LatheGeometry;
+  saucerGeo: THREE.LatheGeometry;
+} {
+  const cupGeo = new THREE.LatheGeometry(
+    CUP_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)),
+    48,
+  );
+  cupGeo.rotateX(Math.PI / 2);
+
+  const saucerGeo = new THREE.LatheGeometry(
+    SAUCER_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)),
+    48,
+  );
+  saucerGeo.rotateX(Math.PI / 2);
+
+  return { cupGeo, saucerGeo };
 }

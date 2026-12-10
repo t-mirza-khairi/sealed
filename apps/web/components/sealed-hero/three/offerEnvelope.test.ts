@@ -22,18 +22,15 @@ test("offer copy: three Penawaran, matching nominal labels, picked one is the of
   }
 });
 
-test("envelope ink keeps >= 4.5:1 on the printed flap and pocket, unlit and lit, in light and dark", () => {
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    for (const surface of [theme.envelope, theme.envelopeFlap]) {
-      const unlit = contrastRatio(theme.cardInk, surface);
-      assert.ok(unlit >= 4.5, `${mode} ink on ${surface} contrast ${unlit.toFixed(2)} < 4.5`);
-      const lit = contrastFromLuminance(
-        relativeLuminance(theme.cardInk),
-        litPaperLuminance(theme, [0, 0, 1], KEY_LIGHT_THREE, surface),
-      );
-      assert.ok(lit >= 4.5, `${mode} lit ink on ${surface} contrast ${lit.toFixed(2)} < 4.5`);
-    }
+test("envelope ink keeps >= 4.5:1 on the printed flap and pocket, unlit and lit", () => {
+  for (const surface of [HERO_THEME.envelope, HERO_THEME.envelopeFlap]) {
+    const unlit = contrastRatio(HERO_THEME.cardInk, surface);
+    assert.ok(unlit >= 4.5, `ink on ${surface} contrast ${unlit.toFixed(2)} < 4.5`);
+    const lit = contrastFromLuminance(
+      relativeLuminance(HERO_THEME.cardInk),
+      litPaperLuminance(HERO_THEME, [0, 0, 1], KEY_LIGHT_THREE, surface),
+    );
+    assert.ok(lit >= 4.5, `lit ink on ${surface} contrast ${lit.toFixed(2)} < 4.5`);
   }
 });
 

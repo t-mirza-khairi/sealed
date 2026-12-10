@@ -31,7 +31,7 @@ export default function HeroPosterCapture({
   }, [step]);
 
   return (
-    <div className={`relative h-screen w-screen overflow-hidden ${styles.hero}`}>
+    <div className={`relative h-screen w-screen overflow-hidden bg-transparent ${styles.hero}`}>
       <HeroCanvas
         progress={p}
         variant={variant}

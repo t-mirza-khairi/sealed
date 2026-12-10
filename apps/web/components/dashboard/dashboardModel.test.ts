@@ -1,0 +1,374 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CATEGORY_LABELS,
+  CONTRACT_STATUS_META,
+  DASHBOARD_COPY,
+  classifyRevisionQuota,
+  deriveActionQueue,
+  filterDashboardProjects,
+  formatPercentId,
+  getInitials,
+  normalizeProjectToItem,
+  summarizeDashboard,
+  validateCreateProjectInput,
+} from "./dashboardModel.ts";
+import type {
+  DashboardBriefItem,
+  ProjectApiResponse,
+} from "./types.ts";
+
+function makeApiProject(
+  overrides: Partial<ProjectApiResponse> = {},
+): ProjectApiResponse {
+  return {
+    id: 42,
+    name: "Logo Kopi Senja",
+    category: "graphic_design",
+    client_name: "Rina · Kopi Senja",
+    client_whatsapp: "081234567890",
+    client_link: "/p/demo-kopi-senja-9f2a",
+    contract: {
+      status: "approved",
+      price: 1500000,
+      scope: {
+        deliverable: "Logo utama",
+        initial_concepts: "3 konsep",
+        format: "SVG, PNG",
+        revision_quota: "2 Putaran",
+        milestones_payment: "40% / 60%",
+        deadline: "7 hari kerja",
+        exclusions: "Stiker",
+        usage_rights: "Komersial setelah lunas",
+      },
+      milestones: [
+        { title: "Konsep", percent: 40 },
+        { title: "Final", percent: 60 },
+      ],
+      revision_quota: 2,
+      extra_revision_price: 50000,
+      approved_name: "Rina",
+      approved_at: "2026-12-08T09:15:00Z",
+    },
+    milestones: [
+      {
+        id: 101,
+        title: "Konsep",
+        percent: 40,
+        status: "approved",
+        files: [],
+        selected_file_id: null,
+        invoices: [{ id: 1, amount: 600000, status: "paid" }],
+      },
+      {
+        id: 102,
+        title: "Final",
+        percent: 60,
+        status: "in_progress",
+        files: [],
+        selected_file_id: null,
+        invoices: [{ id: 2, amount: 900000, status: "unpaid" }],
+      },
+    ],
+    revisions_used: 1,
+    ...overrides,
+  };
+}
+
+test("summarizeDashboard returns safe zeroes when projects list is empty", () => {
+  const m = summarizeDashboard([]);
+  assert.equal(m.projectCount, 0);
+  assert.equal(m.totalContractValue, 0);
+  assert.equal(m.paidTotal, 0);
+  assert.equal(m.unpaidTotal, 0);
+  assert.equal(m.paidPercent, 0);
+  assert.equal(m.unlockedCount, 0);
+  assert.equal(m.revisionPercent, 0);
+  assert.equal(formatPercentId(m.paidPercent), "0%");
+});
+
+test("summarizeDashboard computes billing percentage, status breakdown, and Putaran accurately", () => {
+  const active = normalizeProjectToItem(makeApiProject());
+  const draft = normalizeProjectToItem(
+    makeApiProject({
+      id: 44,
+      name: "Edit Foto Batik Sekar",
+      category: "product_photo_editing",
+      contract: {
+        ...makeApiProject().contract,
+        status: "draft",
+        price: 850000,
+        revision_quota: 2,
+      },
+      milestones: undefined,
+      revisions_used: 0,
+    }),
+  );
+  const done = normalizeProjectToItem(
+    makeApiProject({
+      id: 41,
+      name: "Kemasan Teh Lembang",
+      contract: {
+        ...makeApiProject().contract,
+        status: "approved",
+        price: 1800000,
+        revision_quota: 3,
+      },
+      milestones: [
+        {
+          id: 201,
+          title: "Konsep",
+          percent: 50,
+          status: "approved",
+          files: [],
+          selected_file_id: 1,
+          invoices: [{ id: 10, amount: 900000, status: "paid" }],
+        },
+        {
+          id: 202,
+          title: "Final",
+          percent: 50,
+          status: "approved",
+          files: [],
+          selected_file_id: null,
+          invoices: [{ id: 11, amount: 900000, status: "paid" }],
+        },
+      ],
+      revisions_used: 2,
+    }),
+  );
+
+  const summary = summarizeDashboard([active, draft, done]);
+  assert.equal(summary.projectCount, 3);
+  assert.equal(summary.totalContractValue, 4150000);
+  assert.equal(summary.paidTotal, 2400000);
+  assert.equal(summary.unpaidTotal, 900000);
+  assert.equal(summary.paidPercent, 72.7);
+  assert.equal(formatPercentId(summary.paidPercent), "72,7%");
+  assert.equal(summary.paidInvoicesCount, 3);
+  assert.equal(summary.unlockedCount, 1);
+  assert.equal(summary.draftCount, 1);
+  assert.equal(summary.sentCount, 0);
+  assert.equal(summary.inProgressCount, 1);
+  assert.equal(summary.usedRevisions, 3);
+  assert.equal(summary.totalRevisionQuota, 7);
+});
+
+test("normalizeProjectToItem handles POST /api/projects payload without milestones array", () => {
+  const createdResponse: ProjectApiResponse = {
+    id: 99,
+    name: "Ilustrasi Maskot",
+    category: "illustration",
+    client_name: "Budi · Bakmi Jaya",
+    client_whatsapp: null,
+    client_link: "/p/abc123token",
+    contract: {
+      ...makeApiProject().contract,
+      status: "draft",
+      price: 2200000,
+    },
+  };
+
+  const item = normalizeProjectToItem(createdResponse);
+  assert.equal(item.totalMilestones, 2);
+  assert.equal(item.completedMilestones, 0);
+  assert.equal(item.activeMilestoneLabel, "Draft Kontrak");
+  assert.equal(item.needsFreelancerAction, true);
+  assert.equal(item.needsClientAction, false);
+  assert.equal(item.isUnlocked, false);
+});
+
+test("validateCreateProjectInput accepts valid MVP inputs and rejects invalid fields", () => {
+  const ok = validateCreateProjectInput({
+    name: " Logo Kopi Senja ",
+    category: "graphic_design",
+    client_name: " Rina ",
+    client_whatsapp: " 081234567890 ",
+    price: 1500000,
+  });
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.payload.name, "Logo Kopi Senja");
+    assert.equal(ok.payload.client_name, "Rina");
+    assert.equal(ok.payload.client_whatsapp, "081234567890");
+    assert.equal(ok.payload.price, 1500000);
+  }
+
+  const badCategory = validateCreateProjectInput({
+    name: "Redesign Web",
+    category: "ui_ux",
+    client_name: "Klien",
+    client_whatsapp: "",
+    price: 500000,
+  });
+  assert.equal(badCategory.ok, false);
+  if (!badCategory.ok) {
+    assert.ok(badCategory.fieldErrors.category);
+  }
+
+  const badPriceAndWa = validateCreateProjectInput({
+    name: "",
+    category: "illustration",
+    client_name: "Budi",
+    client_whatsapp: "0".repeat(31),
+    price: 0,
+  });
+  assert.equal(badPriceAndWa.ok, false);
+  if (!badPriceAndWa.ok) {
+    assert.ok(badPriceAndWa.fieldErrors.name);
+    assert.ok(badPriceAndWa.fieldErrors.client_whatsapp);
+    assert.ok(badPriceAndWa.fieldErrors.price);
+  }
+});
+
+test("deriveActionQueue scopes actions strictly to role and hides raw AI suggestions from client", () => {
+  const projectWithAiAndUnpaid = normalizeProjectToItem(
+    makeApiProject({
+      ai_suggestion: {
+        revision_round_number: 1,
+        out_of_scope_count: 1,
+        summary: 'Permintaan "sekalian desain stiker"',
+        suggested_price: 150000,
+      },
+    }),
+  );
+  const sentProject = normalizeProjectToItem(
+    makeApiProject({
+      id: 43,
+      name: "Maskot Bakmi",
+      contract: { ...makeApiProject().contract, status: "sent" },
+      milestones: undefined,
+    }),
+  );
+  const briefs: DashboardBriefItem[] = [
+    {
+      id: 1,
+      title: "Logo Kedai",
+      category: "graphic_design",
+      city: "Bandung",
+      budget: 1000000,
+      deadlineLabel: "7 hari",
+      offerCount: 2,
+      clientName: "Sari",
+      status: "open",
+    },
+  ];
+
+  const freelancerQueue = deriveActionQueue(
+    [projectWithAiAndUnpaid, sentProject],
+    briefs,
+    "freelancer",
+  );
+  assert.equal(
+    freelancerQueue.some((i) => i.kind === "ai_suggestion"),
+    true,
+  );
+  assert.equal(
+    freelancerQueue.some((i) => i.projectId === 43),
+    false,
+  );
+
+  const clientQueue = deriveActionQueue(
+    [projectWithAiAndUnpaid, sentProject],
+    briefs,
+    "client",
+  );
+  assert.equal(
+    clientQueue.some((i) => i.kind === "ai_suggestion"),
+    false,
+  );
+  assert.equal(
+    clientQueue.some((i) => i.kind === "client_approve_contract"),
+    true,
+  );
+  assert.equal(
+    clientQueue.some((i) => i.kind === "client_pay_invoice"),
+    true,
+  );
+});
+
+test("filterDashboardProjects handles status pills and search query across name and category", () => {
+  const p1 = normalizeProjectToItem(makeApiProject());
+  const p2 = normalizeProjectToItem(
+    makeApiProject({
+      id: 43,
+      name: "Edit Foto Batik",
+      category: "product_photo_editing",
+      contract: { ...makeApiProject().contract, status: "sent" },
+      milestones: undefined,
+    }),
+  );
+
+  assert.equal(
+    filterDashboardProjects([p1, p2], {
+      filter: "action",
+      query: "",
+      role: "freelancer",
+    }).length,
+    1,
+  );
+  assert.equal(
+    filterDashboardProjects([p1, p2], {
+      filter: "all",
+      query: "edit foto",
+      role: "freelancer",
+    })[0]?.id,
+    43,
+  );
+});
+
+test("DASHBOARD_COPY and labels strictly uphold non-escrow and GLOSSARY rules", () => {
+  const serialized = JSON.stringify({ DASHBOARD_COPY, CATEGORY_LABELS }).toLowerCase();
+  for (const forbidden of [
+    "escrow",
+    "saldo",
+    "dompet",
+    "dana ditahan",
+    "cairkan",
+    "virtual account",
+    "invoice",
+  ]) {
+    assert.equal(
+      serialized.includes(forbidden),
+      false,
+      `Found forbidden word "${forbidden}" in dashboard copy`,
+    );
+  }
+  assert.equal(getInitials("Raka Pratama"), "RP");
+  assert.equal(getInitials("raka@studio.id"), "RA");
+});
+
+test("classifyRevisionQuota flags low and exhausted Putaran unless project is unlocked", () => {
+  assert.deepEqual(classifyRevisionQuota(0, 0), {
+    status: "none",
+    remaining: 0,
+    label: null,
+  });
+  assert.deepEqual(classifyRevisionQuota(0, 3), {
+    status: "ok",
+    remaining: 3,
+    label: null,
+  });
+  assert.deepEqual(classifyRevisionQuota(2, 3), {
+    status: "low",
+    remaining: 1,
+    label: "Putaran hampir habis (sisa 1)",
+  });
+  assert.deepEqual(classifyRevisionQuota(3, 3), {
+    status: "exhausted",
+    remaining: 0,
+    label: "Putaran habis",
+  });
+  assert.deepEqual(classifyRevisionQuota(3, 3, true), {
+    status: "ok",
+    remaining: 0,
+    label: null,
+  });
+});
+
+test("CONTRACT_STATUS_META.sent uses pending-amber tokens with text label", () => {
+  assert.equal(CONTRACT_STATUS_META.sent.label, "Menunggu Klien");
+  assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-bg/);
+  assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-text/);
+  assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-border/);
+});

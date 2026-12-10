@@ -126,67 +126,69 @@ async function main() {
     const { ws, send } = await connectCdp(`http://127.0.0.1:${CDP_PORT}`);
     await send("Page.enable");
     await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
-    await send("Emulation.setDeviceMetricsOverride", {
-      width: 880,
-      height: 560,
-      deviceScaleFactor: 1.5,
-      mobile: false,
-    });
 
     let totalBytes = 0;
-    for (const theme of ["light", "dark"]) {
-      await send("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-color-scheme", value: theme }],
+    await send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "light" }],
+    });
+
+    // Poster tahap 1 untuk desktop ditangkap pada rasio widescreen 1600x900 (scale=1.35) agar memenuhi viewport desktop penuh tanpa tepi terpotong.
+    const jobs = [
+      ...Array.from({ length: 11 }, (_, step) => ({
+        step,
+        variant: "mobile",
+        filename: `step-${String(step + 1).padStart(2, "0")}-light.webp`,
+      })),
+      { step: 0, variant: "desktop", filename: "step-01-desktop-light.webp" },
+    ];
+
+    // POSTER_VARIANT=desktop menangkap ulang hanya poster desktop tanpa menyentuh 11 poster mobile.
+    let activeVariant = null;
+    for (const { step, variant, filename } of jobs.filter((j) => !process.env.POSTER_VARIANT || j.variant === process.env.POSTER_VARIANT)) {
+      if (variant !== activeVariant) {
+        activeVariant = variant;
+        await send(
+          "Emulation.setDeviceMetricsOverride",
+          variant === "desktop"
+            ? { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false }
+            : { width: 880, height: 560, deviceScaleFactor: 1.5, mobile: false },
+        );
+      }
+      await send("Page.navigate", { url: `${BASE_URL}/hero-poster?step=${step}&variant=${variant}` });
+      await send("Runtime.evaluate", {
+        expression: `new Promise((resolve, reject) => {
+          const deadline = Date.now() + 15000;
+          const tick = () => {
+            if (window.__heroPosterReady === true) {
+              setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+                // Singkirkan badge Next.js DevTools agar tidak ikut tertangkap ke poster.
+                document.querySelectorAll("nextjs-portal").forEach((el) => el.remove());
+                resolve();
+              })), 700);
+              return;
+            }
+            if (Date.now() > deadline) return reject(new Error("timeout waiting __heroPosterReady"));
+            setTimeout(tick, 50);
+          };
+          tick();
+        })`,
+        awaitPromise: true,
       });
 
-      // Poster tahap 1 untuk desktop memakai kamera desktop agar serah-terima ke canvas tanpa lompatan.
-      const jobs = [
-        ...Array.from({ length: 11 }, (_, step) => ({
-          step,
-          variant: "mobile",
-          filename: `step-${String(step + 1).padStart(2, "0")}-${theme}.webp`,
-        })),
-        { step: 0, variant: "desktop", filename: `step-01-desktop-${theme}.webp` },
-      ];
-
-      // POSTER_VARIANT=desktop menangkap ulang hanya poster desktop tanpa menyentuh 22 poster mobile.
-      for (const { step, variant, filename } of jobs.filter((j) => !process.env.POSTER_VARIANT || j.variant === process.env.POSTER_VARIANT)) {
-        await send("Page.navigate", { url: `${BASE_URL}/hero-poster?step=${step}&variant=${variant}` });
-        await send("Runtime.evaluate", {
-          expression: `new Promise((resolve, reject) => {
-            const deadline = Date.now() + 15000;
-            const tick = () => {
-              if (window.__heroPosterReady === true) {
-                setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-                  // Singkirkan badge Next.js DevTools agar tidak ikut tertangkap ke poster.
-                  document.querySelectorAll("nextjs-portal").forEach((el) => el.remove());
-                  resolve();
-                })), 700);
-                return;
-              }
-              if (Date.now() > deadline) return reject(new Error("timeout waiting __heroPosterReady"));
-              setTimeout(tick, 50);
-            };
-            tick();
-          })`,
-          awaitPromise: true,
-        });
-
-        const { data } = await send("Page.captureScreenshot", {
-          format: "webp",
-          quality: 90,
-          omitBackground: true,
-        });
-        const buf = Buffer.from(data, "base64");
-        const header = buf.subarray(0, 4).toString("ascii");
-        const format = buf.subarray(8, 12).toString("ascii");
-        if (header !== "RIFF" || format !== "WEBP") {
-          throw new Error(`Invalid WebP output for ${filename}`);
-        }
-        writeFileSync(join(OUT_DIR, filename), buf);
-        totalBytes += buf.length;
-        console.log(`${filename}: ${(buf.length / 1024).toFixed(1)} kB`);
+      const { data } = await send("Page.captureScreenshot", {
+        format: "webp",
+        quality: 90,
+        omitBackground: true,
+      });
+      const buf = Buffer.from(data, "base64");
+      const header = buf.subarray(0, 4).toString("ascii");
+      const format = buf.subarray(8, 12).toString("ascii");
+      if (header !== "RIFF" || format !== "WEBP") {
+        throw new Error(`Invalid WebP output for ${filename}`);
       }
+      writeFileSync(join(OUT_DIR, filename), buf);
+      totalBytes += buf.length;
+      console.log(`${filename}: ${(buf.length / 1024).toFixed(1)} kB`);
     }
     console.log(`Total poster: ${(totalBytes / 1024).toFixed(1)} kB`);
     ws.close();

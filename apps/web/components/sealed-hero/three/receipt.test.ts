@@ -89,25 +89,22 @@ test("thermal paper texture is deterministic, non-flat, tileable, and slicker th
   assert.ok(maxWrapDiff < 140, `seam discontinuity too high: ${maxWrapDiff}`);
 });
 
-test("inks keep >= 4.5:1 on thermal paper, flat and lit, in light and dark modes", () => {
+test("inks keep >= 4.5:1 on thermal paper, flat and lit", () => {
   const tilts = [-30, 0, 30].map((deg) => (deg * Math.PI) / 180);
-  for (const mode of ["light", "dark"] as const) {
-    const theme = HERO_THEME[mode];
-    const thermal = { ...theme, paper: theme.thermalPaper };
-    // Thermal harus putih kebiruan: kanal biru di atas kanal merah.
-    const [r, , bl] = [1, 3, 5].map((i) => parseInt(theme.thermalPaper.slice(i, i + 2), 16));
-    assert.ok(bl > r, `${mode} thermalPaper ${theme.thermalPaper} is not bluish`);
+  const thermal = { ...HERO_THEME, paper: HERO_THEME.thermalPaper };
+  // Thermal harus putih kebiruan: kanal biru di atas kanal merah.
+  const [r, , bl] = [1, 3, 5].map((i) => parseInt(HERO_THEME.thermalPaper.slice(i, i + 2), 16));
+  assert.ok(bl > r, `thermalPaper ${HERO_THEME.thermalPaper} is not bluish`);
 
-    for (const key of ["thermalInk", "thermalMuted", "success"] as const) {
-      const flat = contrastRatio(theme[key], theme.thermalPaper);
-      assert.ok(flat >= 4.5, `${mode} ${key} contrast ${flat.toFixed(2)} < 4.5`);
-      for (const ax of tilts) {
-        for (const ay of tilts) {
-          const normal = [Math.sin(ay) * Math.cos(ax), -Math.sin(ax), Math.cos(ay) * Math.cos(ax)] as const;
-          const lit = contrastFromLuminance(relativeLuminance(theme[key]), litPaperLuminance(thermal, normal, KEY_LIGHT_THREE));
-          // Stempel hanya dibaca saat struk menghadap depan; teks rincian dijaga di semua kemiringan.
-          if (key !== "success" || (ax === 0 && ay === 0)) assert.ok(lit >= 4.5, `${mode} lit ${key} ${lit.toFixed(2)} < 4.5`);
-        }
+  for (const key of ["thermalInk", "thermalMuted", "success"] as const) {
+    const flat = contrastRatio(HERO_THEME[key], HERO_THEME.thermalPaper);
+    assert.ok(flat >= 4.5, `${key} contrast ${flat.toFixed(2)} < 4.5`);
+    for (const ax of tilts) {
+      for (const ay of tilts) {
+        const normal = [Math.sin(ay) * Math.cos(ax), -Math.sin(ax), Math.cos(ay) * Math.cos(ax)] as const;
+        const lit = contrastFromLuminance(relativeLuminance(HERO_THEME[key]), litPaperLuminance(thermal, normal, KEY_LIGHT_THREE));
+        // Stempel hanya dibaca saat struk menghadap depan; teks rincian dijaga di semua kemiringan.
+        if (key !== "success" || (ax === 0 && ay === 0)) assert.ok(lit >= 4.5, `lit ${key} ${lit.toFixed(2)} < 4.5`);
       }
     }
   }

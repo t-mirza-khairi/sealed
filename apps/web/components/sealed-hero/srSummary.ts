@@ -7,7 +7,7 @@ export function formatHeroSrSummary(): string {
   const items = INVOICE_CONTENT.items.map((item) => `${item.label} ${item.amountLabel}`).join(" dan ");
   return (
     `Alur satu proyek di Sealed: ${steps} ` +
-    `Adegan di meja kerja menampilkan memo Brief di papan gabus, tiga slip Penawaran di amplop, ` +
+    `Adegan di meja kerja menampilkan kartu Brief di folio, tiga slip Penawaran di amplop, ` +
     `lembar Kontrak A4 bertanda tangan dengan stempel Terkunci, cetakan foto Preview bersegel lilin ` +
     `dengan pin Permintaan, lembar Addendum yang di-staples ke Kontrak, struk kertas thermal Pembayaran yang dipindai ponsel lewat QRIS sebelum stempel Lunas, ` +
     `dan map Paket Bukti. ` +
