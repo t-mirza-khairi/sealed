@@ -1,3 +1,9 @@
+import {
+  STAGE_ACCENTS,
+  getBillingStageTone,
+  type BillingToneState,
+  type StageKey,
+} from "../stageAccent.ts";
 import type {
   ClientMilestoneView,
   ClientProjectView,
@@ -308,4 +314,41 @@ export function formatRevisionRoundStatusLabel(round: ClientRevisionRoundView): 
     return "Selesai";
   }
   return isRevisionRoundPending(round) ? "Permintaan menunggu jawaban" : round.status;
+}
+
+export type ClientTabStageAccent = {
+  stageKey: StageKey;
+  label: string;
+  accentBorderClass: string;
+  textClass: string;
+  badgeClass: string;
+};
+
+export type ClientTabKey = "kontrak" | "tagihan" | "paket-bukti" | `milestone-${number}`;
+
+const STATIC_TAB_STAGE_KEY: Record<"kontrak" | "paket-bukti", "contract" | "evidence"> = {
+  kontrak: "contract",
+  "paket-bukti": "evidence",
+};
+
+export function resolveClientTabStage(
+  tabKey: ClientTabKey,
+  billingState: BillingToneState,
+): ClientTabStageAccent {
+  if (tabKey === "tagihan") {
+    const billingTone = getBillingStageTone(billingState);
+    return {
+      stageKey: "billing",
+      label: STAGE_ACCENTS.billing.label,
+      accentBorderClass: billingTone.accentBorderClass,
+      textClass: billingTone.textClass,
+      badgeClass: billingTone.badgeClass,
+    };
+  }
+  const stageKey =
+    tabKey === "kontrak" || tabKey === "paket-bukti"
+      ? STATIC_TAB_STAGE_KEY[tabKey]
+      : "preview";
+  const { label, accentBorderClass, textClass, badgeClass } = STAGE_ACCENTS[stageKey];
+  return { stageKey, label, accentBorderClass, textClass, badgeClass };
 }

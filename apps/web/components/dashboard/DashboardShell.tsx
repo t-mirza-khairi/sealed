@@ -14,6 +14,7 @@ import {
   FolderKanban,
   Info,
   LayoutGrid,
+  PenLine,
   Plus,
   QrCode,
   Search,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
+import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   CATEGORY_LABELS,
   CONTRACT_STATUS_META,
@@ -885,17 +887,35 @@ export function DashboardShell({
               {/* Kolom Kiri: Pelunasan Tagihan + Status Proyek & Putaran */}
               <div className="space-y-5">
                 {/* Kartu 1: Pelunasan Tagihan */}
+                {(() => {
+                  const overviewBillingTone = getBillingStageTone(
+                    metrics.issuedInvoiceTotal === 0
+                      ? "none"
+                      : metrics.unpaidTotal === 0
+                      ? "paid"
+                      : "unpaid",
+                  );
+                  return (
                 <section
                   aria-labelledby="card-billing-heading"
-                  className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
+                  className={`rounded-2xl border border-[#e5e5ea] bg-white p-5 ${
+                    metrics.issuedInvoiceTotal > 0 ? overviewBillingTone.accentBorderClass : ""
+                  }`}
                 >
-                  <div>
-                    <h2 id="card-billing-heading" className="text-sm font-semibold text-[#1d1d1f]">
-                      {DASHBOARD_COPY.billingHeading}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#6e6e73]">
-                      {DASHBOARD_COPY.billingSubLabel}
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 id="card-billing-heading" className="text-sm font-semibold text-[#1d1d1f]">
+                        {DASHBOARD_COPY.billingHeading}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#6e6e73]">
+                        {DASHBOARD_COPY.billingSubLabel}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${overviewBillingTone.badgeClass}`}
+                    >
+                      {STAGE_ACCENTS.billing.label} · {overviewBillingTone.statusLabel}
+                    </span>
                   </div>
 
                   <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums text-[#1d1d1f]">
@@ -969,19 +989,28 @@ export function DashboardShell({
                     </div>
                   </dl>
                 </section>
+                  );
+                })()}
 
                 {/* Kartu 2: Status Proyek & Putaran */}
                 <section
                   aria-labelledby="card-status-heading"
-                  className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
+                  className={`rounded-2xl border border-[#e5e5ea] bg-white p-5 ${STAGE_ACCENTS.preview.accentBorderClass}`}
                 >
-                  <div>
-                    <h2 id="card-status-heading" className="text-sm font-semibold text-[#1d1d1f]">
-                      {DASHBOARD_COPY.statusHeading}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#6e6e73]">
-                      {DASHBOARD_COPY.statusSubLabel}
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 id="card-status-heading" className="text-sm font-semibold text-[#1d1d1f]">
+                        {DASHBOARD_COPY.statusHeading}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#6e6e73]">
+                        {DASHBOARD_COPY.statusSubLabel}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_ACCENTS.preview.badgeClass}`}
+                    >
+                      {STAGE_ACCENTS.preview.label}
+                    </span>
                   </div>
 
                   <div className="mt-3 space-y-1">
@@ -1006,7 +1035,7 @@ export function DashboardShell({
                   <div className="mt-4 border-t border-[#f0f0f3] pt-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-[#6e6e73]">Kuota Putaran Terpakai</span>
-                      <span className="font-semibold tabular-nums text-[#1d1d1f]">
+                      <span className="font-semibold tabular-nums text-stage-preview-accent">
                         {metrics.usedRevisions} / {metrics.totalRevisionQuota} Putaran
                       </span>
                     </div>
@@ -1026,7 +1055,7 @@ export function DashboardShell({
                     })()}
                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#f0f0f3]">
                       <div
-                        className="h-full rounded-full bg-[#4ad0be] transition-all motion-reduce:transition-none"
+                        className="h-full rounded-full bg-stage-preview-accent transition-all motion-reduce:transition-none"
                         style={{
                           width: `${Math.min(100, Math.max(0, metrics.revisionPercent))}%`,
                         }}
@@ -1203,7 +1232,7 @@ export function DashboardShell({
 
                           <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-[#1d1d1f]/10">
                             <div
-                              className="h-full rounded-full bg-[#4ad0be]"
+                              className="h-full rounded-full bg-stage-preview-accent"
                               style={{ width: `${progress}%` }}
                             />
                           </div>
@@ -1601,7 +1630,7 @@ export function DashboardShell({
                             )}
                             <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#1d1d1f]/15">
                               <div
-                                className="h-full rounded-full bg-[#4ad0be]"
+                                className="h-full rounded-full bg-stage-preview-accent"
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
@@ -1705,21 +1734,39 @@ export function DashboardShell({
                   {briefs.map((b) => (
                     <article
                       key={b.id}
-                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e5e5ea] bg-white p-5"
+                      className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.brief.accentBorderClass}`}
                     >
-                      <div>
-                        <p className="text-xs text-[#6e6e73]">
-                          {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} ·{" "}
-                          {b.deadlineLabel}
-                        </p>
-                        <h2 className="mt-1 text-base font-semibold text-[#1d1d1f]">{b.title}</h2>
-                        <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
-                          Anggaran {formatRupiah(b.budget)} · {b.offerCount} Penawaran
-                        </p>
+                      <div
+                        className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-2.5 ${STAGE_ACCENTS.brief.headerTintClass}`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.brief.badgeClass}`}
+                          >
+                            {STAGE_ACCENTS.brief.label}
+                          </span>
+                          <p className="text-xs text-[#6e6e73]">
+                            {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} ·{" "}
+                            {b.deadlineLabel}
+                          </p>
+                        </div>
+                        <span className="rounded-full border border-[#d2d2d7] bg-white px-3 py-0.5 text-xs font-medium text-[#48484d]">
+                          {b.status === "open" ? "Terbuka" : "Tertutup"}
+                        </span>
                       </div>
-                      <span className="rounded-full border border-[#d2d2d7] bg-[#f5f5f7] px-3 py-1 text-xs font-medium text-[#48484d]">
-                        {b.status === "open" ? "Terbuka" : "Tertutup"}
-                      </span>
+                      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                        <div>
+                          <h2 className="text-base font-semibold text-[#1d1d1f]">{b.title}</h2>
+                          <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
+                            Anggaran {formatRupiah(b.budget)}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums ${STAGE_ACCENTS.offer.badgeClass}`}
+                        >
+                          {b.offerCount} {STAGE_ACCENTS.offer.label}
+                        </span>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -2099,7 +2146,7 @@ export function DashboardShell({
                     </div>
                     <div className="rounded-xl border border-[#e5e5ea] bg-white p-3">
                       <p className="text-[11px] text-[#6e6e73]">Kuota Putaran</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                      <p className="mt-1 text-sm font-semibold tabular-nums text-stage-preview-accent">
                         {detailModal.item.revisionsUsed}/{detailModal.item.rawDetail.contract.revision_quota}×
                       </p>
                       {(() => {
@@ -2124,9 +2171,21 @@ export function DashboardShell({
                   </div>
 
                   {/* 8 Butir Kontrak */}
-                  <div className="rounded-xl border border-[#e5e5ea] bg-white p-4">
-                    <h3 className="text-xs font-semibold text-[#1d1d1f]">8 Butir Kontrak</h3>
-                    <dl className="mt-3 divide-y divide-[#f0f0f3] text-xs">
+                  <div
+                    className={`overflow-hidden rounded-xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.contract.accentBorderClass}`}
+                  >
+                    <div
+                      className={`flex items-center justify-between gap-2 border-b border-[#e5e5ea] px-4 py-2.5 ${STAGE_ACCENTS.contract.headerTintClass}`}
+                    >
+                      <h3 className="text-xs font-semibold text-[#1d1d1f]">8 Butir Kontrak</h3>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                      >
+                        <PenLine size={11} aria-hidden />
+                        {STAGE_ACCENTS.contract.label}
+                      </span>
+                    </div>
+                    <dl className="divide-y divide-[#f0f0f3] p-4 text-xs">
                       {SCOPE_LABELS.map((item) => (
                         <div key={item.key} className="py-2 first:pt-0 last:pb-0">
                           <dt className="font-medium text-[#6e6e73]">{item.label}</dt>
@@ -2139,10 +2198,33 @@ export function DashboardShell({
                   </div>
 
                   {/* Milestone & Tagihan */}
-                  <div className="rounded-xl border border-[#e5e5ea] bg-white p-4">
-                    <h3 className="text-xs font-semibold text-[#1d1d1f]">
-                      Milestone & Tagihan
-                    </h3>
+                  {(() => {
+                    const modalHasInvoices = (detailModal.item.rawDetail.milestones ?? []).some(
+                      (m) => m.invoices.length > 0,
+                    );
+                    const modalBillingTone = getBillingStageTone(
+                      !modalHasInvoices
+                        ? "none"
+                        : detailModal.item.unpaidAmount === 0
+                        ? "paid"
+                        : "unpaid",
+                    );
+                    return (
+                  <div
+                    className={`rounded-xl border border-[#e5e5ea] bg-white p-4 ${
+                      modalHasInvoices ? modalBillingTone.accentBorderClass : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-[#1d1d1f]">
+                        Milestone & Tagihan
+                      </h3>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${modalBillingTone.badgeClass}`}
+                      >
+                        {STAGE_ACCENTS.billing.label} · {modalBillingTone.statusLabel}
+                      </span>
+                    </div>
                     <div className="mt-3 space-y-2">
                       {(detailModal.item.rawDetail.milestones ?? []).length > 0 ? (
                         detailModal.item.rawDetail.milestones!.map((ms) => {
@@ -2169,7 +2251,7 @@ export function DashboardShell({
                                       key={inv.id}
                                       className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
                                         inv.status === "paid"
-                                          ? "bg-[#eef6e7] text-[#27500a]"
+                                          ? "bg-verified-green-bg text-verified-green-text"
                                           : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                                       }`}
                                     >
@@ -2195,6 +2277,8 @@ export function DashboardShell({
                       )}
                     </div>
                   </div>
+                    );
+                  })()}
                 </>
               ) : null}
 
