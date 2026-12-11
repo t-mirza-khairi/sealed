@@ -5,6 +5,7 @@ import {
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
   classifyRevisionQuota,
+  createProject,
   deriveActionQueue,
   filterDashboardProjects,
   formatPercentId,
@@ -12,6 +13,7 @@ import {
   normalizeProjectToItem,
   summarizeDashboard,
   validateCreateProjectInput,
+  type FetchLike,
 } from "./dashboardModel.ts";
 import type {
   DashboardBriefItem,
@@ -219,6 +221,107 @@ test("validateCreateProjectInput accepts valid MVP inputs and rejects invalid fi
     assert.ok(badPriceAndWa.fieldErrors.client_whatsapp);
     assert.ok(badPriceAndWa.fieldErrors.price);
   }
+
+  const decimalPrice = validateCreateProjectInput({
+    name: "Logo",
+    category: "graphic_design",
+    client_name: "Sari",
+    client_whatsapp: "",
+    price: 150000.5,
+  });
+  assert.equal(decimalPrice.ok, false);
+  if (!decimalPrice.ok) {
+    assert.ok(decimalPrice.fieldErrors.price);
+  }
+});
+
+test("createProject sends POST /api/projects and handles 201, 401, 403, 422, and network fallback", async () => {
+  const payload = {
+    name: "Logo Kopi Senja",
+    category: "graphic_design" as const,
+    client_name: "Kopi Senja",
+    client_whatsapp: null,
+    price: 1_000_000,
+  };
+
+  let capturedMethod = "";
+  let capturedUrl = "";
+  let capturedBody = "";
+  const createdProject = makeApiProject({
+    id: 88,
+    contract: { ...makeApiProject().contract, status: "draft" },
+  });
+
+  const okFetch: FetchLike = async (input, init) => {
+    capturedUrl = String(input);
+    capturedMethod = init?.method ?? "GET";
+    capturedBody = typeof init?.body === "string" ? init.body : "";
+    return new Response(JSON.stringify(createdProject), {
+      status: 201,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const okRes = await createProject(payload, okFetch);
+  assert.equal(capturedMethod, "POST");
+  assert.equal(capturedUrl, "/api/projects");
+  assert.deepEqual(JSON.parse(capturedBody), payload);
+  assert.equal(okRes.kind, "ok");
+  if (okRes.kind === "ok") {
+    assert.equal(okRes.project.id, 88);
+  }
+
+  const forbiddenRes = await createProject(
+    payload,
+    async () =>
+      new Response(JSON.stringify({ message: "Hanya Freelancer yang bisa membuat proyek." }), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  assert.deepEqual(forbiddenRes, {
+    kind: "error",
+    status: 403,
+    message: "Hanya Freelancer yang bisa membuat proyek.",
+  });
+
+  const validationRes = await createProject(
+    payload,
+    async () =>
+      new Response(JSON.stringify({ message: "Harga minimal Rp1." }), {
+        status: 422,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  assert.deepEqual(validationRes, {
+    kind: "error",
+    status: 422,
+    message: "Harga minimal Rp1.",
+  });
+
+  const unauthRes = await createProject(
+    payload,
+    async () => new Response(JSON.stringify({ message: "Belum masuk." }), { status: 401 }),
+  );
+  assert.deepEqual(unauthRes, { kind: "unauthenticated" });
+
+  const nonJsonRes = await createProject(
+    payload,
+    async () => new Response("bad gateway", { status: 502 }),
+  );
+  assert.deepEqual(nonJsonRes, {
+    kind: "error",
+    status: 502,
+    message: "Gagal, coba lagi.",
+  });
+
+  const networkErrRes = await createProject(payload, async () => {
+    throw new Error("ECONNREFUSED");
+  });
+  assert.deepEqual(networkErrRes, {
+    kind: "error",
+    status: 0,
+    message: "Gagal, coba lagi.",
+  });
 });
 
 test("deriveActionQueue scopes actions strictly to role and hides raw AI suggestions from client", () => {
