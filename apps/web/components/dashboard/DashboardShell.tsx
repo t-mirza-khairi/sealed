@@ -863,7 +863,7 @@ export function DashboardShell({
       </aside>
 
       {/* Kanvas Utama */}
-      <main className="px-4 py-6 sm:px-8 lg:py-8">
+      <main className="dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
         <div className="mx-auto max-w-[1220px] space-y-6">
           {/* Header Halaman (Satu CTA Utama) */}
           <div className="flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
@@ -1573,7 +1573,7 @@ export function DashboardShell({
                   </div>
                 </section>
 
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
                   <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
                   <div className="flex min-w-0 flex-col gap-5">
                     {actionQueueCard}
