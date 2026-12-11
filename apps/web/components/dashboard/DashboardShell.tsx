@@ -14,7 +14,6 @@ import {
   FolderKanban,
   Info,
   LayoutGrid,
-  PenLine,
   Plus,
   QrCode,
   Search,
@@ -39,7 +38,6 @@ import {
   CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
-  SCOPE_LABELS,
   classifyRevisionQuota,
   deriveActionQueue,
   extractApiErrorMessage,
@@ -60,7 +58,6 @@ import type {
   DashboardBriefItem,
   DashboardProjectItem,
   DashboardStatusFilter,
-  MilestoneStatus,
   ProjectApiResponse,
   Role,
 } from "./types";
@@ -80,31 +77,6 @@ type CreatedBannerState = {
   projectId: number;
   name: string;
   clientLink: string;
-};
-
-type DetailModalState = {
-  open: boolean;
-  loading: boolean;
-  error: string | null;
-  item: DashboardProjectItem | null;
-};
-
-const MILESTONE_STATUS_META: Record<
-  MilestoneStatus,
-  { label: string; toneClass: string }
-> = {
-  in_progress: {
-    label: "Dikerjakan",
-    toneClass: "border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]",
-  },
-  submitted: {
-    label: "Menunggu Tinjauan Klien",
-    toneClass: "border-pending-amber-border bg-pending-amber-bg text-pending-amber-text",
-  },
-  approved: {
-    label: "Disetujui & Terkunci",
-    toneClass: "border-[#27500a]/25 bg-[#eef6e7] text-[#27500a]",
-  },
 };
 
 function readStoredProjectIds(storageKey: string): number[] {
@@ -213,17 +185,8 @@ export function DashboardShell({
   >({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  // State modal Detail Ringkas Proyek (Freelancer)
-  const [detailModal, setDetailModal] = useState<DetailModalState>({
-    open: false,
-    loading: false,
-    error: null,
-    item: null,
-  });
-
   const searchInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const detailCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -338,20 +301,6 @@ export function DashboardShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [createModalOpen]);
 
-  // Fokus & tombol Escape modal Detail Ringkas
-  useEffect(() => {
-    if (!detailModal.open) return;
-    detailCloseRef.current?.focus();
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setDetailModal((prev) => ({ ...prev, open: false }));
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [detailModal.open]);
-
   const resolvedTab: NavTab =
     !isFreelancer && activeTab === "profile" ? "overview" : activeTab;
 
@@ -383,58 +332,6 @@ export function DashboardShell({
       }, 1800);
     },
     [origin],
-  );
-
-  const openProjectDetail = useCallback(
-    async (project: DashboardProjectItem) => {
-      setDetailModal({
-        open: true,
-        loading: true,
-        error: null,
-        item: project,
-      });
-
-      try {
-        const res = await fetch(`/api/projects/${project.id}`, {
-          cache: "no-store",
-        });
-        if (res.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        const body = await res.json().catch(() => null);
-        if (!res.ok || !body) {
-          setDetailModal((prev) => ({
-            ...prev,
-            loading: false,
-            error: extractApiErrorMessage(body, "Gagal memuat detail proyek terbaru."),
-          }));
-          return;
-        }
-
-        const freshItem = normalizeProjectToItem({
-          ...(body as ProjectApiResponse),
-          freelancer_name: user.full_name || user.email,
-        });
-
-        setProjects((prev) =>
-          prev.map((p) => (p.id === freshItem.id ? freshItem : p)),
-        );
-        setDetailModal({
-          open: true,
-          loading: false,
-          error: null,
-          item: freshItem,
-        });
-      } catch {
-        setDetailModal((prev) => ({
-          ...prev,
-          loading: false,
-          error: "Tidak dapat terhubung ke server API.",
-        }));
-      }
-    },
-    [router, user.email, user.full_name],
   );
 
   function openCreateModal() {
@@ -705,7 +602,7 @@ export function DashboardShell({
     }
     const targetProject = projects.find((p) => p.id === item.projectId);
     if (targetProject && isFreelancer) {
-      void openProjectDetail(targetProject);
+      router.push(`/projects/${targetProject.id}`);
     }
   }
 
@@ -919,16 +816,12 @@ export function DashboardShell({
                     </>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = projects.find((p) => p.id === createdBanner.projectId);
-                    if (target) void openProjectDetail(target);
-                  }}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                <Link
+                  href={`/projects/${createdBanner.projectId}`}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
                 >
                   Lihat detail
-                </button>
+                </Link>
                 <button
                   type="button"
                   aria-label="Tutup pemberitahuan"
@@ -1249,14 +1142,13 @@ export function DashboardShell({
 
                               <div className="flex flex-wrap items-center gap-2">
                                 {isFreelancer ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => void openProjectDetail(project)}
-                                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                                  <Link
+                                    href={`/projects/${project.id}`}
+                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                                   >
                                     <ExternalLink size={13} aria-hidden />
                                     Buka
-                                  </button>
+                                  </Link>
                                 ) : (
                                   <Link
                                     href={project.clientLink}
@@ -1368,14 +1260,13 @@ export function DashboardShell({
                       {DASHBOARD_COPY.aiSignalDisclaimer}
                     </p>
 
-                    <button
-                      type="button"
-                      onClick={() => void openProjectDetail(aiFeaturedProject)}
-                      className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-sm font-medium text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                    <Link
+                      href={`/projects/${aiFeaturedProject.id}`}
+                      className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-sm font-medium text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                     >
                       Tinjau & konfirmasi
                       <ChevronRight size={16} aria-hidden />
-                    </button>
+                    </Link>
                   </section>
                 ) : (
                   <section
@@ -1731,14 +1622,13 @@ export function DashboardShell({
 
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f3] pt-3.5">
                           {isFreelancer ? (
-                            <button
-                              type="button"
-                              onClick={() => void openProjectDetail(project)}
-                              className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-4 text-xs font-medium text-[#f5f5f7] transition-colors hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                            <Link
+                              href={`/projects/${project.id}`}
+                              className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-4 text-xs font-medium text-[#f5f5f7] transition-colors hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                             >
                               <ExternalLink size={13} aria-hidden />
                               Buka proyek
-                            </button>
+                            </Link>
                           ) : (
                             <Link
                               href={project.clientLink}
@@ -2265,282 +2155,6 @@ export function DashboardShell({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Detail Ringkas Proyek (Freelancer) */}
-      {detailModal.open && detailModal.item && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dash-detail-title"
-          className="fixed inset-0 z-50 flex items-center justify-end bg-[#1d1d1f]/60 backdrop-blur-xs"
-          onClick={() => setDetailModal((prev) => ({ ...prev, open: false }))}
-        >
-          <div
-            className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-[#d2d2d7] bg-white p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-[#e5e5ea] pb-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-[#6e6e73]">
-                    {CATEGORY_LABELS[detailModal.item.category] ?? detailModal.item.category} ·{" "}
-                    {detailModal.item.clientName}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                      CONTRACT_STATUS_META[detailModal.item.contractStatus].toneClass
-                    }`}
-                  >
-                    {CONTRACT_STATUS_META[detailModal.item.contractStatus].label}
-                  </span>
-                </div>
-                <h2 id="dash-detail-title" className="mt-1 text-lg font-semibold text-[#1d1d1f]">
-                  {detailModal.item.name}
-                </h2>
-                {detailModal.item.clientWhatsapp && (
-                  <p className="mt-0.5 text-xs tabular-nums text-[#6e6e73]">
-                    WhatsApp Klien: {detailModal.item.clientWhatsapp}
-                  </p>
-                )}
-              </div>
-
-              <button
-                ref={detailCloseRef}
-                type="button"
-                aria-label="Tutup detail proyek"
-                onClick={() => setDetailModal((prev) => ({ ...prev, open: false }))}
-                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] text-[#1d1d1f] hover:bg-[#f5f5f7]"
-              >
-                <X size={18} aria-hidden />
-              </button>
-            </div>
-
-            {detailModal.error && (
-              <p
-                role="alert"
-                className="mt-4 rounded-lg border border-[#b91c1c]/30 bg-[#fef2f2] px-3 py-2 text-xs font-medium text-[#b91c1c]"
-              >
-                {detailModal.error}
-              </p>
-            )}
-
-            <div className="mt-4 space-y-5">
-              {/* Link Akses Klien */}
-              {detailModal.item.clientLink && (
-                <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
-                  <p className="text-xs font-semibold text-[#1d1d1f]">Tautan Proyek Klien</p>
-                  <p className="mt-1 truncate font-mono text-xs text-[#11786c]">
-                    {renderFullClientUrl(detailModal.item.clientLink)}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyClientLink(detailModal.item!.id, detailModal.item!.clientLink)
-                      }
-                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-3.5 text-xs font-medium text-[#f5f5f7] hover:bg-[#48484d]"
-                    >
-                      {copiedId === detailModal.item.id ? (
-                        <>
-                          <Check size={13} className="text-[#4ad0be]" aria-hidden />
-                          Tersalin
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={13} aria-hidden />
-                          Salin link Klien
-                        </>
-                      )}
-                    </button>
-
-                    {detailModal.item.contractStatus !== "draft" && (
-                      <Link
-                        href={detailModal.item.clientLink}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                      >
-                        <ExternalLink size={13} aria-hidden />
-                        Buka tampilan Klien
-                      </Link>
-                    )}
-
-                    <Link
-                      href={`/projects/${detailModal.item.id}/evidence`}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                    >
-                      <FileCheck size={13} aria-hidden />
-                      Paket Bukti
-                    </Link>
-                  </div>
-                  {detailModal.item.contractStatus === "draft" && (
-                    <p className="mt-2.5 text-[11px] text-[#6e6e73]">
-                      Kontrak masih berstatus Draft. Klien dapat membuka tautan ini setelah Kontrak
-                      dikirim.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Ringkasan Kontrak & Kuota */}
-              {detailModal.loading && !detailModal.item.rawDetail ? (
-                <div className="space-y-3" aria-busy="true">
-                  <div className="h-24 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
-                  <div className="h-44 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
-                </div>
-              ) : detailModal.item.rawDetail ? (
-                <>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="rounded-xl border border-[#e5e5ea] bg-white p-3">
-                      <p className="text-[11px] text-[#6e6e73]">Harga Kontrak</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
-                        {formatRupiah(detailModal.item.rawDetail.contract.price)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#e5e5ea] bg-white p-3">
-                      <p className="text-[11px] text-[#6e6e73]">Kuota Putaran</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-stage-preview-accent">
-                        {detailModal.item.revisionsUsed}/{detailModal.item.rawDetail.contract.revision_quota}×
-                      </p>
-                      {(() => {
-                        const modalRev = classifyRevisionQuota(
-                          detailModal.item.revisionsUsed,
-                          detailModal.item.rawDetail.contract.revision_quota,
-                          detailModal.item.isUnlocked,
-                        );
-                        return modalRev.label ? (
-                          <span className="mt-1.5 inline-block rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[10px] font-medium text-pending-amber-text">
-                            {modalRev.label}
-                          </span>
-                        ) : null;
-                      })()}
-                    </div>
-                    <div className="rounded-xl border border-[#e5e5ea] bg-white p-3">
-                      <p className="text-[11px] text-[#6e6e73]">Tambahan / Putaran</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
-                        {formatRupiah(detailModal.item.rawDetail.contract.extra_revision_price)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 8 Butir Kontrak */}
-                  <div
-                    className={`overflow-hidden rounded-xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.contract.accentBorderClass}`}
-                  >
-                    <div
-                      className={`flex items-center justify-between gap-2 border-b border-[#e5e5ea] px-4 py-2.5 ${STAGE_ACCENTS.contract.headerTintClass}`}
-                    >
-                      <h3 className="text-xs font-semibold text-[#1d1d1f]">8 Butir Kontrak</h3>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
-                      >
-                        <PenLine size={11} aria-hidden />
-                        {STAGE_ACCENTS.contract.label}
-                      </span>
-                    </div>
-                    <dl className="divide-y divide-[#f0f0f3] p-4 text-xs">
-                      {SCOPE_LABELS.map((item) => (
-                        <div key={item.key} className="py-2 first:pt-0 last:pb-0">
-                          <dt className="font-medium text-[#6e6e73]">{item.label}</dt>
-                          <dd className="mt-0.5 text-[#1d1d1f]">
-                            {detailModal.item!.rawDetail!.contract.scope[item.key]}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-
-                  {/* Milestone & Tagihan */}
-                  {(() => {
-                    const modalHasInvoices = (detailModal.item.rawDetail.milestones ?? []).some(
-                      (m) => m.invoices.length > 0,
-                    );
-                    const modalBillingTone = getBillingStageTone(
-                      !modalHasInvoices
-                        ? "none"
-                        : detailModal.item.unpaidAmount === 0
-                        ? "paid"
-                        : "unpaid",
-                    );
-                    return (
-                  <div
-                    className={`rounded-xl border border-[#e5e5ea] bg-white p-4 ${
-                      modalHasInvoices ? modalBillingTone.accentBorderClass : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-semibold text-[#1d1d1f]">
-                        Milestone & Tagihan
-                      </h3>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${modalBillingTone.badgeClass}`}
-                      >
-                        {STAGE_ACCENTS.billing.label} · {modalBillingTone.statusLabel}
-                      </span>
-                    </div>
-                    <div className="mt-3 space-y-2">
-                      {(detailModal.item.rawDetail.milestones ?? []).length > 0 ? (
-                        detailModal.item.rawDetail.milestones!.map((ms) => {
-                          const msMeta = MILESTONE_STATUS_META[ms.status];
-                          return (
-                            <div
-                              key={ms.id}
-                              className="rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] p-3 text-xs"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-[#1d1d1f]">
-                                  {ms.title} ({ms.percent}%)
-                                </span>
-                                <span
-                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${msMeta.toneClass}`}
-                                >
-                                  {msMeta.label}
-                                </span>
-                              </div>
-                              {ms.invoices.length > 0 && (
-                                <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {ms.invoices.map((inv) => (
-                                    <span
-                                      key={inv.id}
-                                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-                                        inv.status === "paid"
-                                          ? "bg-verified-green-bg text-verified-green-text"
-                                          : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
-                                      }`}
-                                    >
-                                      {formatRupiah(inv.amount)} ·{" "}
-                                      {inv.status === "paid" ? "Lunas" : "Belum lunas"}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })
-                      ) : (
-                        detailModal.item.rawDetail.contract.milestones.map((plan, idx) => (
-                          <div
-                            key={`${plan.title}-${idx}`}
-                            className="flex items-center justify-between rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] p-3 text-xs"
-                          >
-                            <span className="font-medium text-[#1d1d1f]">{plan.title}</span>
-                            <span className="tabular-nums text-[#6e6e73]">{plan.percent}%</span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                    );
-                  })()}
-                </>
-              ) : null}
-
-              <div className="rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] p-3.5 text-xs text-[#6e6e73]">
-                Penyuntingan Kontrak penuh, kirim Kontrak ke Klien, dan unggah file Milestone akan
-                hadir pada halaman proyek Freelancer (<code className="text-[#1d1d1f]">/projects/[id]</code>).
-              </div>
-            </div>
           </div>
         </div>
       )}
