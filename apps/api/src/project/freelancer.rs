@@ -48,7 +48,7 @@ pub async fn create(
     user: CurrentUser,
     JsonBody(mut b): JsonBody<CreateBody>,
 ) -> Result<(StatusCode, Json<CreatedProjectView>), ApiError> {
-    if user.role != "freelancer" {
+    if user.role.as_deref() != Some("freelancer") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Freelancer yang bisa membuat proyek.",
@@ -177,7 +177,7 @@ pub async fn list(
 ) -> Result<Json<Vec<ProjectListItem>>, ApiError> {
     // shortcut: satu snapshot per proyek (N+1); cukup untuk puluhan proyek, ganti ke query gabungan bila lambat.
     let mut items = Vec::new();
-    if user.role == "freelancer" {
+    if user.role.as_deref() == Some("freelancer") {
         let ids = sqlx::query_scalar!(
             "SELECT id FROM projects WHERE freelancer_id = $1 ORDER BY id DESC",
             user.id,
