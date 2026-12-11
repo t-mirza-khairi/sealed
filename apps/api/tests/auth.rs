@@ -44,25 +44,125 @@ async fn register_sets_session_cookie_that_opens_me() {
 }
 
 #[tokio::test]
-async fn register_defaults_role_to_freelancer_when_omitted() {
+async fn register_without_role_creates_account_without_role() {
     let app = common::app().await;
-    let email = common::unique_email();
-    let res = app
+    let res = register_without_role(&app).await;
+    assert_eq!(res.status, 201, "{}", res.body);
+    assert!(res.body["role"].is_null(), "{}", res.body);
+    let me = app
+        .send("GET", "/api/auth/me", None, Some(&res.cookie()))
+        .await;
+    assert_eq!(me.status, 200);
+    assert!(me.body["role"].is_null(), "{}", me.body);
+}
+
+#[tokio::test]
+async fn role_can_be_chosen_once() {
+    let app = common::app().await;
+    let no_session = app
         .send(
             "POST",
-            "/api/auth/register",
-            Some(json!({
-                "full_name": "Raka Pratama",
-                "email": email,
-                "phone": "081234567890",
-                "password": "secret-123",
-                "password_confirmation": "secret-123"
-            })),
+            "/api/auth/role",
+            Some(json!({ "role": "client" })),
             None,
         )
         .await;
-    assert_eq!(res.status, 201, "{}", res.body);
-    assert_eq!(res.body["role"], "freelancer");
+    assert_eq!(no_session.status, 401);
+
+    let cookie = register_without_role(&app).await.cookie();
+    for bad in [json!({ "role": "admin" }), json!({ "role": "" }), json!({})] {
+        let res = app
+            .send("POST", "/api/auth/role", Some(bad.clone()), Some(&cookie))
+            .await;
+        assert_eq!(res.status, 400, "{bad}");
+    }
+
+    let chosen = app
+        .send(
+            "POST",
+            "/api/auth/role",
+            Some(json!({ "role": "client" })),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(chosen.status, 200, "{}", chosen.body);
+    assert_eq!(chosen.body["role"], "client");
+    assert_eq!(chosen.body["full_name"], "Raka Pratama");
+
+    let again = app
+        .send(
+            "POST",
+            "/api/auth/role",
+            Some(json!({ "role": "freelancer" })),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(again.status, 409);
+    assert_eq!(again.body["message"], "Peran sudah dipilih.");
+
+    let me = app.send("GET", "/api/auth/me", None, Some(&cookie)).await;
+    assert_eq!(me.body["role"], "client");
+}
+
+#[tokio::test]
+async fn account_without_role_cannot_post_brief_or_offer() {
+    let app = common::app().await;
+    let brief = json!({
+        "category": "graphic_design",
+        "title": "Logo untuk kedai Kopi Senja",
+        "description": "Butuh logo baru untuk kedai kopi kecil di Malang. Nuansa hangat, ada unsur biji kopi.",
+        "budget": 1_500_000,
+        "deadline": "2026-12-20",
+        "city": "Malang",
+    });
+    app.llm.set(Some(
+        json!({ "is_ghostwriting": false, "ghostwriting_reason": null, "missing_items": [] })
+            .to_string(),
+    ));
+    let client = register(&app, &common::unique_email()).await.cookie();
+    let open = app
+        .send("POST", "/api/briefs", Some(brief.clone()), Some(&client))
+        .await;
+    assert_eq!(open.status, 201, "{}", open.body);
+    let brief_id = open.body["id"].as_i64().unwrap();
+
+    let no_role = register_without_role(&app).await.cookie();
+    let post = app
+        .send("POST", "/api/briefs", Some(brief), Some(&no_role))
+        .await;
+    assert_eq!(post.status, 403, "{}", post.body);
+    let offer = app
+        .send(
+            "POST",
+            &format!("/api/briefs/{brief_id}/offers"),
+            Some(json!({
+                "price": 1_250_000,
+                "duration_days": 5,
+                "revision_quota": 3,
+                "extra_revision_price": 75_000,
+                "note": "Siap kerjakan 3 konsep awal logo.",
+                "portfolio_url": "https://portofolio.contoh.id/kopi-senja"
+            })),
+            Some(&no_role),
+        )
+        .await;
+    assert_eq!(offer.status, 403, "{}", offer.body);
+}
+
+async fn register_without_role(app: &common::TestApp) -> common::TestResponse {
+    app.send(
+        "POST",
+        "/api/auth/register",
+        Some(json!({
+            "full_name": "Raka Pratama",
+            "email": common::unique_email(),
+            "phone": "081234567890",
+            "password": "secret-123",
+            "password_confirmation": "secret-123"
+        })),
+        None,
+    )
+    .await
 }
 
 async fn register(app: &common::TestApp, email: &str) -> common::TestResponse {
@@ -397,7 +497,7 @@ async fn google_callback_creates_new_user_sets_session_and_rejects_password_logi
     assert_eq!(me.body["full_name"], "Sari Wijaya");
     assert_eq!(me.body["email"], email);
     assert_eq!(me.body["phone"], "");
-    assert_eq!(me.body["role"], "freelancer");
+    assert!(me.body["role"].is_null(), "{}", me.body);
 
     // Akun Google tanpa password tidak boleh bisa masuk via email+password (termasuk string kosong).
     for pw in ["", "anything-123"] {
