@@ -324,3 +324,102 @@
     top: 24px;
   }
 }
+
+/* Kartu Kontrak Freelancer: lembar kertas bertint biru tipis dengan pulau isian putih. */
+.contract-sheet {
+  --contract-sheet-bg: color-mix(in oklab, var(--stage-contract-tint) 50%, #ffffff);
+  --contract-sheet-border: color-mix(in oklab, #bfd2eb 50%, #d2d2d7);
+  --contract-sheet-muted: color-mix(in oklab, #3c5273 50%, #57575c);
+  --contract-sheet-ink: color-mix(in oklab, var(--stage-contract-accent) 50%, #1d1d1f);
+  background: var(--contract-sheet-bg);
+  border-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-header {
+  border-bottom-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-title,
+.contract-sheet-section-heading {
+  color: var(--contract-sheet-ink);
+}
+
+.contract-sheet-muted {
+  color: var(--contract-sheet-muted);
+}
+
+.contract-sheet-island,
+.contract-sheet-textarea {
+  background: #ffffff;
+  border-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-footer {
+  background: color-mix(in oklab, var(--contract-sheet-bg) 94%, transparent);
+  border-top-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-badge {
+  background: #ffffff;
+  color: var(--contract-sheet-ink);
+  border-color: var(--contract-sheet-border);
+}
+
+/* 3 kelompok butir dapat dilipat untuk 8 Butir Scope di Kartu Kontrak. */
+.contract-scope {
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+.contract-scope-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.contract-scope-group {
+  border-radius: 12px;
+  border: 1px solid var(--contract-sheet-border, #d2d2d7);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.contract-scope-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.contract-scope-summary::-webkit-details-marker {
+  display: none;
+}
+
+.contract-scope-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #f0f0f3;
+}
+
+.contract-scope-field {
+  resize: none;
+  border-color: #d8dce3;
+  background: #fafbfc;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.contract-scope-field:hover {
+  border-color: #b4bfd0;
+}
+
+.contract-scope-field:focus {
+  background: #ffffff;
+  border-color: #158477;
+}

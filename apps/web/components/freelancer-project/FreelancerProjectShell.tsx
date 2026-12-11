@@ -364,454 +364,468 @@ export function FreelancerProjectShell({
             aria-labelledby="freelancer-contract-heading"
             className="lg:sticky lg:top-6"
           >
-            <div
-              className={`rounded-2xl border border-[#d2d2d7] bg-white p-6 shadow-[0_12px_32px_-16px_rgba(29,29,31,0.12)] ${STAGE_ACCENTS.contract.accentBorderClass}`}
-            >
-              <div className="flex items-start justify-between gap-3 border-b border-[#e5e5ea] pb-4">
-                <div className="flex items-center gap-2.5">
-                  <LogoMark className="h-6 w-auto text-[#1d1d1f]" />
-                  <div>
-                    <h2
-                id="freelancer-contract-heading"
-
-                      className="text-sm font-bold tracking-tight text-[#1d1d1f]"
-                    >
-                      KONTRAK
-                    </h2>
-                    <p className="text-xs text-[#6e6e73]">
-                      8 Butir Kesepakatan Awal
-                    </p>
-                  </div>
-                </div>
-
-                {viewMode.isLocked ? (
-                  <div className="-rotate-3 rounded border-2 border-dashed border-[#0051a8] px-2.5 py-1 text-[11px] font-bold tracking-widest text-[#0051a8]">
-                    TERKUNCI
-                  </div>
-                ) : (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
-                  >
-                    8 Butir
-                  </span>
-                )}
-              </div>
-
-              {/* Harga, Kuota Putaran, Putaran Tambahan */}
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
-                <div className="col-span-2 border-b border-[#e5e5ea] pb-3">
-                  <label
-                    htmlFor="contract-price"
-                    className="block text-[11px] font-medium text-[#6e6e73]"
-                  >
-                    Harga proyek (Rp)
-                  </label>
-                  {viewMode.isEditable ? (
-                    <>
-                      <input
-                        id="contract-price"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={Number.isFinite(form.price) ? form.price : ""}
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            price:
-                              e.target.value === ""
-                                ? Number.NaN
-                                : Math.trunc(Number(e.target.value)),
-                          }))
-                        }
-                        aria-invalid={Boolean(fieldErrors.price)}
-                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                      />
-                      {fieldErrors.price && (
-                        <p className="mt-1 text-[11px] text-[#b91c1c]">
-                          {fieldErrors.price}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="mt-1 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f]">
-                      {formatRupiah(contract.price)}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="contract-revision-quota"
-                    className="block text-[11px] font-medium text-[#6e6e73]"
-                  >
-                    Kuota Putaran
-                  </label>
-                  {viewMode.isEditable ? (
-                    <>
-                      <input
-                        id="contract-revision-quota"
-                        type="number"
-                        min={0}
-                        max={100}
-                        step={1}
-                        value={
-                          Number.isFinite(form.revision_quota)
-                            ? form.revision_quota
-                            : ""
-                        }
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            revision_quota:
-                              e.target.value === ""
-                                ? Number.NaN
-                                : Math.trunc(Number(e.target.value)),
-                          }))
-                        }
-                        aria-invalid={Boolean(fieldErrors.revision_quota)}
-                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                      />
-                      {fieldErrors.revision_quota && (
-                        <p className="mt-1 text-[11px] text-[#b91c1c]">
-                          {fieldErrors.revision_quota}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
-                      {contract.revision_quota} Putaran
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="contract-extra-revision-price"
-                    className="block text-[11px] font-medium text-[#6e6e73]"
-                  >
-                    Putaran tambahan (Rp)
-                  </label>
-                  {viewMode.isEditable ? (
-                    <>
-                      <input
-                        id="contract-extra-revision-price"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={
-                          Number.isFinite(form.extra_revision_price)
-                            ? form.extra_revision_price
-                            : ""
-                        }
-                        onChange={(e) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            extra_revision_price:
-                              e.target.value === ""
-                                ? Number.NaN
-                                : Math.trunc(Number(e.target.value)),
-                          }))
-                        }
-                        aria-invalid={Boolean(fieldErrors.extra_revision_price)}
-                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                      />
-                      {fieldErrors.extra_revision_price && (
-                        <p className="mt-1 text-[11px] text-[#b91c1c]">
-                          {fieldErrors.extra_revision_price}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
-                      {formatRupiah(contract.extra_revision_price)}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Rencana Milestone di Kontrak */}
-              <div className="mt-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-xs font-semibold text-[#1d1d1f]">
-                      Rencana Milestone ({viewMode.isEditable ? form.milestones.length : contract.milestones.length})
-                    </h3>
-                    <p className="text-[11px] text-[#6e6e73]">
-                      Milestone terakhir menjadi Milestone final.
-                    </p>
-                  </div>
-
-                  {viewMode.isEditable && (
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
-                        totalMilestonePercent === 100
-                          ? "bg-verified-green-bg text-verified-green-text"
-                          : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
-                      }`}
-                    >
-                      Total {totalMilestonePercent}%
-                    </span>
-                  )}
-                </div>
-
-                {viewMode.isEditable ? (
-                  <div className="mt-3 space-y-2.5">
-                    {form.milestones.map((ms, idx) => {
-                      const itemErr = fieldErrors.milestoneItems?.[idx];
-                      const estAmount =
-                        Number.isFinite(form.price) &&
-                        Number.isFinite(ms.percent)
-                          ? Math.floor((form.price * ms.percent) / 100)
-                          : 0;
-                      return (
-                        <div
-                          key={idx}
-                          className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                <div className="contract-sheet rounded-2xl border border-[#d2d2d7] bg-white p-6">
+                  <div className="contract-sheet-header flex items-start justify-between gap-3 border-b border-[#e5e5ea] pb-4">
+                    <div className="flex items-center gap-2.5">
+                      <LogoMark className="h-6 w-auto text-[#1d1d1f]" />
+                      <div>
+                        <h2
+                          id="freelancer-contract-heading"
+                          className="contract-sheet-title text-sm font-bold tracking-tight text-[#1d1d1f]"
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
-                              {idx + 1}
-                            </span>
-                            <input
-                              type="text"
-                              value={ms.title}
-                              onChange={(e) =>
-                                updateMilestone(idx, { title: e.target.value })
-                              }
-                              aria-label={`Judul Milestone ${idx + 1}`}
-                              placeholder="Mis. Konsep awal"
-                              className="min-w-0 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                            />
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                min={1}
-                                max={100}
-                                step={1}
-                                value={
-                                  Number.isFinite(ms.percent) ? ms.percent : ""
-                                }
-                                onChange={(e) =>
-                                  updateMilestone(idx, {
-                                    percent:
-                                      e.target.value === ""
-                                        ? Number.NaN
-                                        : Math.trunc(Number(e.target.value)),
-                                  })
-                                }
-                                aria-label={`Persentase Milestone ${idx + 1}`}
-                                className="w-16 rounded-lg border border-[#d2d2d7] bg-white px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                              />
-                              <span className="text-xs text-[#6e6e73]">%</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeMilestone(idx)}
-                              disabled={
-                                form.milestones.length <= MIN_MILESTONES
-                              }
-                              aria-label={`Hapus Milestone ${idx + 1}`}
-                              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] bg-white text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-35"
-                            >
-                              <Trash2 size={13} aria-hidden />
-                            </button>
-                          </div>
-                          <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#6e6e73]">
-                            <span>
-                              {idx === form.milestones.length - 1
-                                ? "Milestone final"
-                                : "Milestone antara"}
-                            </span>
-                            <span className="tabular-nums">
-                              Estimasi Tagihan {formatRupiah(estAmount)}
-                            </span>
-                          </div>
-                          {itemErr && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
-                              {itemErr}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    {(fieldErrors.milestonesCount ||
-                      fieldErrors.milestonesTotal) && (
-                      <p className="text-[11px] font-medium text-[#b91c1c]">
-                        {fieldErrors.milestonesCount ??
-                          fieldErrors.milestonesTotal}
-                      </p>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={addMilestone}
-                      disabled={form.milestones.length >= MAX_MILESTONES}
-                      className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <Plus size={14} aria-hidden />
-                      Tambah Milestone ({form.milestones.length}/{MAX_MILESTONES})
-                    </button>
-                  </div>
-                ) : (
-                  <ol className="mt-3 space-y-2">
-                    {contract.milestones.map((ms, idx) => (
-                      <li
-                        key={`${ms.title}-${idx}`}
-                        className="flex items-center justify-between rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-[#1d1d1f]">
-                          {idx + 1}. {ms.title}
-                        </span>
-                        <span className="tabular-nums text-[#6e6e73]">
-                          {ms.percent}% ·{" "}
-                          {formatRupiah(
-                            Math.floor((contract.price * ms.percent) / 100),
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-
-              {/* 8 Butir Scope */}
-              <div className="mt-5 space-y-3 border-t border-[#e5e5ea] pt-4">
-                <h3 className="text-xs font-semibold tracking-wide text-[#48484d] uppercase">
-                  8 Butir Scope
-                </h3>
-                {viewMode.isEditable ? (
-                  <div className="space-y-3">
-                    {SCOPE_LABELS.map((item) => {
-                      const val = form.scope[item.key] ?? "";
-                      const charCount = [...val].length;
-                      const err = fieldErrors.scope?.[item.key];
-                      const inputId = `scope-${item.key}`;
-                      return (
-                        <div key={item.key}>
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor={inputId}
-                              className="text-xs font-semibold text-[#1d1d1f]"
-                            >
-                              {item.label}
-                            </label>
-                            <span
-                              className={`font-mono text-[10px] tabular-nums ${
-                                charCount > MAX_SCOPE_CHARS
-                                  ? "font-semibold text-[#b91c1c]"
-                                  : "text-[#6e6e73]"
-                              }`}
-                            >
-                              {charCount}/{MAX_SCOPE_CHARS}
-                            </span>
-                          </div>
-                          <textarea
-                            id={inputId}
-                            rows={2}
-                            value={val}
-                            onChange={(e) =>
-                              updateScope(item.key, e.target.value)
-                            }
-                            aria-invalid={Boolean(err)}
-                            className="mt-1 min-h-9 w-full resize-y field-sizing-content rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 py-2 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                          />
-                          {err && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
-                              {err}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <dl className="divide-y divide-[#f0f0f3] text-xs">
-                    {SCOPE_LABELS.map((item) => (
-                      <div
-                        key={item.key}
-                        className="py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <dt className="font-semibold text-[#1d1d1f]">
-                          {item.label}
-                        </dt>
-                        <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-[#48484d]">
-                          {contract.scope[item.key] || "-"}
-                        </dd>
+                          KONTRAK
+                        </h2>
+                        <p className="contract-sheet-muted text-xs text-[#6e6e73]">
+                          8 Butir Kesepakatan Awal
+                        </p>
                       </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
+                    </div>
 
-              {/* Aksi Kontrak & Status Persetujuan */}
-              <div className="sticky bottom-0 z-[1] -mx-6 -mb-6 mt-5 rounded-b-2xl border-t border-[#e5e5ea] bg-white/95 px-6 py-4 backdrop-blur-md">
-                {viewMode.isLocked && (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-xs">
-                    <div>
-                      <p className="font-semibold text-[#0051a8]">
-                        Disetujui oleh {contract.approved_name ?? project.client_name}
-                      </p>
-                      {contract.approved_at && (
-                        <p className="mt-0.5 text-[#48484d]">
-                          {formatWibTimestamp(contract.approved_at)}
+                    {viewMode.isLocked ? (
+                      <div className="-rotate-3 rounded border-2 border-dashed border-[#0051a8] px-2.5 py-1 text-[11px] font-bold tracking-widest text-[#0051a8]">
+                        TERKUNCI
+                      </div>
+                    ) : (
+                      <span className="contract-sheet-badge rounded-full border px-2.5 py-0.5 text-[11px] font-medium">
+                        8 Butir
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="contract-sheet-island mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                    <div className="col-span-2 border-b border-[#e5e5ea] pb-3">
+                      <label
+                        htmlFor="contract-price"
+                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                      >
+                        Harga proyek (Rp)
+                      </label>
+                      {viewMode.isEditable ? (
+                        <>
+                          <input
+                            id="contract-price"
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={Number.isFinite(form.price) ? form.price : ""}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                price:
+                                  e.target.value === ""
+                                    ? Number.NaN
+                                    : Math.trunc(Number(e.target.value)),
+                              }))
+                            }
+                            aria-invalid={Boolean(fieldErrors.price)}
+                            className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          />
+                          {fieldErrors.price && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {fieldErrors.price}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="mt-1 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f]">
+                          {formatRupiah(contract.price)}
                         </p>
                       )}
                     </div>
-                    <ShieldCheck
-                      size={20}
-                      className="shrink-0 text-[#0051a8]"
-                      aria-hidden
-                    />
-                  </div>
-                )}
 
-                {viewMode.canWithdraw && (
-                  <div className="space-y-3">
-                    <p className="text-xs leading-relaxed text-[#6e6e73]">
-                      Kontrak sedang ditinjau Klien dan tampil hanya-baca. Tarik
-                      kembali ke draft bila perlu diubah sebelum Klien setuju.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleWithdrawContract()}
-                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <RotateCcw size={14} aria-hidden />
-                      {busyAction === "withdraw"
-                        ? "Menarik kembali..."
-                        : "Tarik kembali"}
-                    </button>
-                  </div>
-                )}
+                    <div>
+                      <label
+                        htmlFor="contract-revision-quota"
+                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                      >
+                        Kuota Putaran
+                      </label>
+                      {viewMode.isEditable ? (
+                        <>
+                          <input
+                            id="contract-revision-quota"
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={
+                              Number.isFinite(form.revision_quota)
+                                ? form.revision_quota
+                                : ""
+                            }
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                revision_quota:
+                                  e.target.value === ""
+                                    ? Number.NaN
+                                    : Math.trunc(Number(e.target.value)),
+                              }))
+                            }
+                            aria-invalid={Boolean(fieldErrors.revision_quota)}
+                            className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          />
+                          {fieldErrors.revision_quota && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {fieldErrors.revision_quota}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                          {contract.revision_quota} Putaran
+                        </p>
+                      )}
+                    </div>
 
-                {viewMode.isEditable && (
-                  <div className="flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleSaveDraft()}
-                      className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Save size={14} aria-hidden />
-                      {busyAction === "save" ? "Menyimpan..." : "Simpan draft"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleSendContract()}
-                      className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Send size={14} aria-hidden />
-                      {busyAction === "send"
-                        ? "Mengirim..."
-                        : "Kirim kontrak"}
-                    </button>
+                    <div>
+                      <label
+                        htmlFor="contract-extra-revision-price"
+                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                      >
+                        Putaran tambahan (Rp)
+                      </label>
+                      {viewMode.isEditable ? (
+                        <>
+                          <input
+                            id="contract-extra-revision-price"
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={
+                              Number.isFinite(form.extra_revision_price)
+                                ? form.extra_revision_price
+                                : ""
+                            }
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                extra_revision_price:
+                                  e.target.value === ""
+                                    ? Number.NaN
+                                    : Math.trunc(Number(e.target.value)),
+                              }))
+                            }
+                            aria-invalid={Boolean(fieldErrors.extra_revision_price)}
+                            className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          />
+                          {fieldErrors.extra_revision_price && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {fieldErrors.extra_revision_price}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                          {formatRupiah(contract.extra_revision_price)}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            </div>
+
+                  <div className="mt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="contract-sheet-section-heading text-xs font-semibold text-[#1d1d1f]">
+                          Rencana Milestone ({viewMode.isEditable ? form.milestones.length : contract.milestones.length})
+                        </h3>
+                        <p className="contract-sheet-muted text-[11px] text-[#6e6e73]">
+                          Milestone terakhir menjadi Milestone final.
+                        </p>
+                      </div>
+
+                      {viewMode.isEditable && (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            totalMilestonePercent === 100
+                              ? "bg-verified-green-bg text-verified-green-text"
+                              : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                          }`}
+                        >
+                          Total {totalMilestonePercent}%
+                        </span>
+                      )}
+                    </div>
+
+                    {viewMode.isEditable ? (
+                      <div className="mt-3 space-y-2.5">
+                        {form.milestones.map((ms, idx) => {
+                          const itemErr = fieldErrors.milestoneItems?.[idx];
+                          const estAmount =
+                            Number.isFinite(form.price) &&
+                            Number.isFinite(ms.percent)
+                              ? Math.floor((form.price * ms.percent) / 100)
+                              : 0;
+                          return (
+                            <div
+                              key={idx}
+                              className="contract-sheet-island rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                            >
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
+                                  {idx + 1}
+                                </span>
+                                <input
+                                  type="text"
+                                  value={ms.title}
+                                  onChange={(e) =>
+                                    updateMilestone(idx, { title: e.target.value })
+                                  }
+                                  aria-label={`Judul Milestone ${idx + 1}`}
+                                  placeholder="Mis. Konsep awal"
+                                  className="min-w-0 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                                />
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={100}
+                                    step={1}
+                                    value={
+                                      Number.isFinite(ms.percent) ? ms.percent : ""
+                                    }
+                                    onChange={(e) =>
+                                      updateMilestone(idx, {
+                                        percent:
+                                          e.target.value === ""
+                                            ? Number.NaN
+                                            : Math.trunc(Number(e.target.value)),
+                                      })
+                                    }
+                                    aria-label={`Persentase Milestone ${idx + 1}`}
+                                    className="w-16 rounded-lg border border-[#d2d2d7] bg-white px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                                  />
+                                  <span className="contract-sheet-muted text-xs text-[#6e6e73]">%</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeMilestone(idx)}
+                                  disabled={
+                                    form.milestones.length <= MIN_MILESTONES
+                                  }
+                                  aria-label={`Hapus Milestone ${idx + 1}`}
+                                  className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] bg-white text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-35"
+                                >
+                                  <Trash2 size={13} aria-hidden />
+                                </button>
+                              </div>
+                              <div className="contract-sheet-muted mt-1.5 flex items-center justify-between text-[11px] text-[#6e6e73]">
+                                <span>
+                                  {idx === form.milestones.length - 1
+                                    ? "Milestone final"
+                                    : "Milestone antara"}
+                                </span>
+                                <span className="tabular-nums">
+                                  Estimasi Tagihan {formatRupiah(estAmount)}
+                                </span>
+                              </div>
+                              {itemErr && (
+                                <p className="mt-1 text-[11px] text-[#b91c1c]">
+                                  {itemErr}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {(fieldErrors.milestonesCount ||
+                          fieldErrors.milestonesTotal) && (
+                          <p className="text-[11px] font-medium text-[#b91c1c]">
+                            {fieldErrors.milestonesCount ??
+                              fieldErrors.milestonesTotal}
+                          </p>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={addMilestone}
+                          disabled={form.milestones.length >= MAX_MILESTONES}
+                          className="contract-sheet-island inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <Plus size={14} aria-hidden />
+                          Tambah Milestone ({form.milestones.length}/{MAX_MILESTONES})
+                        </button>
+                      </div>
+                    ) : (
+                      <ol className="mt-3 space-y-2">
+                        {contract.milestones.map((ms, idx) => (
+                          <li
+                            key={`${ms.title}-${idx}`}
+                            className="contract-sheet-island flex items-center justify-between rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] px-3 py-2 text-xs"
+                          >
+                            <span className="font-medium text-[#1d1d1f]">
+                              {idx + 1}. {ms.title}
+                            </span>
+                            <span className="contract-sheet-muted tabular-nums text-[#6e6e73]">
+                              {ms.percent}% ·{" "}
+                              {formatRupiah(
+                                Math.floor((contract.price * ms.percent) / 100),
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+
+                  <div className="contract-scope border-t border-[#e5e5ea]">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <h3 className="contract-sheet-section-heading text-xs font-semibold tracking-wide text-[#48484d] uppercase">
+                            8 Butir Scope
+                          </h3>
+                          <span className="contract-sheet-muted text-[11px]">
+                            3 bagian dapat dilipat
+                          </span>
+                        </div>
+                        <div className="contract-scope-groups">
+                          {[
+                            { title: "Hasil & Format", range: "1–3", items: SCOPE_LABELS.slice(0, 3) },
+                            { title: "Putaran, Pembayaran & Tenggat", range: "4–6", items: SCOPE_LABELS.slice(3, 6) },
+                            { title: "Batasan & Hak Pakai", range: "7–8", items: SCOPE_LABELS.slice(6, 8) },
+                          ].map((group) => (
+                            <details key={group.title} open className="contract-scope-group">
+                              <summary className="contract-scope-summary">
+                                <span className="text-xs font-semibold text-[#1d1d1f]">
+                                  {group.title}
+                                </span>
+                                <span className="contract-sheet-muted font-mono text-[11px] tabular-nums">
+                                  Butir {group.range}
+                                </span>
+                              </summary>
+                              {viewMode.isEditable ? (
+                                <div className="contract-scope-body">
+                                  {group.items.map((item) => {
+                                    const val = form.scope[item.key] ?? "";
+                                    const charCount = [...val].length;
+                                    const err = fieldErrors.scope?.[item.key];
+                                    const inputId = `scope-${item.key}`;
+                                    return (
+                                      <div key={item.key}>
+                                        <div className="flex items-center justify-between gap-2">
+                                          <label
+                                            htmlFor={inputId}
+                                            className="text-xs font-semibold text-[#1d1d1f]"
+                                          >
+                                            {item.label}
+                                          </label>
+                                          <span
+                                            className={`contract-sheet-muted font-mono text-[10px] tabular-nums ${
+                                              charCount > MAX_SCOPE_CHARS
+                                                ? "font-semibold text-[#b91c1c]"
+                                                : "text-[#6e6e73]"
+                                            }`}
+                                          >
+                                            {charCount}/{MAX_SCOPE_CHARS}
+                                          </span>
+                                        </div>
+                                        <textarea
+                                          id={inputId}
+                                          rows={1}
+                                          value={val}
+                                          onChange={(e) =>
+                                            updateScope(item.key, e.target.value)
+                                          }
+                                          aria-invalid={Boolean(err)}
+                                          className="contract-scope-field mt-1 min-h-8 w-full resize-none field-sizing-content rounded-lg border border-[#d8dce3] bg-[#fafbfc] px-2.5 py-1.5 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                                        />
+                                        {err && (
+                                          <p className="mt-1 text-[11px] text-[#b91c1c]">
+                                            {err}
+                                          </p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <dl className="contract-scope-body divide-y divide-[#f0f0f3] text-xs">
+                                  {group.items.map((item) => (
+                                    <div
+                                      key={item.key}
+                                      className="pt-2 first:pt-0"
+                                    >
+                                      <dt className="font-semibold text-[#1d1d1f]">
+                                        {item.label}
+                                      </dt>
+                                      <dd className="contract-sheet-muted mt-0.5 whitespace-pre-wrap leading-relaxed text-[#48484d]">
+                                        {contract.scope[item.key] || "-"}
+                                      </dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              )}
+                            </details>
+                          ))}
+                        </div>
+                      </div>
+
+                  <div className="contract-sheet-footer sticky bottom-0 z-[1] -mx-6 -mb-6 mt-5 rounded-b-2xl border-t border-[#e5e5ea] bg-white/95 px-6 py-4 backdrop-blur-md">
+                    {viewMode.isLocked && (
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-xs">
+                        <div>
+                          <p className="font-semibold text-[#0051a8]">
+                            Disetujui oleh {contract.approved_name ?? project.client_name}
+                          </p>
+                          {contract.approved_at && (
+                            <p className="mt-0.5 text-[#48484d]">
+                              {formatWibTimestamp(contract.approved_at)}
+                            </p>
+                          )}
+                        </div>
+                        <ShieldCheck
+                          size={20}
+                          className="shrink-0 text-[#0051a8]"
+                          aria-hidden
+                        />
+                      </div>
+                    )}
+
+                    {viewMode.canWithdraw && (
+                      <div className="space-y-3">
+                        <p className="contract-sheet-muted text-xs leading-relaxed text-[#6e6e73]">
+                          Kontrak sedang ditinjau Klien dan tampil hanya-baca. Tarik
+                          kembali ke draft bila perlu diubah sebelum Klien setuju.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleWithdrawContract()}
+                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <RotateCcw size={14} aria-hidden />
+                          {busyAction === "withdraw"
+                            ? "Menarik kembali..."
+                            : "Tarik kembali"}
+                        </button>
+                      </div>
+                    )}
+
+                    {viewMode.isEditable && (
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleSaveDraft()}
+                          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Save size={14} aria-hidden />
+                          {busyAction === "save" ? "Menyimpan..." : "Simpan draft"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleSendContract()}
+                          className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Send size={14} aria-hidden />
+                          {busyAction === "send"
+                            ? "Mengirim..."
+                            : "Kirim kontrak"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
           </section>
 
           {/* Kolom Kanan: Link Klien & Ringkasan Milestone */}
