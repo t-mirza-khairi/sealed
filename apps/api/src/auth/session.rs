@@ -21,7 +21,8 @@ pub struct CurrentUser {
     pub full_name: String,
     pub email: String,
     pub phone: String,
-    pub role: String,
+    /// `None` sampai pengguna memilih Peran lewat `POST /api/auth/role`.
+    pub role: Option<String>,
 }
 
 impl FromRequestParts<AppState> for CurrentUser {

@@ -8,6 +8,8 @@ import type { Category, DashboardBriefItem } from "../dashboard/types";
 import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
+  formatBudgetPreview,
+  formatDeadlineDistance,
   formatMissingChecklistSummary,
   normalizeBriefApiToItem,
   validateBriefInput,
@@ -21,6 +23,11 @@ type CreateBriefModalProps = {
   onClose: () => void;
   onCreated: (item: DashboardBriefItem) => void;
 };
+
+const LABEL_CLASS = "block text-[13px] font-medium text-[#1d1d1f]";
+const GROUP_LEGEND_CLASS =
+  "mb-3 text-[16px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#1d1d1f]";
+const ERROR_CLASS = "mt-1 text-xs text-[#b91c1c]";
 
 const FIELD_CLASS =
   "mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]";
@@ -40,6 +47,8 @@ export function CreateBriefModal({
   const [budget, setBudget] = useState("1500000");
   const [deadline, setDeadline] = useState("");
   const [city, setCity] = useState("");
+  // Re-read on focus so the Tenggat readout does not go stale while the form stays open.
+  const [now, setNow] = useState(() => new Date());
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [missingItems, setMissingItems] = useState<ScopeMissingItemKey[]>([]);
@@ -101,7 +110,7 @@ export function CreateBriefModal({
       budget,
       deadline,
       city,
-    });
+    }, new Date());
     if (!validation.ok) {
       setFieldErrors(validation.fieldErrors);
       setFormError(validation.message);
@@ -163,6 +172,8 @@ export function CreateBriefModal({
   }
 
   const hasChecklist = missingItems.length > 0;
+  const budgetPreview = formatBudgetPreview(budget);
+  const deadlineDistance = formatDeadlineDistance(deadline, now);
 
   return (
     <div
@@ -173,15 +184,15 @@ export function CreateBriefModal({
       onClick={() => !submitting && handleClose()}
     >
       <div
-        className="max-h-[92svh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#d2d2d7] bg-white p-6"
+        className="flex max-h-[92svh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#d2d2d7] bg-white"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#e5e5ea] pb-3.5">
-          <div>
-            <h2 id="brief-create-title" className="text-lg font-semibold text-[#1d1d1f]">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#d5bca3] bg-[#fcf9f5] px-6 py-5">
+          <div className="min-w-0">
+            <h2 id="brief-create-title" className="text-xl font-semibold tracking-tight text-[#1d1d1f]">
               Posting Brief
             </h2>
-            <p className="text-xs text-[#6e6e73]">
+            <p className="mt-1 text-xs leading-relaxed text-[#48484d]">
               Brief diperiksa otomatis dari indikasi joki dan kelengkapan butir Kontrak.
             </p>
           </div>
@@ -190,7 +201,7 @@ export function CreateBriefModal({
             disabled={submitting}
             onClick={handleClose}
             aria-label="Tutup modal"
-            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e1d5c3] bg-white text-[#1d1d1f] hover:bg-[#fbfbfd] disabled:opacity-50"
           >
             <X size={18} aria-hidden />
           </button>
@@ -201,186 +212,195 @@ export function CreateBriefModal({
             e.preventDefault();
             void submitBrief(false);
           }}
-          className="mt-4 space-y-4"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="brief-category" className="block text-xs font-semibold text-[#1d1d1f]">
-                Kategori
-              </label>
-              <select
-                id="brief-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as Category)}
-                className={FIELD_CLASS}
-              >
-                {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.category && (
-                <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.category}</p>
-              )}
-            </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
+            <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+              <legend className={GROUP_LEGEND_CLASS}>Pekerjaan</legend>
+              <div className="grid gap-x-3 gap-y-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                <div>
+                  <label htmlFor="brief-category" className={LABEL_CLASS}>
+                    Kategori
+                  </label>
+                  <select
+                    id="brief-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as Category)}
+                    className={`${FIELD_CLASS} mt-1.5`}
+                  >
+                    {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.category && <p className={ERROR_CLASS}>{fieldErrors.category}</p>}
+                </div>
 
-            <div>
-              <label htmlFor="brief-city" className="block text-xs font-semibold text-[#1d1d1f]">
-                Kota
-              </label>
-              <input
-                id="brief-city"
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Malang"
-                className={FIELD_CLASS}
-              />
-              {fieldErrors.city && (
-                <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.city}</p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="brief-title" className="block text-xs font-semibold text-[#1d1d1f]">
-              Judul Brief
-            </label>
-            <input
-              ref={titleInputRef}
-              id="brief-title"
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Contoh: Logo untuk kedai Kopi Senja"
-              className={FIELD_CLASS}
-            />
-            {fieldErrors.title && (
-              <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.title}</p>
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="brief-budget" className="block text-xs font-semibold text-[#1d1d1f]">
-                Anggaran (Rp)
-              </label>
-              <input
-                id="brief-budget"
-                type="number"
-                min={1}
-                step={1}
-                required
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                className={`${FIELD_CLASS} tabular-nums`}
-              />
-              {fieldErrors.budget && (
-                <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.budget}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="brief-deadline" className="block text-xs font-semibold text-[#1d1d1f]">
-                Tenggat
-              </label>
-              <input
-                id="brief-deadline"
-                type="date"
-                required
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className={FIELD_CLASS}
-              />
-              {fieldErrors.deadline && (
-                <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.deadline}</p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="brief-description" className="block text-xs font-semibold text-[#1d1d1f]">
-              Deskripsi kebutuhan
-            </label>
-            <textarea
-              ref={descriptionRef}
-              id="brief-description"
-              rows={4}
-              required
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Jelaskan kebutuhan, gaya visual, format file yang diharapkan, dan hal yang tidak termasuk."
-              className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] p-3 text-sm leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-            />
-            {fieldErrors.description && (
-              <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.description}</p>
-            )}
-          </div>
-
-          {hasChecklist && (
-            <section
-              aria-live="polite"
-              className="space-y-3 rounded-xl border border-stage-brief-accent/60 bg-stage-brief-tint p-4"
-            >
-              <div className="flex items-start gap-2.5">
-                <Sparkles size={16} className="mt-0.5 shrink-0 text-[#8a5b24]" aria-hidden />
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold text-[#1d1d1f]">
-                    {formatMissingChecklistSummary(missingItems)}
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#48484d]">
-                    Lengkapi deskripsi langsung dari butir di bawah agar Freelancer bisa mengajukan Penawaran lebih akurat, atau tetap posting sekarang.
-                  </p>
-                  {usedFallback && (
-                    <p className="text-[11px] text-[#6e6e73]">
-                      Pemeriksaan AI sedang memakai pengecekan dasar; kamu tetap bisa melengkapi atau memposting Brief.
-                    </p>
-                  )}
+                <div>
+                  <label htmlFor="brief-title" className={LABEL_CLASS}>
+                    Judul Brief
+                  </label>
+                  <input
+                    ref={titleInputRef}
+                    id="brief-title"
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Contoh: Logo untuk kedai Kopi Senja"
+                    className={`${FIELD_CLASS} mt-1.5`}
+                  />
+                  {fieldErrors.title && <p className={ERROR_CLASS}>{fieldErrors.title}</p>}
                 </div>
               </div>
 
-              <ul className="space-y-2">
-                {missingItems.map((key) => {
-                  const meta = MISSING_ITEM_META[key];
-                  return (
-                    <li
-                      key={key}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e5ea] bg-white px-3 py-2"
+              <div className="min-w-0">
+                <label htmlFor="brief-description" className={LABEL_CLASS}>
+                  Deskripsi kebutuhan
+                </label>
+                <textarea
+                  ref={descriptionRef}
+                  id="brief-description"
+                  rows={5}
+                  required
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Jelaskan kebutuhan, gaya visual, format file yang diharapkan, dan hal yang tidak termasuk."
+                  className="mt-1.5 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] p-3 text-sm leading-[1.6] text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                />
+                {fieldErrors.description && <p className={ERROR_CLASS}>{fieldErrors.description}</p>}
+              </div>
+            </fieldset>
+
+            <fieldset className="m-0 min-w-0 border-0 border-t border-[#e5e5ea] p-0 pt-6">
+              <legend className={GROUP_LEGEND_CLASS}>Anggaran dan jadwal</legend>
+              <div className="grid gap-x-3 gap-y-4 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="brief-budget" className={LABEL_CLASS}>
+                    Anggaran (Rp)
+                  </label>
+                  <input
+                    id="brief-budget"
+                    type="number"
+                    min={1}
+                    step={1}
+                    required
+                    value={budget}
+                    onChange={(e) => setBudget(e.target.value)}
+                    className={`${FIELD_CLASS} mt-1.5 tabular-nums`}
+                  />
+                  {budgetPreview && !fieldErrors.budget && (
+                    <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">{budgetPreview}</p>
+                  )}
+                  {fieldErrors.budget && <p className={ERROR_CLASS}>{fieldErrors.budget}</p>}
+                </div>
+
+                <div>
+                  <label htmlFor="brief-deadline" className={LABEL_CLASS}>
+                    Tenggat
+                  </label>
+                  <input
+                    id="brief-deadline"
+                    type="date"
+                    required
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    onFocus={() => setNow(new Date())}
+                    className={`${FIELD_CLASS} mt-1.5`}
+                  />
+                  {deadlineDistance && !fieldErrors.deadline && (
+                    <p
+                      className={`mt-1 text-xs ${
+                        deadlineDistance === "Tanggal sudah lewat" ? "text-[#b91c1c]" : "text-[#6e6e73]"
+                      }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-[#1d1d1f]">{meta.label}</p>
-                        <p className="text-[11px] text-[#6e6e73]">{meta.hint}</p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => handleAddChecklistItem(key)}
-                        className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#d2d2d7] bg-[#fbfbfd] px-2.5 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+                      {deadlineDistance}
+                    </p>
+                  )}
+                  {fieldErrors.deadline && <p className={ERROR_CLASS}>{fieldErrors.deadline}</p>}
+                </div>
+
+                <div>
+                  <label htmlFor="brief-city" className={LABEL_CLASS}>
+                    Kota
+                  </label>
+                  <input
+                    id="brief-city"
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Malang"
+                    className={`${FIELD_CLASS} mt-1.5`}
+                  />
+                  {fieldErrors.city && <p className={ERROR_CLASS}>{fieldErrors.city}</p>}
+                </div>
+              </div>
+            </fieldset>
+
+            {hasChecklist && (
+              <section
+                aria-live="polite"
+                className="space-y-3 rounded-xl border border-stage-brief-accent/60 bg-stage-brief-tint p-4"
+              >
+                <div className="flex items-start gap-2.5">
+                  <Sparkles size={16} className="mt-0.5 shrink-0 text-[#8a5b24]" aria-hidden />
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold text-[#1d1d1f]">
+                      {formatMissingChecklistSummary(missingItems)}
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#48484d]">
+                      Lengkapi deskripsi langsung dari butir di bawah agar Freelancer bisa mengajukan Penawaran lebih akurat, atau tetap posting sekarang.
+                    </p>
+                    {usedFallback && (
+                      <p className="text-[11px] text-[#6e6e73]">
+                        Pemeriksaan AI sedang memakai pengecekan dasar; kamu tetap bisa melengkapi atau memposting Brief.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <ul className="space-y-2">
+                  {missingItems.map((key) => {
+                    const meta = MISSING_ITEM_META[key];
+                    return (
+                      <li
+                        key={key}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e5ea] bg-white px-3 py-2"
                       >
-                        <Plus size={12} aria-hidden />
-                        Tambahkan ke deskripsi
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-[#1d1d1f]">{meta.label}</p>
+                          <p className="text-[11px] text-[#6e6e73]">{meta.hint}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleAddChecklistItem(key)}
+                          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#d2d2d7] bg-[#fbfbfd] px-2.5 text-[11px] font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+                        >
+                          <Plus size={12} aria-hidden />
+                          Tambahkan ke deskripsi
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
 
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-[#b91c1c]/30 bg-[#fef2f2] px-3 py-2 text-xs font-medium text-[#b91c1c]"
-            >
-              <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden />
-              <span>{formError}</span>
-            </div>
-          )}
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[#b91c1c]/30 bg-[#fef2f2] px-3 py-2 text-xs font-medium text-[#b91c1c]"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden />
+                <span>{formError}</span>
+              </div>
+            )}
+          </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-[#e5e5ea] pt-4">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-[#e5e5ea] bg-[#fbfbfd] px-6 py-4">
             <button
               type="button"
               disabled={submitting}

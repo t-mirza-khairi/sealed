@@ -15,7 +15,10 @@ use crate::{
     auth::CurrentUser,
     error::{ApiError, JsonBody},
     milestone::{self, read_upload, UploadQuery},
-    project::{required, snapshot::presign},
+    project::{
+        required,
+        snapshot::{presign, PREVIEW_TTL},
+    },
     token, AppState,
 };
 
@@ -59,7 +62,7 @@ pub struct UpdateBody {
 }
 
 fn freelancer_only(user: &CurrentUser) -> Result<(), ApiError> {
-    if user.role != "freelancer" {
+    if user.role.as_deref() != Some("freelancer") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Freelancer yang punya profil.",
@@ -155,7 +158,7 @@ async fn portfolio(s: &AppState, user_id: i64) -> Result<Vec<PortfolioItemView>,
     let mut items = Vec::with_capacity(rows.len());
     for r in rows {
         let url = match (r.image_key, r.url) {
-            (Some(key), _) => presign(s, &key).await?,
+            (Some(key), _) => presign(s, &key, PREVIEW_TTL, None).await?,
             (None, Some(url)) => url,
             (None, None) => unreachable!("CHECK portfolio_items menjamin salah satu terisi"),
         };
@@ -213,7 +216,7 @@ pub async fn upload_image(
         Json(PortfolioItemView {
             id,
             kind: "image".into(),
-            url: presign(&s, &key).await?,
+            url: presign(&s, &key, PREVIEW_TTL, None).await?,
         }),
     ))
 }

@@ -12,7 +12,13 @@ export type AuthFieldErrors = Partial<Record<keyof AuthFieldValues, string>>;
 
 export type AuthPayload =
   | { email: string; password: string }
-  | { full_name: string; email: string; phone: string; password: string };
+  | {
+      full_name: string;
+      email: string;
+      phone: string;
+      password: string;
+      password_confirmation: string;
+    };
 
 /**
  * Validasi masukan form Masuk dan Daftar sebelum dikirim ke API.
@@ -76,5 +82,6 @@ export function buildAuthPayload(mode: AuthMode, values: AuthFieldValues): AuthP
     email,
     phone: values.phone.trim(),
     password: values.password,
+    password_confirmation: values.confirmPassword,
   };
 }

@@ -37,7 +37,7 @@ Tampilkan `message` apa adanya. Bila body tidak bisa dibaca sebagai JSON (jaring
 ```ts
 type Role = "freelancer" | "client";
 
-type CurrentUser = { id: number; full_name: string; email: string; phone: string; role: Role };
+type CurrentUser = { id: number; full_name: string; email: string; phone: string; role: Role | null };
 
 type Category = "graphic_design" | "illustration" | "product_photo_editing";
 // Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".
@@ -82,7 +82,7 @@ type FileView = {
   name: string;
   kind: "image" | "attachment";
   preview_url?: string; // hanya untuk image; presigned URL berlaku 10 menit
-  locked: boolean; // file asli terkunci; saat ini selalu true
+  locked: boolean; // false setelah Milestone final disetujui dan semua Tagihan proyek lunas
 };
 
 // Milestone yang sedang berjalan, dengan id dan file-nya.
@@ -295,12 +295,15 @@ type SelectOfferResponse = {
 | `POST /api/auth/login` | `{ email, password }` | 200 `CurrentUser`, memasang cookie |
 | `POST /api/auth/logout` | tanpa body | 204, menghapus cookie |
 | `GET /api/auth/me` | - | 200 `CurrentUser`; 401 bila belum masuk |
+| `POST /api/auth/role` | `{ role: Role }` | 200 `CurrentUser` dengan Peran baru; 400 nilai bukan `client`/`freelancer`; 401 belum masuk; 409 "Peran sudah dipilih." |
 | `GET /api/auth/google?mode=login\|register` | - | 303 ke Google OAuth2 (atau `/{mode}?error=google_not_configured` bila belum dikonfigurasi) |
 | `GET /api/auth/google/callback` | - | 303 ke `/dashboard` + cookie sesi (atau `/{mode}?error=google_cancelled\|google_failed`; juga diteruskan dari `/auth/callback/google`) |
 
-Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional (bawaan `freelancer`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
+Aturan daftar: `full_name` 2–120 karakter (dipangkas), `email` memuat `@` (maks 254 karakter), `phone` minimal 9 digit (maks 30 karakter, dipangkas), `password` minimal 8 karakter (maks 256 byte), `password_confirmation` harus sama dengan `password`, dan `role` opsional: bila dikirim divalidasi, bila tidak akun dibuat tanpa Peran (`role: null`). Email dibandingkan tanpa beda huruf besar-kecil; email yang sudah terdaftar dibalas 409.
 
-Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google ber-`role` `freelancer` dengan `phone: ""`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
+Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oauth_state` (`HttpOnly; Secure; SameSite=Lax; Path=/`) yang disimpan sekali pakai di server. Callback bawaan memakai `/auth/callback/google` (di-rewrite oleh Next ke `/api/auth/google/callback`). Akun baru dari Google dibuat tanpa Peran (`role: null`) dengan `phone: ""`; callback tetap mengarah ke `/dashboard` dan web yang mengalihkan akun tanpa Peran ke `/onboarding`; email terverifikasi yang sudah terdaftar otomatis ditautkan ke `google_sub`.
+
+Aturan Peran: satu akun punya satu Peran, dipilih sekali lewat `POST /api/auth/role` dan tidak bisa diganti. Akun tanpa Peran ditolak 403 di semua aksi khusus Freelancer atau Klien.
 
 ## Papan Brief
 
@@ -609,6 +612,14 @@ Menjalankan verifikasi ulang rantai hash proyek di server dari sisi Klien lewat 
 
 - Sukses 200: `EvidenceVerification`. 404 bila token salah; 409 bila Kontrak masih `draft`.
 
+### `POST /api/p/{token}/files/{file_id}/download`
+
+Membuat presigned URL berumur pendek (5 menit) untuk mengunduh file asli (`image` maupun `attachment`) setelah mengecek syarat unlock per proyek: Milestone final (dan seluruh Milestone Kontrak) berstatus `approved` serta semua Tagihan proyek berstatus `paid`.
+
+- Sukses 200: `{ "url": "<presigned URL>", "expires_in_seconds": 300 }`.
+- 404 bila token salah atau `file_id` bukan milik proyek ini.
+- 409 bila syarat buka file asli belum terpenuhi.
+
 ## Webhook Pembayaran
 
 ### `POST /api/payments/midtrans/webhook`
@@ -619,7 +630,7 @@ Menerima notifikasi pelunasan dari Midtrans. Memverifikasi `signature_key` (`SHA
 
 ## Preview gambar
 
-`preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. File asli belum punya endpoint unduh: tampilkan semua file sebagai terkunci.
+`preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. Untuk file asli setelah `locked` menjadi `false`, panggil `POST /api/p/{token}/files/{file_id}/download` untuk mendapatkan presigned URL unduhan berumur pendek (5 menit).
 
 ## Status
 

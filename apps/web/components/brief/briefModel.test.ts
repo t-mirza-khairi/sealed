@@ -5,6 +5,8 @@ import {
   appendChecklistPrompt,
   buildBriefsBoardUrl,
   filterBriefsClientSide,
+  formatBudgetPreview,
+  formatDeadlineDistance,
   formatMissingChecklistSummary,
   isImagePortfolioUrl,
   normalizeBriefApiToItem,
@@ -13,6 +15,7 @@ import {
 } from "./briefModel.ts";
 
 test("validateBriefInput rejects invalid fields and normalizes valid brief", () => {
+  const today = new Date(2026, 11, 11);
   const invalid = validateBriefInput({
     category: "video",
     title: "   ",
@@ -20,7 +23,7 @@ test("validateBriefInput rejects invalid fields and normalizes valid brief", () 
     budget: "0",
     deadline: "20-12-2026",
     city: "",
-  });
+  }, today);
   assert.equal(invalid.ok, false);
   if (!invalid.ok) {
     assert.ok(invalid.fieldErrors.category);
@@ -38,7 +41,7 @@ test("validateBriefInput rejects invalid fields and normalizes valid brief", () 
     budget: "1500000.5",
     deadline: "2026-12-20",
     city: "Malang",
-  });
+  }, today);
   assert.equal(decimalBudget.ok, false);
   if (!decimalBudget.ok) {
     assert.ok(decimalBudget.fieldErrors.budget);
@@ -51,7 +54,7 @@ test("validateBriefInput rejects invalid fields and normalizes valid brief", () 
     budget: "1500000",
     deadline: "2026-12-20",
     city: "  Malang ",
-  });
+  }, today);
   assert.equal(valid.ok, true);
   if (valid.ok) {
     assert.deepEqual(valid.payload, {
@@ -229,4 +232,33 @@ test("validateOfferInput validates offer fields and rejects unsafe portfolio URL
   assert.equal(isImagePortfolioUrl("https://contoh.id/a.png?v=1"), true);
   assert.equal(isImagePortfolioUrl("/fixtures/logo.jpg"), true);
   assert.equal(isImagePortfolioUrl("https://behance.net/karya"), false);
+});
+
+test("formatDeadlineDistance counts whole days from the given today", () => {
+  const today = new Date(2026, 11, 11, 21, 30);
+  assert.equal(formatDeadlineDistance("2026-12-23", today), "12 hari dari sekarang");
+  assert.equal(formatDeadlineDistance("2026-12-12", today), "Besok");
+  assert.equal(formatDeadlineDistance("2026-12-11", today), "Hari ini");
+  assert.equal(formatDeadlineDistance("2026-12-10", today), "Tanggal sudah lewat");
+  assert.equal(formatDeadlineDistance("2027-01-01", today), "21 hari dari sekarang");
+  assert.equal(formatDeadlineDistance("", today), null);
+  assert.equal(formatDeadlineDistance("2026-02-30", today), null);
+});
+
+test("formatBudgetPreview shows the typed budget as Rupiah only when it is a positive whole number", () => {
+  assert.equal(formatBudgetPreview("1500000"), "Rp\u00a01.500.000");
+  assert.equal(formatBudgetPreview("750"), "Rp\u00a0750");
+  assert.equal(formatBudgetPreview(""), null);
+  assert.equal(formatBudgetPreview("0"), null);
+  assert.equal(formatBudgetPreview("-5000"), null);
+  assert.equal(formatBudgetPreview("1500.5"), null);
+});
+
+test("validateBriefInput rejects a Tenggat before today but accepts today", () => {
+  const today = new Date(2026, 11, 11, 23, 0);
+  const base = { category: "graphic_design", title: "Logo", description: "Butuh logo", budget: "1500000", city: "Malang" };
+  const past = validateBriefInput({ ...base, deadline: "2026-12-10" }, today);
+  assert.equal(past.ok, false);
+  if (!past.ok) assert.equal(past.fieldErrors.deadline, "Tenggat tidak boleh sebelum hari ini.");
+  assert.equal(validateBriefInput({ ...base, deadline: "2026-12-11" }, today).ok, true);
 });

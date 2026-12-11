@@ -114,6 +114,30 @@ paths:
               schema: { $ref: "#/components/schemas/CurrentUser" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/auth/role:
+    post:
+      tags: [Akun]
+      summary: Pilih Peran sekali untuk akun tanpa Peran
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleBody" }
+      responses:
+        "200":
+          description: Peran tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: Akun sudah punya Peran ("Peran sudah dipilih.")
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/auth/google:
     get:
       tags: [Akun]
@@ -784,6 +808,26 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectDetailClient" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/p/{token}/files/{file_id}/download:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/FileId"
+    post:
+      tags: [Klien]
+      summary: Buat presigned URL unduhan file asli setelah proyek lunas
+      description: |
+        Mengecek syarat unlock per proyek (Milestone final dan seluruh Milestone Kontrak
+        `approved`, serta seluruh Tagihan proyek `paid`), lalu membuat presigned URL berumur
+        pendek (300 detik) untuk file asli atau lampiran.
+      responses:
+        "200":
+          description: Presigned URL unduhan file asli
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OriginalDownloadUrl" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/payments/midtrans/webhook:
     post:
       tags: [Sistem]
@@ -916,6 +960,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    FileId:
+      name: file_id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
     RoundId:
       name: round_id
       in: path
@@ -986,6 +1035,16 @@ components:
         full_name: { type: string }
         email: { type: string, format: email }
         phone: { type: string }
+        role:
+          oneOf:
+            - $ref: "#/components/schemas/Role"
+            - type: "null"
+          description: "`null` sampai Peran dipilih lewat `POST /api/auth/role`"
+
+    RoleBody:
+      type: object
+      required: [role]
+      properties:
         role: { $ref: "#/components/schemas/Role" }
 
     RegisterBody:
@@ -1012,7 +1071,7 @@ components:
         role:
           allOf:
             - $ref: "#/components/schemas/Role"
-          default: freelancer
+          description: Opsional; bila tidak dikirim akun dibuat tanpa Peran
 
     LoginBody:
       type: object
@@ -1416,7 +1475,14 @@ components:
           description: Hanya untuk `image`. Presigned URL ber-watermark, berlaku 10 menit; pakai langsung sebagai `src` gambar.
         locked:
           type: boolean
-          description: File asli terkunci; saat ini selalu true
+          description: "`false` setelah Milestone final disetujui Klien dan seluruh Tagihan proyek lunas."
+
+    OriginalDownloadUrl:
+      type: object
+      required: [url, expires_in_seconds]
+      properties:
+        url: { type: string, format: uri }
+        expires_in_seconds: { type: integer }
 
     ApproveBody:
       type: object

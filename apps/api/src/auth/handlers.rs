@@ -14,10 +14,6 @@ use crate::{
     token, AppState,
 };
 
-fn default_role() -> String {
-    "freelancer".to_owned()
-}
-
 #[derive(Deserialize)]
 pub struct RegisterBody {
     full_name: String,
@@ -25,8 +21,7 @@ pub struct RegisterBody {
     phone: String,
     password: String,
     password_confirmation: String,
-    #[serde(default = "default_role")]
-    role: String,
+    role: Option<String>,
 }
 
 impl RegisterBody {
@@ -55,11 +50,21 @@ impl RegisterBody {
         if self.password_confirmation != self.password {
             return Err(bad("Konfirmasi password tidak cocok."));
         }
-        if self.role != "freelancer" && self.role != "client" {
-            return Err(bad("Peran harus Freelancer atau Klien."));
+        if let Some(role) = &self.role {
+            validate_role(role)?;
         }
         Ok(())
     }
+}
+
+fn validate_role(role: &str) -> Result<(), ApiError> {
+    if role != "freelancer" && role != "client" {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Peran harus Freelancer atau Klien.",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -85,7 +90,7 @@ pub async fn register(
         &email,
         &phone,
         &hash,
-        &b.role,
+        b.role.as_deref(),
     )
     .fetch_one(&s.db)
     .await
@@ -148,6 +153,32 @@ pub async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Result<Res
 
 pub async fn me(user: CurrentUser) -> Json<CurrentUser> {
     Json(user)
+}
+
+#[derive(Deserialize)]
+pub struct RoleBody {
+    role: String,
+}
+
+/// Pilih Peran sekali; `WHERE role IS NULL` menolak penggantian walau dua request berlomba.
+pub async fn choose_role(
+    State(s): State<AppState>,
+    mut user: CurrentUser,
+    JsonBody(b): JsonBody<RoleBody>,
+) -> Result<Json<CurrentUser>, ApiError> {
+    validate_role(&b.role)?;
+    let updated = sqlx::query!(
+        "UPDATE users SET role = $1 WHERE id = $2 AND role IS NULL",
+        &b.role,
+        user.id,
+    )
+    .execute(&s.db)
+    .await?;
+    if updated.rows_affected() == 0 {
+        return Err(ApiError(StatusCode::CONFLICT, "Peran sudah dipilih."));
+    }
+    user.role = Some(b.role);
+    Ok(Json(user))
 }
 
 const OAUTH_STATE_COOKIE: &str = "oauth_state";
@@ -274,7 +305,7 @@ async fn upsert_google_user(
     // Coba insert dulu bila email belum ada; ON CONFLICT menghindari 500 saat dua callback paralel berlomba.
     if let Some(id) = sqlx::query_scalar!(
         "INSERT INTO users (full_name, email, phone, password_hash, role, google_sub)
-         VALUES ($1, $2, '', '', 'freelancer', $3)
+         VALUES ($1, $2, '', '', NULL, $3)
          ON CONFLICT (email) DO NOTHING
          RETURNING id",
         full_name,
