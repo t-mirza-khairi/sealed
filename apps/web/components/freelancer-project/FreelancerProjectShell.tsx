@@ -376,7 +376,8 @@ export function FreelancerProjectShell({
                   <LogoMark className="h-6 w-auto text-[#1d1d1f]" />
                   <div>
                     <h2
-                      id="freelancer-contract-heading"
+                id="freelancer-contract-heading"
+
                       className="text-sm font-bold tracking-tight text-[#1d1d1f]"
                     >
                       KONTRAK
@@ -401,8 +402,8 @@ export function FreelancerProjectShell({
               </div>
 
               {/* Harga, Kuota Putaran, Putaran Tambahan */}
-              <div className="mt-4 grid gap-3 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5 sm:grid-cols-3">
-                <div>
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                <div className="col-span-2 border-b border-[#e5e5ea] pb-3">
                   <label
                     htmlFor="contract-price"
                     className="block text-[11px] font-medium text-[#6e6e73]"
@@ -427,7 +428,7 @@ export function FreelancerProjectShell({
                           }))
                         }
                         aria-invalid={Boolean(fieldErrors.price)}
-                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
                       />
                       {fieldErrors.price && (
                         <p className="mt-1 text-[11px] text-[#b91c1c]">
@@ -436,7 +437,7 @@ export function FreelancerProjectShell({
                       )}
                     </>
                   ) : (
-                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                    <p className="mt-1 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f]">
                       {formatRupiah(contract.price)}
                     </p>
                   )}
@@ -532,77 +533,8 @@ export function FreelancerProjectShell({
                 </div>
               </div>
 
-              {/* 8 Butir Scope */}
-              <div className="mt-4 space-y-3">
-                <h3 className="text-xs font-semibold tracking-wide text-[#48484d] uppercase">
-                  8 Butir Scope
-                </h3>
-                {viewMode.isEditable ? (
-                  <div className="space-y-3">
-                    {SCOPE_LABELS.map((item) => {
-                      const val = form.scope[item.key] ?? "";
-                      const charCount = [...val].length;
-                      const err = fieldErrors.scope?.[item.key];
-                      const inputId = `scope-${item.key}`;
-                      return (
-                        <div key={item.key}>
-                          <div className="flex items-center justify-between gap-2">
-                            <label
-                              htmlFor={inputId}
-                              className="text-xs font-semibold text-[#1d1d1f]"
-                            >
-                              {item.label}
-                            </label>
-                            <span
-                              className={`font-mono text-[10px] tabular-nums ${
-                                charCount > MAX_SCOPE_CHARS
-                                  ? "font-semibold text-[#b91c1c]"
-                                  : "text-[#6e6e73]"
-                              }`}
-                            >
-                              {charCount}/{MAX_SCOPE_CHARS}
-                            </span>
-                          </div>
-                          <textarea
-                            id={inputId}
-                            rows={2}
-                            value={val}
-                            onChange={(e) =>
-                              updateScope(item.key, e.target.value)
-                            }
-                            aria-invalid={Boolean(err)}
-                            className="mt-1 w-full resize-y rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 py-2 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                          />
-                          {err && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
-                              {err}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <dl className="divide-y divide-[#f0f0f3] text-xs">
-                    {SCOPE_LABELS.map((item) => (
-                      <div
-                        key={item.key}
-                        className="py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <dt className="font-semibold text-[#1d1d1f]">
-                          {item.label}
-                        </dt>
-                        <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-[#48484d]">
-                          {contract.scope[item.key] || "-"}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-
               {/* Rencana Milestone di Kontrak */}
-              <div className="mt-5 border-t border-[#e5e5ea] pt-4">
+              <div className="mt-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-xs font-semibold text-[#1d1d1f]">
@@ -747,8 +679,77 @@ export function FreelancerProjectShell({
                 )}
               </div>
 
+              {/* 8 Butir Scope */}
+              <div className="mt-5 space-y-3 border-t border-[#e5e5ea] pt-4">
+                <h3 className="text-xs font-semibold tracking-wide text-[#48484d] uppercase">
+                  8 Butir Scope
+                </h3>
+                {viewMode.isEditable ? (
+                  <div className="space-y-3">
+                    {SCOPE_LABELS.map((item) => {
+                      const val = form.scope[item.key] ?? "";
+                      const charCount = [...val].length;
+                      const err = fieldErrors.scope?.[item.key];
+                      const inputId = `scope-${item.key}`;
+                      return (
+                        <div key={item.key}>
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor={inputId}
+                              className="text-xs font-semibold text-[#1d1d1f]"
+                            >
+                              {item.label}
+                            </label>
+                            <span
+                              className={`font-mono text-[10px] tabular-nums ${
+                                charCount > MAX_SCOPE_CHARS
+                                  ? "font-semibold text-[#b91c1c]"
+                                  : "text-[#6e6e73]"
+                              }`}
+                            >
+                              {charCount}/{MAX_SCOPE_CHARS}
+                            </span>
+                          </div>
+                          <textarea
+                            id={inputId}
+                            rows={2}
+                            value={val}
+                            onChange={(e) =>
+                              updateScope(item.key, e.target.value)
+                            }
+                            aria-invalid={Boolean(err)}
+                            className="mt-1 min-h-9 w-full resize-y field-sizing-content rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 py-2 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          />
+                          {err && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {err}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <dl className="divide-y divide-[#f0f0f3] text-xs">
+                    {SCOPE_LABELS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <dt className="font-semibold text-[#1d1d1f]">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-[#48484d]">
+                          {contract.scope[item.key] || "-"}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+
               {/* Aksi Kontrak & Status Persetujuan */}
-              <div className="mt-5 border-t border-[#e5e5ea] pt-4">
+              <div className="sticky bottom-0 z-[1] -mx-6 -mb-6 mt-5 rounded-b-2xl border-t border-[#e5e5ea] bg-white/95 px-6 py-4 backdrop-blur-md">
                 {viewMode.isLocked && (
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-xs">
                     <div>
