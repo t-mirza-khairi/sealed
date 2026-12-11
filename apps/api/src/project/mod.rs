@@ -79,6 +79,10 @@ pub fn router() -> Router<AppState> {
             "/api/p/{token}/payments/{payment_id}/simulate",
             post(client::simulate_payment),
         )
+        .route(
+            "/api/p/{token}/files/{file_id}/download",
+            post(client::download_file),
+        )
 }
 
 /// 8 butir scope Kontrak (dokumen desain bagian 8).

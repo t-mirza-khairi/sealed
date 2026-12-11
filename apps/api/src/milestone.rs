@@ -429,7 +429,7 @@ pub async fn upload(
         kind: kind.into(),
         preview_key,
     };
-    let view = file_view(&s, row).await?;
+    let view = file_view(&s, row, true).await?;
     Ok((StatusCode::CREATED, Json(view)))
 }
 

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.status\n         FROM invoices i\n         JOIN milestones m ON m.id = i.milestone_id\n         WHERE m.project_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ca940365bb217eb1cffbfc267c6d148e78da19dd053dabeb5b0ea88c12a177f1"
+}

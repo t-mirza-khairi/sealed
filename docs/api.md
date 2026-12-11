@@ -82,7 +82,7 @@ type FileView = {
   name: string;
   kind: "image" | "attachment";
   preview_url?: string; // hanya untuk image; presigned URL berlaku 10 menit
-  locked: boolean; // file asli terkunci; saat ini selalu true
+  locked: boolean; // false setelah Milestone final disetujui dan semua Tagihan proyek lunas
 };
 
 // Milestone yang sedang berjalan, dengan id dan file-nya.
@@ -612,6 +612,14 @@ Menjalankan verifikasi ulang rantai hash proyek di server dari sisi Klien lewat 
 
 - Sukses 200: `EvidenceVerification`. 404 bila token salah; 409 bila Kontrak masih `draft`.
 
+### `POST /api/p/{token}/files/{file_id}/download`
+
+Membuat presigned URL berumur pendek (5 menit) untuk mengunduh file asli (`image` maupun `attachment`) setelah mengecek syarat unlock per proyek: Milestone final (dan seluruh Milestone Kontrak) berstatus `approved` serta semua Tagihan proyek berstatus `paid`.
+
+- Sukses 200: `{ "url": "<presigned URL>", "expires_in_seconds": 300 }`.
+- 404 bila token salah atau `file_id` bukan milik proyek ini.
+- 409 bila syarat buka file asli belum terpenuhi.
+
 ## Webhook Pembayaran
 
 ### `POST /api/payments/midtrans/webhook`
@@ -622,7 +630,7 @@ Menerima notifikasi pelunasan dari Midtrans. Memverifikasi `signature_key` (`SHA
 
 ## Preview gambar
 
-`preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. File asli belum punya endpoint unduh: tampilkan semua file sebagai terkunci.
+`preview_url` adalah presigned URL langsung ke object storage. Pakai sebagai `src` gambar biasa (`<img>`, tanpa cookie), dan ambil ulang data proyek bila halaman terbuka lebih dari 10 menit. Untuk file asli setelah `locked` menjadi `false`, panggil `POST /api/p/{token}/files/{file_id}/download` untuk mendapatkan presigned URL unduhan berumur pendek (5 menit).
 
 ## Status
 

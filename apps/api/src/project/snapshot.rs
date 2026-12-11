@@ -4,13 +4,16 @@
 use std::{collections::HashMap, time::Duration};
 
 use aws_sdk_s3::presigning::PresigningConfig;
+use axum::http::StatusCode;
 use serde::Serialize;
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{load, Project};
 use crate::{error::ApiError, AppState};
 
-const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
+pub(crate) const PREVIEW_TTL: Duration = Duration::from_secs(10 * 60);
+pub const ORIGINAL_TTL_SECS: u64 = 5 * 60;
+const ORIGINAL_TTL: Duration = Duration::from_secs(ORIGINAL_TTL_SECS);
 
 #[derive(Serialize)]
 pub struct ClientProjectView {
@@ -215,25 +218,61 @@ async fn begin_read_snapshot(s: &AppState) -> Result<Transaction<'_, Postgres>, 
     Ok(tx)
 }
 
-pub(crate) async fn presign(s: &AppState, key: &str) -> Result<String, ApiError> {
-    let cfg = PresigningConfig::expires_in(PREVIEW_TTL).map_err(|_| ApiError::internal())?;
-    let req = s
-        .s3_public
-        .get_object()
-        .bucket(&s.bucket)
-        .key(key)
-        .presigned(cfg)
-        .await
-        .map_err(|e| {
-            eprintln!("presign {key}: {e}");
-            ApiError::internal()
-        })?;
+pub(crate) async fn presign(
+    s: &AppState,
+    key: &str,
+    ttl: Duration,
+    content_disposition: Option<&str>,
+) -> Result<String, ApiError> {
+    let cfg = PresigningConfig::expires_in(ttl).map_err(|_| ApiError::internal())?;
+    let mut req = s.s3_public.get_object().bucket(&s.bucket).key(key);
+    if let Some(cd) = content_disposition {
+        req = req.response_content_disposition(cd);
+    }
+    let req = req.presigned(cfg).await.map_err(|e| {
+        eprintln!("presign {key}: {e}");
+        ApiError::internal()
+    })?;
     Ok(req.uri().to_owned())
 }
 
-pub async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
+fn attachment_disposition(name: &str) -> String {
+    let ascii: String = name
+        .chars()
+        .map(|c| match c {
+            'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '.' | '_' | ' ' => c,
+            _ => '_',
+        })
+        .collect();
+    let utf8: String = name
+        .bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{utf8}")
+}
+
+/// Syarat buka file asli per proyek: Milestone final (dan seluruh Milestone Kontrak)
+/// sudah disetujui Klien serta tidak ada Tagihan proyek yang belum lunas.
+pub fn are_files_unlocked<'a>(
+    milestone_statuses: impl IntoIterator<Item = &'a str>,
+    invoice_statuses: impl IntoIterator<Item = &'a str>,
+) -> bool {
+    let mut has_milestone = false;
+    for status in milestone_statuses {
+        has_milestone = true;
+        if status != "approved" {
+            return false;
+        }
+    }
+    has_milestone && invoice_statuses.into_iter().all(|s| s == "paid")
+}
+
+pub async fn file_view(s: &AppState, f: FileRow, locked: bool) -> Result<FileView, ApiError> {
     let preview_url = match f.preview_key {
-        Some(k) => Some(presign(s, &k).await?),
+        Some(k) => Some(presign(s, &k, PREVIEW_TTL, None).await?),
         None => None,
     };
     Ok(FileView {
@@ -241,7 +280,67 @@ pub async fn file_view(s: &AppState, f: FileRow) -> Result<FileView, ApiError> {
         name: f.name,
         kind: f.kind,
         preview_url,
-        locked: true,
+        locked,
+    })
+}
+
+#[derive(Serialize)]
+pub struct OriginalDownloadUrl {
+    pub url: String,
+    pub expires_in_seconds: u64,
+}
+
+/// Buat presigned URL berumur pendek untuk file asli setelah memeriksa status unlock proyek.
+pub async fn original_download_url(
+    s: &AppState,
+    project_id: i64,
+    file_id: i64,
+) -> Result<OriginalDownloadUrl, ApiError> {
+    let mut tx = begin_read_snapshot(s).await?;
+    let file = sqlx::query!(
+        "SELECT f.original_key, f.name
+         FROM files f
+         JOIN milestones m ON m.id = f.milestone_id
+         WHERE f.id = $1 AND m.project_id = $2",
+        file_id,
+        project_id,
+    )
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(ApiError(StatusCode::NOT_FOUND, "File tidak ditemukan."))?;
+
+    let milestone_statuses = sqlx::query_scalar!(
+        "SELECT status FROM milestones WHERE project_id = $1",
+        project_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let invoice_statuses = sqlx::query_scalar!(
+        "SELECT i.status
+         FROM invoices i
+         JOIN milestones m ON m.id = i.milestone_id
+         WHERE m.project_id = $1",
+        project_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    if !are_files_unlocked(
+        milestone_statuses.iter().map(String::as_str),
+        invoice_statuses.iter().map(String::as_str),
+    ) {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "File asli baru bisa diunduh setelah Milestone final disetujui dan semua Tagihan lunas.",
+        ));
+    }
+
+    let cd = attachment_disposition(&file.name);
+    let url = presign(s, &file.original_key, ORIGINAL_TTL, Some(&cd)).await?;
+    Ok(OriginalDownloadUrl {
+        url,
+        expires_in_seconds: ORIGINAL_TTL_SECS,
     })
 }
 
@@ -429,12 +528,19 @@ async fn assemble_milestones<R>(
     s: &AppState,
     mut raw: SnapshotRaw<R>,
 ) -> Result<Vec<MilestoneView<R>>, ApiError> {
+    let locked = !are_files_unlocked(
+        raw.milestones.iter().map(|m| m.status.as_str()),
+        raw.invoices_by_milestone
+            .values()
+            .flatten()
+            .map(|i| i.status.as_str()),
+    );
     let mut out = Vec::with_capacity(raw.milestones.len());
     for m in raw.milestones {
         let file_rows = raw.files_by_milestone.remove(&m.id).unwrap_or_default();
         let mut files = Vec::with_capacity(file_rows.len());
         for f in file_rows {
-            files.push(file_view(s, f).await?);
+            files.push(file_view(s, f, locked).await?);
         }
         out.push(MilestoneView {
             id: m.id,
@@ -553,8 +659,8 @@ pub async fn freelancer_milestones(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::{Contract, Scope};
+    use super::*;
 
     fn dummy_project() -> Project {
         Project {
