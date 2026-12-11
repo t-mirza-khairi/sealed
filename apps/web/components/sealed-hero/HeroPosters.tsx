@@ -34,7 +34,7 @@ export default function HeroPosters({
                 alt=""
                 width={POSTER_STAGE_WIDTH}
                 height={POSTER_STAGE_HEIGHT}
-                decoding="async"
+                loading="eager"
                 fetchPriority={i === 0 ? "high" : "auto"}
                 className="block size-full select-none md:object-cover"
               />

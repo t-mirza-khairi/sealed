@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Component, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, type MotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { Logo } from "../Logo";
@@ -138,6 +138,11 @@ function Stage({
   const hudOpacity = useTransform(p, (v) => heroOverlayStateAt(v, isReduced).hudOpacity);
   const hudY = useTransform(p, (v) => heroOverlayStateAt(v, isReduced).hudY);
 
+  const handleCanvasFallback = useCallback(() => {
+    setWebglSupported(false);
+    setCanvasReady(false);
+  }, []);
+
   const { mountCanvas, showPosters, preloadAllPosters } = resolveHeroDisplayMode({
     reduceMotion,
     webglSupported,
@@ -149,12 +154,7 @@ function Stage({
       <div aria-hidden className="absolute inset-0">
         {showPosters && <HeroPosters step={preloadAllPosters ? step : 0} preloadAll={preloadAllPosters} />}
         {mountCanvas && (
-          <CanvasErrorBoundary
-            onError={() => {
-              setWebglSupported(false);
-              setCanvasReady(false);
-            }}
-          >
+          <CanvasErrorBoundary onError={handleCanvasFallback}>
             <HeroCanvas
               progress={p}
               variant={variant}
@@ -162,6 +162,7 @@ function Stage({
               qrDataUrl={qrDataUrl}
               visible={canvasReady}
               onReady={() => setCanvasReady(true)}
+              onError={handleCanvasFallback}
             />
           </CanvasErrorBoundary>
         )}
