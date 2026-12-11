@@ -59,7 +59,7 @@ pub struct UpdateBody {
 }
 
 fn freelancer_only(user: &CurrentUser) -> Result<(), ApiError> {
-    if user.role != "freelancer" {
+    if user.role.as_deref() != Some("freelancer") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Freelancer yang punya profil.",

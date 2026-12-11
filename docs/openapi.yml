@@ -114,6 +114,30 @@ paths:
               schema: { $ref: "#/components/schemas/CurrentUser" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/auth/role:
+    post:
+      tags: [Akun]
+      summary: Pilih Peran sekali untuk akun tanpa Peran
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleBody" }
+      responses:
+        "200":
+          description: Peran tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CurrentUser" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: Akun sudah punya Peran ("Peran sudah dipilih.")
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/auth/google:
     get:
       tags: [Akun]
@@ -986,6 +1010,16 @@ components:
         full_name: { type: string }
         email: { type: string, format: email }
         phone: { type: string }
+        role:
+          oneOf:
+            - $ref: "#/components/schemas/Role"
+            - type: "null"
+          description: "`null` sampai Peran dipilih lewat `POST /api/auth/role`"
+
+    RoleBody:
+      type: object
+      required: [role]
+      properties:
         role: { $ref: "#/components/schemas/Role" }
 
     RegisterBody:
@@ -1012,7 +1046,7 @@ components:
         role:
           allOf:
             - $ref: "#/components/schemas/Role"
-          default: freelancer
+          description: Opsional; bila tidak dikirim akun dibuat tanpa Peran
 
     LoginBody:
       type: object

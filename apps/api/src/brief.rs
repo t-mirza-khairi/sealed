@@ -465,7 +465,7 @@ async fn post_brief(
     State(s): State<AppState>,
     JsonBody(body): JsonBody<PostBriefBody>,
 ) -> Result<Response, BriefError> {
-    if user.role != "client" {
+    if user.role.as_deref() != Some("client") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Klien yang dapat memposting Brief.",
@@ -650,7 +650,7 @@ async fn list_briefs(
     State(s): State<AppState>,
     Query(query): Query<ListBriefsQuery>,
 ) -> Result<Json<Vec<BriefListItem>>, ApiError> {
-    let is_client = user.role == "client";
+    let is_client = user.role.as_deref() == Some("client");
     let category_filter = query
         .category
         .as_deref()
@@ -793,7 +793,7 @@ async fn get_brief(
         Vec::new()
     };
 
-    let my_offer = if !is_owner && user.role == "freelancer" {
+    let my_offer = if !is_owner && user.role.as_deref() == Some("freelancer") {
         sqlx::query_as!(
             OfferView,
             r#"SELECT o.id, o.brief_id, o.freelancer_id, u.full_name AS freelancer_name,
@@ -864,7 +864,7 @@ async fn create_offer(
     Path(brief_id): Path<i64>,
     JsonBody(body): JsonBody<CreateOfferBody>,
 ) -> Result<(StatusCode, Json<OfferView>), ApiError> {
-    if user.role != "freelancer" {
+    if user.role.as_deref() != Some("freelancer") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Freelancer yang dapat mengajukan Penawaran.",
@@ -984,7 +984,7 @@ async fn select_offer(
     State(s): State<AppState>,
     Path((brief_id, offer_id)): Path<(i64, i64)>,
 ) -> Result<(StatusCode, Json<SelectOfferResponse>), ApiError> {
-    if user.role != "client" {
+    if user.role.as_deref() != Some("client") {
         return Err(ApiError(
             StatusCode::FORBIDDEN,
             "Hanya Klien pemilik Brief yang dapat memilih Penawaran.",

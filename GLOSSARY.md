@@ -12,6 +12,10 @@ _Avoid_: pemegang link, pembeli, UMKM (sebagai istilah peran)
 Pihak yang mengerjakan proyek dan selalu punya akun.
 _Avoid_: kreator, vendor
 
+**Peran**:
+Freelancer atau Klien. Setiap akun punya satu Peran yang dipilih sekali setelah mendaftar dan tidak bisa diganti; orang yang butuh keduanya membuat akun kedua.
+_Avoid_: role, tipe akun, mode
+
 ## Papan Brief
 
 **Brief**:
