@@ -100,6 +100,9 @@ export default async function BriefDetailPage({
   }
 
   const user = meRes.data;
+  if (user.role === null) {
+    redirect("/onboarding");
+  }
 
   return (
     <div className="min-h-svh bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light]">

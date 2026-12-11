@@ -182,7 +182,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
         body: JSON.stringify(buildAuthPayload(activeMode, values)),
       });
       if (res.ok) {
-        router.push("/dashboard");
+        const user = (await res.json().catch(() => null)) as { role?: string | null } | null;
+        router.push(user?.role ? "/dashboard" : "/onboarding");
         router.refresh();
         return;
       }

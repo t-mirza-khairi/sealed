@@ -205,7 +205,12 @@ export default async function DashboardPage({
     );
   }
 
-  const user = meResult.user;
+  // Akun baru (Daftar email/Google) belum punya Peran: pilih dulu di onboarding.
+  const { role } = meResult.user;
+  if (role === null) {
+    redirect("/onboarding");
+  }
+  const user = { ...meResult.user, role };
   const [projectsResult, briefsResult, profile] = await Promise.all([
     fetchProjectsIfSupported(cookie, user),
     fetchBriefsIfSupported(cookie),
