@@ -81,6 +81,7 @@ export type ProjectApiResponse = {
   category: Category;
   client_name: string;
   client_whatsapp: string | null;
+  remaining_revision_quota?: number;
   contract: ContractView;
   client_link?: string;
   milestones?: MilestoneView[];

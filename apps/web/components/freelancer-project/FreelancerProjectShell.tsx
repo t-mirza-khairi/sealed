@@ -1,0 +1,969 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  Copy,
+  ExternalLink,
+  FileCheck,
+  Lock,
+  Plus,
+  RotateCcw,
+  Save,
+  Send,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import { Logo, LogoMark } from "@/components/Logo";
+import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
+import type {
+  ContractScope,
+  MilestonePlan,
+  ProjectApiResponse,
+} from "@/components/dashboard/types";
+import {
+  saveContractAndReload,
+  sendContractAndReload,
+  withdrawContractAndReload,
+  type ContractMutationResult,
+} from "./contractApi";
+import {
+  CATEGORY_LABELS,
+  CONTRACT_STATUS_META,
+  MAX_MILESTONES,
+  MAX_SCOPE_CHARS,
+  MIN_MILESTONES,
+  SCOPE_LABELS,
+  buildContractFormState,
+  buildFullClientUrl,
+  formatRupiah,
+  formatWibTimestamp,
+  isContractFormDirty,
+  resolveContractViewMode,
+  validateContractDraft,
+  type ContractFieldErrors,
+  type ContractFormState,
+} from "./contractModel";
+
+type FreelancerProjectShellProps = {
+  initialProject: ProjectApiResponse;
+};
+
+const MILESTONE_STATUS_LABEL: Record<string, { label: string; toneClass: string }> = {
+  in_progress: {
+    label: "Sedang dikerjakan",
+    toneClass: "border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]",
+  },
+  submitted: {
+    label: "Menunggu tinjauan",
+    toneClass:
+      "border-pending-amber-border bg-pending-amber-bg text-pending-amber-text",
+  },
+  approved: {
+    label: "Disetujui",
+    toneClass:
+      "border-verified-green-border/30 bg-verified-green-bg text-verified-green-text",
+  },
+};
+
+export function FreelancerProjectShell({
+  initialProject,
+}: FreelancerProjectShellProps) {
+  const router = useRouter();
+  const [project, setProject] = useState<ProjectApiResponse>(initialProject);
+  const [form, setForm] = useState<ContractFormState>(() =>
+    buildContractFormState(initialProject.contract),
+  );
+  const [fieldErrors, setFieldErrors] = useState<ContractFieldErrors>({});
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    "save" | "send" | "withdraw" | null
+  >(null);
+  const [origin, setOrigin] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const { contract } = project;
+  const viewMode = resolveContractViewMode(contract.status);
+  const statusMeta = CONTRACT_STATUS_META[contract.status];
+  const fullClientUrl = buildFullClientUrl(origin, project.client_link ?? "");
+  const isBusy = busyAction !== null;
+
+  const totalMilestonePercent = form.milestones.reduce(
+    (sum, m) => sum + (Number.isFinite(m.percent) ? m.percent : 0),
+    0,
+  );
+
+  function applyMutationResult(
+    result: ContractMutationResult,
+    successNotice: string,
+  ): boolean {
+    if (result.kind === "unauthenticated") {
+      router.replace("/login");
+      return false;
+    }
+    if (result.kind === "not_found") {
+      router.replace("/dashboard");
+      return false;
+    }
+    if (result.kind === "conflict") {
+      setErrorBanner(result.message);
+      setNoticeBanner(null);
+      if (result.project) {
+        setProject(result.project);
+        setForm(buildContractFormState(result.project.contract));
+        setFieldErrors({});
+      }
+      router.refresh();
+      return false;
+    }
+    if (result.kind === "error") {
+      setErrorBanner(result.message);
+      setNoticeBanner(null);
+      return false;
+    }
+    setProject(result.project);
+    setForm(buildContractFormState(result.project.contract));
+    setFieldErrors({});
+    setErrorBanner(null);
+    setNoticeBanner(successNotice);
+    router.refresh();
+    return true;
+  }
+
+  async function handleSaveDraft() {
+    if (!viewMode.isEditable || isBusy) return;
+    const validation = validateContractDraft(form);
+    if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors);
+      setErrorBanner(validation.message);
+      setNoticeBanner(null);
+      return;
+    }
+
+    setBusyAction("save");
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const res = await saveContractAndReload(project.id, validation.payload);
+      applyMutationResult(res, "Draft Kontrak tersimpan dan Milestone diperbarui.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSendContract() {
+    if (!viewMode.canSend || isBusy) return;
+    setErrorBanner(null);
+    setNoticeBanner(null);
+
+    if (isContractFormDirty(form, contract)) {
+      const validation = validateContractDraft(form);
+      if (!validation.ok) {
+        setFieldErrors(validation.fieldErrors);
+        setErrorBanner(validation.message);
+        return;
+      }
+      setBusyAction("send");
+      try {
+        const saveRes = await saveContractAndReload(project.id, validation.payload);
+        if (saveRes.kind !== "ok") {
+          applyMutationResult(saveRes, "");
+          return;
+        }
+        setProject(saveRes.project);
+        setForm(buildContractFormState(saveRes.project.contract));
+        setFieldErrors({});
+        const sendRes = await sendContractAndReload(project.id);
+        applyMutationResult(
+          sendRes,
+          "Kontrak dikirim ke Klien dan kini berstatus hanya-baca.",
+        );
+      } finally {
+        setBusyAction(null);
+      }
+      return;
+    }
+
+    setBusyAction("send");
+    try {
+      const res = await sendContractAndReload(project.id);
+      applyMutationResult(
+        res,
+        "Kontrak dikirim ke Klien dan kini berstatus hanya-baca.",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleWithdrawContract() {
+    if (!viewMode.canWithdraw || isBusy) return;
+    setBusyAction("withdraw");
+    setErrorBanner(null);
+    setNoticeBanner(null);
+    try {
+      const res = await withdrawContractAndReload(project.id);
+      applyMutationResult(
+        res,
+        "Kontrak ditarik kembali ke draft dan dapat disunting lagi.",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleCopyClientLink() {
+    if (!fullClientUrl) return;
+    try {
+      await navigator.clipboard.writeText(fullClientUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setErrorBanner("Gagal menyalin link. Salin manual dari kolom URL.");
+    }
+  }
+
+  function updateScope(key: keyof ContractScope, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      scope: { ...prev.scope, [key]: value },
+    }));
+  }
+
+  function updateMilestone(
+    index: number,
+    patch: Partial<MilestonePlan>,
+  ) {
+    setForm((prev) => ({
+      ...prev,
+      milestones: prev.milestones.map((m, idx) =>
+        idx === index ? { ...m, ...patch } : m,
+      ),
+    }));
+  }
+
+  function addMilestone() {
+    if (form.milestones.length >= MAX_MILESTONES) return;
+    setForm((prev) => ({
+      ...prev,
+      milestones: [
+        ...prev.milestones,
+        { title: `Milestone ${prev.milestones.length + 1}`, percent: 10 },
+      ],
+    }));
+  }
+
+  function removeMilestone(index: number) {
+    if (form.milestones.length <= MIN_MILESTONES) return;
+    setForm((prev) => ({
+      ...prev,
+      milestones: prev.milestones.filter((_, idx) => idx !== index),
+    }));
+  }
+
+  const milestonesToDisplay =
+    project.milestones && project.milestones.length > 0
+      ? project.milestones
+      : contract.milestones.map((plan, idx) => ({
+          id: -(idx + 1),
+          title: plan.title,
+          percent: plan.percent,
+          status: "in_progress" as const,
+          files: [],
+          selected_file_id: null,
+          invoices: [],
+        }));
+
+  const hasAnyInvoices = milestonesToDisplay.some(
+    (m) => m.invoices.length > 0,
+  );
+  const allPaid =
+    hasAnyInvoices &&
+    milestonesToDisplay.every((m) =>
+      m.invoices.every((inv) => inv.status === "paid"),
+    );
+  const billingTone = getBillingStageTone(
+    !hasAnyInvoices ? "none" : allPaid ? "paid" : "unpaid",
+  );
+
+  return (
+    <div className="min-h-svh bg-[#f5f5f7] pb-16 text-[#1d1d1f] [color-scheme:light]">
+      <header className="border-b border-[#e5e5ea] bg-white">
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e5e5ea] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+            >
+              <ArrowLeft size={14} aria-hidden />
+              Dashboard
+            </Link>
+            <Logo className="text-base text-[#1d1d1f]" />
+            <span className="text-[#d2d2d7]" aria-hidden>
+              /
+            </span>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h1 className="text-sm font-semibold text-[#1d1d1f] sm:text-base">
+                {project.name}
+              </h1>
+              <span className="text-xs text-[#6e6e73]">
+                {CATEGORY_LABELS[project.category] ?? project.category} · Klien:{" "}
+                {project.client_name}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${statusMeta.toneClass}`}
+            >
+              {viewMode.isLocked && <Lock size={12} aria-hidden />}
+              {statusMeta.label}
+            </span>
+            <Link
+              href={`/projects/${project.id}/evidence`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+            >
+              <FileCheck size={14} aria-hidden />
+              Paket Bukti
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1320px] space-y-5 px-4 py-6 sm:px-6">
+        {errorBanner && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-xs text-[#991b1b]"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
+            <p className="leading-relaxed font-medium">{errorBanner}</p>
+          </div>
+        )}
+
+        {noticeBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-xs text-verified-green-text"
+          >
+            <Check size={16} className="mt-0.5 shrink-0" aria-hidden />
+            <p className="leading-relaxed font-medium">{noticeBanner}</p>
+          </div>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-[480px_1fr] lg:items-start">
+          {/* Kolom Kiri: Kontrak */}
+          <section
+            aria-labelledby="freelancer-contract-heading"
+            className="lg:sticky lg:top-6"
+          >
+            <div
+              className={`rounded-2xl border border-[#d2d2d7] bg-white p-6 shadow-[0_12px_32px_-16px_rgba(29,29,31,0.12)] ${STAGE_ACCENTS.contract.accentBorderClass}`}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-[#e5e5ea] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <LogoMark className="h-6 w-auto text-[#1d1d1f]" />
+                  <div>
+                    <h2
+                      id="freelancer-contract-heading"
+                      className="text-sm font-bold tracking-tight text-[#1d1d1f]"
+                    >
+                      KONTRAK
+                    </h2>
+                    <p className="text-xs text-[#6e6e73]">
+                      8 Butir Kesepakatan Awal
+                    </p>
+                  </div>
+                </div>
+
+                {viewMode.isLocked ? (
+                  <div className="-rotate-3 rounded border-2 border-dashed border-[#0051a8] px-2.5 py-1 text-[11px] font-bold tracking-widest text-[#0051a8]">
+                    TERKUNCI
+                  </div>
+                ) : (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                  >
+                    8 Butir
+                  </span>
+                )}
+              </div>
+
+              {/* Harga, Kuota Putaran, Putaran Tambahan */}
+              <div className="mt-4 grid gap-3 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="contract-price"
+                    className="block text-[11px] font-medium text-[#6e6e73]"
+                  >
+                    Harga proyek (Rp)
+                  </label>
+                  {viewMode.isEditable ? (
+                    <>
+                      <input
+                        id="contract-price"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={Number.isFinite(form.price) ? form.price : ""}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            price:
+                              e.target.value === ""
+                                ? Number.NaN
+                                : Math.trunc(Number(e.target.value)),
+                          }))
+                        }
+                        aria-invalid={Boolean(fieldErrors.price)}
+                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                      />
+                      {fieldErrors.price && (
+                        <p className="mt-1 text-[11px] text-[#b91c1c]">
+                          {fieldErrors.price}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                      {formatRupiah(contract.price)}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contract-revision-quota"
+                    className="block text-[11px] font-medium text-[#6e6e73]"
+                  >
+                    Kuota Putaran
+                  </label>
+                  {viewMode.isEditable ? (
+                    <>
+                      <input
+                        id="contract-revision-quota"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={
+                          Number.isFinite(form.revision_quota)
+                            ? form.revision_quota
+                            : ""
+                        }
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            revision_quota:
+                              e.target.value === ""
+                                ? Number.NaN
+                                : Math.trunc(Number(e.target.value)),
+                          }))
+                        }
+                        aria-invalid={Boolean(fieldErrors.revision_quota)}
+                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                      />
+                      {fieldErrors.revision_quota && (
+                        <p className="mt-1 text-[11px] text-[#b91c1c]">
+                          {fieldErrors.revision_quota}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                      {contract.revision_quota} Putaran
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contract-extra-revision-price"
+                    className="block text-[11px] font-medium text-[#6e6e73]"
+                  >
+                    Putaran tambahan (Rp)
+                  </label>
+                  {viewMode.isEditable ? (
+                    <>
+                      <input
+                        id="contract-extra-revision-price"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={
+                          Number.isFinite(form.extra_revision_price)
+                            ? form.extra_revision_price
+                            : ""
+                        }
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            extra_revision_price:
+                              e.target.value === ""
+                                ? Number.NaN
+                                : Math.trunc(Number(e.target.value)),
+                          }))
+                        }
+                        aria-invalid={Boolean(fieldErrors.extra_revision_price)}
+                        className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                      />
+                      {fieldErrors.extra_revision_price && (
+                        <p className="mt-1 text-[11px] text-[#b91c1c]">
+                          {fieldErrors.extra_revision_price}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                      {formatRupiah(contract.extra_revision_price)}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 8 Butir Scope */}
+              <div className="mt-4 space-y-3">
+                <h3 className="text-xs font-semibold tracking-wide text-[#48484d] uppercase">
+                  8 Butir Scope
+                </h3>
+                {viewMode.isEditable ? (
+                  <div className="space-y-3">
+                    {SCOPE_LABELS.map((item) => {
+                      const val = form.scope[item.key] ?? "";
+                      const charCount = [...val].length;
+                      const err = fieldErrors.scope?.[item.key];
+                      const inputId = `scope-${item.key}`;
+                      return (
+                        <div key={item.key}>
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor={inputId}
+                              className="text-xs font-semibold text-[#1d1d1f]"
+                            >
+                              {item.label}
+                            </label>
+                            <span
+                              className={`font-mono text-[10px] tabular-nums ${
+                                charCount > MAX_SCOPE_CHARS
+                                  ? "font-semibold text-[#b91c1c]"
+                                  : "text-[#6e6e73]"
+                              }`}
+                            >
+                              {charCount}/{MAX_SCOPE_CHARS}
+                            </span>
+                          </div>
+                          <textarea
+                            id={inputId}
+                            rows={2}
+                            value={val}
+                            onChange={(e) =>
+                              updateScope(item.key, e.target.value)
+                            }
+                            aria-invalid={Boolean(err)}
+                            className="mt-1 w-full resize-y rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 py-2 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          />
+                          {err && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {err}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <dl className="divide-y divide-[#f0f0f3] text-xs">
+                    {SCOPE_LABELS.map((item) => (
+                      <div
+                        key={item.key}
+                        className="py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <dt className="font-semibold text-[#1d1d1f]">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-[#48484d]">
+                          {contract.scope[item.key] || "-"}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+
+              {/* Rencana Milestone di Kontrak */}
+              <div className="mt-5 border-t border-[#e5e5ea] pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-[#1d1d1f]">
+                      Rencana Milestone ({viewMode.isEditable ? form.milestones.length : contract.milestones.length})
+                    </h3>
+                    <p className="text-[11px] text-[#6e6e73]">
+                      Milestone terakhir menjadi Milestone final.
+                    </p>
+                  </div>
+
+                  {viewMode.isEditable && (
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        totalMilestonePercent === 100
+                          ? "bg-verified-green-bg text-verified-green-text"
+                          : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                      }`}
+                    >
+                      Total {totalMilestonePercent}%
+                    </span>
+                  )}
+                </div>
+
+                {viewMode.isEditable ? (
+                  <div className="mt-3 space-y-2.5">
+                    {form.milestones.map((ms, idx) => {
+                      const itemErr = fieldErrors.milestoneItems?.[idx];
+                      const estAmount =
+                        Number.isFinite(form.price) &&
+                        Number.isFinite(ms.percent)
+                          ? Math.floor((form.price * ms.percent) / 100)
+                          : 0;
+                      return (
+                        <div
+                          key={idx}
+                          className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
+                              {idx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={ms.title}
+                              onChange={(e) =>
+                                updateMilestone(idx, { title: e.target.value })
+                              }
+                              aria-label={`Judul Milestone ${idx + 1}`}
+                              placeholder="Mis. Konsep awal"
+                              className="min-w-0 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                            />
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="number"
+                                min={1}
+                                max={100}
+                                step={1}
+                                value={
+                                  Number.isFinite(ms.percent) ? ms.percent : ""
+                                }
+                                onChange={(e) =>
+                                  updateMilestone(idx, {
+                                    percent:
+                                      e.target.value === ""
+                                        ? Number.NaN
+                                        : Math.trunc(Number(e.target.value)),
+                                  })
+                                }
+                                aria-label={`Persentase Milestone ${idx + 1}`}
+                                className="w-16 rounded-lg border border-[#d2d2d7] bg-white px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                              />
+                              <span className="text-xs text-[#6e6e73]">%</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeMilestone(idx)}
+                              disabled={
+                                form.milestones.length <= MIN_MILESTONES
+                              }
+                              aria-label={`Hapus Milestone ${idx + 1}`}
+                              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] bg-white text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              <Trash2 size={13} aria-hidden />
+                            </button>
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#6e6e73]">
+                            <span>
+                              {idx === form.milestones.length - 1
+                                ? "Milestone final"
+                                : "Milestone antara"}
+                            </span>
+                            <span className="tabular-nums">
+                              Estimasi Tagihan {formatRupiah(estAmount)}
+                            </span>
+                          </div>
+                          {itemErr && (
+                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                              {itemErr}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {(fieldErrors.milestonesCount ||
+                      fieldErrors.milestonesTotal) && (
+                      <p className="text-[11px] font-medium text-[#b91c1c]">
+                        {fieldErrors.milestonesCount ??
+                          fieldErrors.milestonesTotal}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={addMilestone}
+                      disabled={form.milestones.length >= MAX_MILESTONES}
+                      className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Plus size={14} aria-hidden />
+                      Tambah Milestone ({form.milestones.length}/{MAX_MILESTONES})
+                    </button>
+                  </div>
+                ) : (
+                  <ol className="mt-3 space-y-2">
+                    {contract.milestones.map((ms, idx) => (
+                      <li
+                        key={`${ms.title}-${idx}`}
+                        className="flex items-center justify-between rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-[#1d1d1f]">
+                          {idx + 1}. {ms.title}
+                        </span>
+                        <span className="tabular-nums text-[#6e6e73]">
+                          {ms.percent}% ·{" "}
+                          {formatRupiah(
+                            Math.floor((contract.price * ms.percent) / 100),
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+
+              {/* Aksi Kontrak & Status Persetujuan */}
+              <div className="mt-5 border-t border-[#e5e5ea] pt-4">
+                {viewMode.isLocked && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-xs">
+                    <div>
+                      <p className="font-semibold text-[#0051a8]">
+                        Disetujui oleh {contract.approved_name ?? project.client_name}
+                      </p>
+                      {contract.approved_at && (
+                        <p className="mt-0.5 text-[#48484d]">
+                          {formatWibTimestamp(contract.approved_at)}
+                        </p>
+                      )}
+                    </div>
+                    <ShieldCheck
+                      size={20}
+                      className="shrink-0 text-[#0051a8]"
+                      aria-hidden
+                    />
+                  </div>
+                )}
+
+                {viewMode.canWithdraw && (
+                  <div className="space-y-3">
+                    <p className="text-xs leading-relaxed text-[#6e6e73]">
+                      Kontrak sedang ditinjau Klien dan tampil hanya-baca. Tarik
+                      kembali ke draft bila perlu diubah sebelum Klien setuju.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleWithdrawContract()}
+                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RotateCcw size={14} aria-hidden />
+                      {busyAction === "withdraw"
+                        ? "Menarik kembali..."
+                        : "Tarik kembali"}
+                    </button>
+                  </div>
+                )}
+
+                {viewMode.isEditable && (
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleSaveDraft()}
+                      className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Save size={14} aria-hidden />
+                      {busyAction === "save" ? "Menyimpan..." : "Simpan draft"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleSendContract()}
+                      className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Send size={14} aria-hidden />
+                      {busyAction === "send"
+                        ? "Mengirim..."
+                        : "Kirim kontrak"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Kolom Kanan: Link Klien & Ringkasan Milestone */}
+          <div className="space-y-5">
+            {project.client_link && (
+              <section
+                aria-label="Link proyek untuk Klien"
+                className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
+              >
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#1d1d1f]">
+                      Link proyek untuk Klien
+                    </p>
+                    <p className="mt-1 truncate font-mono text-xs text-[#48484d]">
+                      {fullClientUrl}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyClientLink()}
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-3.5 text-xs font-medium text-[#f5f5f7] hover:bg-[#48484d]"
+                    >
+                      {copiedLink ? (
+                        <>
+                          <Check size={14} className="text-[#4ad0be]" aria-hidden />
+                          Tersalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} aria-hidden />
+                          Salin link
+                        </>
+                      )}
+                    </button>
+                    {contract.status !== "draft" && (
+                      <Link
+                        href={project.client_link}
+                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                      >
+                        <ExternalLink size={14} aria-hidden />
+                        Buka tampilan Klien
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-2.5 text-[11px] text-[#6e6e73]">
+                  {contract.status === "draft"
+                    ? "Token pada link ini menjadi kunci akses Klien. Klien dapat membukanya setelah Kontrak dikirim."
+                    : "Kirimkan tautan ini ke Klien agar dapat meninjau Kontrak, Milestone, dan Tagihan tanpa perlu akun."}
+                </p>
+              </section>
+            )}
+
+            <section
+              aria-labelledby="freelancer-milestones-heading"
+              className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0f0f3] pb-3.5">
+                <div>
+                  <h2
+                    id="freelancer-milestones-heading"
+                    className="text-sm font-semibold text-[#1d1d1f]"
+                  >
+                    Milestone & Tagihan
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#6e6e73]">
+                    Sisa kuota Putaran:{" "}
+                    <span className="font-semibold tabular-nums text-[#1d1d1f]">
+                      {project.remaining_revision_quota ??
+                        project.contract.revision_quota}{" "}
+                      dari {project.contract.revision_quota} Putaran
+                    </span>
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${billingTone.badgeClass}`}
+                >
+                  {STAGE_ACCENTS.billing.label} · {billingTone.statusLabel}
+                </span>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {milestonesToDisplay.map((ms, idx) => {
+                  const msMeta =
+                    MILESTONE_STATUS_LABEL[ms.status] ??
+                    MILESTONE_STATUS_LABEL.in_progress;
+                  const shareAmount = Math.floor(
+                    (contract.price * ms.percent) / 100,
+                  );
+                  return (
+                    <article
+                      key={ms.id}
+                      className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-white text-xs font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
+                              {idx + 1}
+                            </span>
+                            <h3 className="text-sm font-semibold text-[#1d1d1f]">
+                              {ms.title}
+                            </h3>
+                          </div>
+                          <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
+                            Porsi {ms.percent}% · Estimasi Tagihan{" "}
+                            {formatRupiah(shareAmount)}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${msMeta.toneClass}`}
+                        >
+                          {msMeta.label}
+                        </span>
+                      </div>
+
+                      {ms.invoices.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#e5e5ea] pt-2.5">
+                          {ms.invoices.map((inv) => (
+                            <span
+                              key={inv.id}
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                                inv.status === "paid"
+                                  ? "bg-verified-green-bg text-verified-green-text"
+                                  : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
+                              }`}
+                            >
+                              {formatRupiah(inv.amount)} ·{" "}
+                              {inv.status === "paid" ? "Lunas" : "Belum lunas"}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+
+              <p className="mt-4 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] px-3.5 py-2.5 text-xs text-[#6e6e73]">
+                File asli proyek tetap tersegel hingga Milestone final disetujui
+                dan seluruh Tagihan proyek lunas lewat QRIS.
+              </p>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
