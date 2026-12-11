@@ -298,8 +298,8 @@ export function FreelancerProjectShell({
   return (
     <div className="min-h-svh bg-[#f5f5f7] pb-16 text-[#1d1d1f] [color-scheme:light]">
       <header className="border-b border-[#e5e5ea] bg-white">
-        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="mx-auto grid max-w-[1320px] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-3.5 [grid-template-areas:'nav_nav'_'id_actions'] sm:px-6 lg:grid-cols-[1fr_minmax(0,auto)_1fr] lg:[grid-template-areas:'nav_id_actions']">
+          <div className="flex [grid-area:nav] items-center gap-3">
             <Link
               href="/dashboard"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e5e5ea] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
@@ -308,21 +308,17 @@ export function FreelancerProjectShell({
               Dashboard
             </Link>
             <Logo className="text-base text-[#1d1d1f]" />
-            <span className="text-[#d2d2d7]" aria-hidden>
-              /
-            </span>
-            <div className="flex flex-wrap items-baseline gap-2">
-              <h1 className="text-sm font-semibold text-[#1d1d1f] sm:text-base">
-                {project.name}
-              </h1>
-              <span className="text-xs text-[#6e6e73]">
-                {CATEGORY_LABELS[project.category] ?? project.category} · Klien:{" "}
-                {project.client_name}
-              </span>
-            </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 [grid-area:id] lg:text-center">
+            <h1 className="truncate text-base font-semibold text-[#1d1d1f]">
+              {project.name}
+            </h1>
+            <p className="truncate text-xs text-[#6e6e73]">
+              {CATEGORY_LABELS[project.category] ?? project.category} · Klien:{" "}
+              {project.client_name}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end [grid-area:actions]">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${statusMeta.toneClass}`}
             >
