@@ -525,6 +525,838 @@ export function DashboardShell({
     }
   }
 
+  function renderOverviewTab() {
+    if (resolvedTab !== "overview") return null;
+    const overviewBillingTone = getBillingStageTone(
+      metrics.issuedInvoiceTotal === 0
+        ? "none"
+        : metrics.unpaidTotal === 0
+        ? "paid"
+        : "unpaid",
+    );
+    const clampedPaidPct = Math.min(100, Math.max(0, metrics.paidPercent));
+    const barColor =
+      metrics.issuedInvoiceTotal > 0 && metrics.unpaidTotal === 0
+        ? "#3b6d11"
+        : "#158477";
+
+    const projectsCard = (
+      <section
+        aria-labelledby="card-active-projects-heading"
+        className="overflow-hidden rounded-2xl border border-[#cad8d9] bg-white"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#dce6e7] bg-[#f7fcfb] px-5 pt-[18px] pb-3.5">
+          <div>
+            <h2
+              id="card-active-projects-heading"
+              className="text-base font-semibold text-[#1d1d1f]"
+            >
+              {DASHBOARD_COPY.activeProjectsHeading}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#48484d]">
+              {isFreelancer
+                ? DASHBOARD_COPY.activeProjectsFreelancerSub
+                : DASHBOARD_COPY.activeProjectsClientSub}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("projects")}
+            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#11786c] transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+          >
+            Proyek Saya
+            <ChevronRight size={14} aria-hidden />
+          </button>
+        </div>
+
+        <div className="px-5 pt-3.5 pb-5">
+          {projects.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "all", label: "Semua" },
+                      { id: "action", label: "Perlu aksi" },
+                      { id: "waiting", label: "Menunggu" },
+                      { id: "done", label: "Selesai" },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFilter(f.id)}
+                      className={`h-[34px] cursor-pointer rounded-lg border px-3 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+                        filter === f.id
+                          ? "border-[#19514b] bg-[#19514b] font-semibold text-white"
+                          : "border-[#d2d2d7] bg-white font-medium text-[#48484d] hover:bg-[#f5f5f7]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {query.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    className="cursor-pointer text-xs font-medium text-[#11786c] hover:underline"
+                  >
+                    Reset pencarian
+                  </button>
+                )}
+              </div>
+
+              <div className="relative lg:hidden">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6e6e73]"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Cari proyek..."
+                  aria-label="Cari proyek di mobile"
+                  className="h-10 w-full rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                />
+              </div>
+            </div>
+          )}
+
+          {hydratingProjects ? (
+            <div className="mt-4 space-y-3 border-t border-[#f0f0f3] pt-4" aria-busy="true">
+              <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
+              <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
+            </div>
+          ) : visibleProjects.length > 0 ? (
+            <div className="mt-3.5 divide-y divide-[#f0f0f3] border-t border-[#f0f0f3]">
+              {visibleProjects.map((project: DashboardProjectItem) => {
+                const meta = CONTRACT_STATUS_META[project.contractStatus];
+                const progress =
+                  project.totalMilestones > 0
+                    ? Math.round(
+                        (project.completedMilestones / project.totalMilestones) * 100,
+                      )
+                    : 0;
+                const hint = isFreelancer
+                  ? project.actionHintFreelancer
+                  : project.actionHintClient;
+                const needsAttention = isFreelancer
+                  ? project.needsFreelancerAction
+                  : project.needsClientAction;
+                const revisionState = classifyRevisionQuota(
+                  project.revisionsUsed,
+                  project.revisionQuota,
+                  project.isUnlocked,
+                );
+
+                return (
+                  <article key={project.id} className="py-4 last:pb-1.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs text-[#6e6e73]">
+                          {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
+                          {isFreelancer
+                            ? project.clientName
+                            : `Oleh ${project.freelancerName}`}
+                        </p>
+                        <h3 className="mt-0.5 text-sm font-semibold text-[#1d1d1f]">
+                          {project.name}
+                        </h3>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${meta.toneClass}`}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2 text-[#6e6e73]">
+                        <span>{project.activeMilestoneLabel}</span>
+                        <span aria-hidden>·</span>
+                        <span>
+                          Putaran {project.revisionsUsed}/{project.revisionQuota}
+                        </span>
+                        {revisionState.label && (
+                          <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
+                            {revisionState.label}
+                          </span>
+                        )}
+                        {project.unpaidAmount > 0 && (
+                          <>
+                            <span aria-hidden>·</span>
+                            <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
+                              Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <span className="font-semibold text-[#1d1d1f]">
+                        {formatRupiah(project.price)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-[2px] bg-[#d9e3e4]">
+                      <div
+                        className="h-full bg-[#158477]"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                      <p
+                        className={`text-xs font-medium ${
+                          isFreelancer && project.aiSuggestion
+                            ? "text-[#11786c]"
+                            : needsAttention
+                            ? "text-pending-amber-text"
+                            : "text-[#6e6e73]"
+                        }`}
+                      >
+                        {hint}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isFreelancer ? (
+                          <Link
+                            href={`/projects/${project.id}`}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                          >
+                            <ExternalLink size={13} aria-hidden />
+                            Buka
+                          </Link>
+                        ) : (
+                          <Link
+                            href={project.clientLink}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                          >
+                            <ExternalLink size={13} aria-hidden />
+                            Buka link
+                          </Link>
+                        )}
+
+                        {isFreelancer && project.clientLink && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyClientLink(project.id, project.clientLink)
+                            }
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                          >
+                            {copiedId === project.id ? (
+                              <>
+                                <Check size={13} className="text-[#3b6d11]" aria-hidden />
+                                Tersalin
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={13} aria-hidden />
+                                Salin link
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-dashed border-[#d2d2d7] bg-[#fbfbfd] p-8 text-center">
+              <p className="text-sm font-semibold text-[#1d1d1f]">
+                {projects.length === 0
+                  ? isFreelancer
+                    ? "Belum ada proyek."
+                    : "Belum ada proyek aktif."
+                  : "Tidak ada proyek yang cocok dengan filter."}
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-[#6e6e73]">
+                {projects.length === 0
+                  ? isFreelancer
+                    ? "Buat proyek baru langsung untuk Klien WhatsApp agar Kontrak 8 butir dan link /p/{token} langsung siap."
+                    : "Proyek akan muncul di sini setelah kamu memilih Penawaran pada Brief yang kamu posting."
+                  : "Coba ubah filter status atau kata kunci pencarian proyekmu."}
+              </p>
+              {projects.length === 0 && isFreelancer && (
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                >
+                  <Plus size={16} aria-hidden />
+                  Proyek baru
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="mt-4 rounded-xl border border-[#c8d7d8] bg-[#f2f7f7] px-3.5 py-3">
+            <p className="text-xs font-semibold text-[#163b37]">
+              {DASHBOARD_COPY.sealedFilesNoteTitle}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#536364]">
+              {DASHBOARD_COPY.sealedFilesNoteBody}
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+
+    const aiCard = isFreelancer && aiFeaturedProject?.aiSuggestion ? (
+      <section
+        aria-labelledby="card-ai-scope-heading"
+        className="rounded-2xl border-[1.5px] border-dashed border-[#4ad0be] bg-white p-5"
+      >
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#4ad0be] bg-[#eefaf8] px-2.5 py-1 text-[11px] font-medium text-[#11786c]">
+          <Sparkles size={12} aria-hidden />
+          Saran AI · Menunggu konfirmasi
+        </span>
+
+        <h2
+          id="card-ai-scope-heading"
+          className="mt-3 text-lg font-semibold leading-snug text-[#1d1d1f]"
+        >
+          {aiFeaturedProject.aiSuggestion.outOfScopeCount} Permintaan ditandai Di luar
+          scope
+        </h2>
+
+        <div className="mt-2">
+          <span className="inline-flex items-center rounded-full bg-[#eefaf8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#11786c]">
+            Usulan +{formatRupiah(aiFeaturedProject.aiSuggestion.suggestedPrice)}
+          </span>
+        </div>
+
+        <p className="mt-2.5 text-xs leading-relaxed text-[#1d1d1f]">
+          <span className="font-semibold">{aiFeaturedProject.name}</span> ·{" "}
+          {aiFeaturedProject.aiSuggestion.summary}
+        </p>
+
+        <p className="mt-2 text-xs leading-relaxed text-[#6e6e73]">
+          {DASHBOARD_COPY.aiSignalDisclaimer}
+        </p>
+
+        <Link
+          href={`/projects/${aiFeaturedProject.id}`}
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-sm font-medium text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+        >
+          Tinjau & konfirmasi
+          <ChevronRight size={16} aria-hidden />
+        </Link>
+      </section>
+    ) : (
+      <section
+        aria-labelledby="card-ai-fallback-heading"
+        className="flex flex-col gap-3 rounded-2xl border border-[#e5e5ea] bg-white p-[18px]"
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          <h2
+            id="card-ai-fallback-heading"
+            className="text-sm font-semibold text-[#1d1d1f]"
+          >
+            {isFreelancer ? "Penjaga Scope AI" : "Akses Klien"}
+          </h2>
+          <span className="font-mono text-[11px] font-semibold tabular-nums text-[#6e6e73]">
+            {isFreelancer ? "0 menunggu" : "via /p/{token}"}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1.5 rounded-[10px] border border-[#ececf0] bg-[#fbfbfd] px-3 py-[11px]">
+          <p className="text-[12.5px] font-semibold text-[#1d1d1f]">
+            {isFreelancer
+              ? "Belum ada saran yang perlu ditinjau"
+              : "Persetujuan langsung tanpa login"}
+          </p>
+          <p className="text-xs leading-relaxed text-[#6e6e73]">
+            {isFreelancer
+              ? "Paket Revisi dari Klien otomatis diberi saran label dan usulan harga — tidak pernah dikirim sebelum kamu konfirmasi."
+              : "Kontrak, Milestone, Paket Revisi, dan Tagihan QRIS dibuka lewat tautan proyek dari Freelancer."}
+          </p>
+        </div>
+
+        {isFreelancer ? (
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+          >
+            <Plus size={14} aria-hidden />
+            Proyek baru
+          </button>
+        ) : projects[0]?.clientLink ? (
+          <Link
+            href={projects[0].clientLink}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+          >
+            Buka link proyek terbaru
+            <ChevronRight size={14} aria-hidden />
+          </Link>
+        ) : null}
+      </section>
+    );
+
+    const actionQueueCard = (
+      <section
+        aria-labelledby="card-action-queue-heading"
+        className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
+      >
+        <div>
+          <h2
+            id="card-action-queue-heading"
+            className="text-sm font-semibold text-[#1d1d1f]"
+          >
+            {DASHBOARD_COPY.actionQueueHeading}
+          </h2>
+          <p className="mt-0.5 text-xs text-[#6e6e73] tabular-nums">
+            {actionItems.length} hal perlu ditindaklanjuti
+          </p>
+        </div>
+
+        {actionItems.length > 0 ? (
+          <div className="mt-3 space-y-1">
+            {actionItems.map((item) => {
+              const { icon: Icon, wrapClass } = actionItemAppearance(item.kind);
+              const content = (
+                <>
+                  <span
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-full ${wrapClass}`}
+                    aria-hidden
+                  >
+                    <Icon size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold leading-snug text-[#1d1d1f]">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-snug text-[#6e6e73]">
+                      {item.description}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    className="shrink-0 text-[#6e6e73]"
+                    aria-hidden
+                  />
+                </>
+              );
+
+              const rowClass =
+                "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]";
+
+              if (!isFreelancer && item.clientLink) {
+                return (
+                  <Link key={item.key} href={item.clientLink} className={rowClass}>
+                    {content}
+                  </Link>
+                );
+              }
+
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleActionItemClick(item)}
+                  className={`cursor-pointer ${rowClass}`}
+                >
+                  {content}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-xl border border-dashed border-[#e5e5ea] bg-[#fbfbfd] p-4 text-center text-xs text-[#6e6e73]">
+            Tidak ada tindakan tertunda saat ini.
+          </p>
+        )}
+      </section>
+    );
+
+    return (
+      <div className="flex flex-col gap-5">
+        <section
+          aria-label="Ringkasan angka utama"
+          className="grid grid-cols-2 gap-[11px] lg:grid-cols-4"
+        >
+          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+              {DASHBOARD_COPY.billingHeading}
+            </span>
+            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+              {formatPercentId(metrics.paidPercent)}
+            </p>
+            <div className="space-y-1.5">
+              <div
+                className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
+                aria-hidden
+              >
+                <div
+                  className="h-full transition-all motion-reduce:transition-none"
+                  style={{ width: `${clampedPaidPct}%`, backgroundColor: barColor }}
+                />
+              </div>
+              <p className="text-[11.5px] text-[#6e6e73]">
+                {overviewBillingTone.statusLabel}
+              </p>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+              Total Kontrak
+            </span>
+            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+              <AnimatedRupiah value={metrics.totalContractValue} />
+            </p>
+            <p className="text-[11.5px] text-[#6e6e73]">
+              {metrics.projectCount} proyek terdaftar
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+              Tagihan Lunas
+            </span>
+            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+              {formatRupiah(metrics.paidTotal)}
+            </p>
+            <p
+              className={`text-[11.5px] font-medium ${
+                metrics.unpaidTotal > 0 ? "text-[#92400e]" : "text-[#27500a]"
+              }`}
+            >
+              {metrics.unpaidTotal > 0
+                ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
+                : `${metrics.paidInvoicesCount} Tagihan lunas`}
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+              File Asli Terbuka
+            </span>
+            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+              {metrics.unlockedCount} / {metrics.projectCount}
+            </p>
+            <p className="text-[11.5px] text-[#6e6e73]">
+              Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota}
+            </p>
+          </div>
+        </section>
+
+        <DashboardAnalyticsCharts
+          userId={user.id}
+          role={user.role}
+          projects={projects}
+          metrics={metrics}
+          referenceDateIso={referenceDateIso}
+          onSelectFilter={setFilter}
+        />
+
+        <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
+          <div className="flex min-w-0 flex-col gap-5">
+            {actionQueueCard}
+            {aiCard}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderBriefsTab() {
+    if (resolvedTab !== "briefs") return null;
+    const visibleBriefs = filterBriefsClientSide(briefs, {
+      category: briefCategory,
+      city: briefCity,
+      onlyOpen: isFreelancer,
+    });
+    const hasBriefFilter = briefCategory !== "all" || briefCity.trim().length > 0;
+
+    return (
+      <section className="space-y-4">
+            {briefBanner && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#27500a]/25 bg-[#eef6e7] px-4 py-3 text-xs font-medium text-[#27500a]"
+              >
+                <span>{briefBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setBriefBanner(null)}
+                  className="cursor-pointer underline hover:no-underline"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
+
+            {apiAvailability.briefsList && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void refreshBriefsBoard(briefCategory, briefCity);
+                }}
+                className="flex flex-col gap-3 rounded-2xl border border-[#e5e5ea] bg-white p-4 sm:flex-row sm:items-end sm:justify-between"
+              >
+                <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="board-filter-category"
+                      className="block text-xs font-semibold text-[#1d1d1f]"
+                    >
+                      Kategori
+                    </label>
+                    <select
+                      id="board-filter-category"
+                      value={briefCategory}
+                      onChange={(e) => {
+                        const next = e.target.value as Category | "all";
+                        setBriefCategory(next);
+                        void refreshBriefsBoard(next, briefCity);
+                      }}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                    >
+                      <option value="all">Semua kategori</option>
+                      {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
+                        <option key={k} value={k}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="board-filter-city"
+                      className="block text-xs font-semibold text-[#1d1d1f]"
+                    >
+                      Kota
+                    </label>
+                    <input
+                      id="board-filter-city"
+                      type="search"
+                      value={briefCity}
+                      onChange={(e) => setBriefCity(e.target.value)}
+                      placeholder="Cari kota (mis. Malang)"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={loadingBriefs}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+                  >
+                    {loadingBriefs ? "Memuat..." : "Terapkan filter"}
+                  </button>
+                  {hasBriefFilter && (
+                    <button
+                      type="button"
+                      disabled={loadingBriefs}
+                      onClick={() => {
+                        setBriefCategory("all");
+                        setBriefCity("");
+                        void refreshBriefsBoard("all", "");
+                      }}
+                      className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium text-[#11786c] hover:underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                  {!isFreelancer && (
+                    <button
+                      type="button"
+                      onClick={() => setBriefModalOpen(true)}
+                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
+                    >
+                      <Plus size={15} aria-hidden />
+                      Posting Brief baru
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+
+            {briefFilterError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-[#b91c1c]/30 bg-[#fef2f2] px-4 py-2.5 text-xs font-medium text-[#b91c1c]"
+              >
+                {briefFilterError}
+              </p>
+            )}
+
+            {visibleBriefs.length > 0 ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {visibleBriefs.map((b) => (
+                  <article
+                    key={b.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-stage-brief-tint px-5 py-2.5">
+                      <p className="text-xs text-[#6e6e73]">
+                        {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} · {b.deadlineLabel}
+                      </p>
+                      <p
+                        className={`text-xs font-medium ${
+                          b.status === "open" ? "text-[#27500a]" : "text-[#48484d]"
+                        }`}
+                      >
+                        {b.status === "open" ? "Terbuka" : "Tertutup"}
+                      </p>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
+                      <div>
+                        <Link
+                          href={`/briefs/${b.id}`}
+                          className="text-[15px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
+                        >
+                          {b.title}
+                        </Link>
+                        <p className="mt-2 text-[20px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-[#1d1d1f]">
+                          {formatRupiah(b.budget)}
+                        </p>
+                        <p className="mt-0.5 text-xs tabular-nums text-[#6e6e73]">
+                          Anggaran · Oleh {b.clientName} · {b.offerCount} {STAGE_ACCENTS.offer.label}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                          href={`/briefs/${b.id}`}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                        >
+                          {isFreelancer
+                            ? "Lihat detail & ajukan penawaran"
+                            : b.offerCount > 0 && b.status === "open"
+                            ? "Bandingkan Penawaran"
+                            : "Lihat detail"}
+                          <ChevronRight size={14} aria-hidden />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
+                <p className="text-base font-semibold text-[#1d1d1f]">
+                  {apiAvailability.briefsList
+                    ? hasBriefFilter
+                      ? "Tidak ada Brief yang cocok dengan filter."
+                      : isFreelancer
+                      ? "Belum ada Brief terbuka saat ini."
+                      : "Belum ada Brief yang diposting."
+                    : "Papan Brief belum aktif di server API ini."}
+                </p>
+                <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
+                  {apiAvailability.briefsList
+                    ? hasBriefFilter
+                      ? "Coba pilih kategori lain atau hapus kata kunci kota."
+                      : isFreelancer
+                      ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
+                      : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."
+                    : isFreelancer
+                    ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
+                    : "Endpoint daftar Brief belum aktif di server API ini."}
+                </p>
+                {hasBriefFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBriefCategory("all");
+                      setBriefCity("");
+                      void refreshBriefsBoard("all", "");
+                    }}
+                    className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-5 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                  >
+                    Reset filter
+                  </button>
+                ) : isFreelancer ? (
+                  <button
+                    type="button"
+                    onClick={openCreateModal}
+                    className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                  >
+                    <Plus size={16} aria-hidden />
+                    Proyek baru
+                  </button>
+                ) : (
+                  apiAvailability.briefsList && (
+                    <button
+                      type="button"
+                      onClick={() => setBriefModalOpen(true)}
+                      className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
+                    >
+                      <Plus size={16} aria-hidden />
+                      Posting Brief pertama
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+          </section>
+    );
+  }
+
+  function renderProfileTab() {
+    if (resolvedTab !== "profile" || !isFreelancer) return null;
+    return (
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-[#e5e5ea] bg-white p-6">
+          <div className="flex flex-wrap items-center gap-4 border-b border-[#f0f0f3] pb-5">
+            <div
+              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#158477] text-sm font-semibold text-white"
+              aria-hidden
+            >
+              {getInitials(displayName)}
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-[#1d1d1f]">{displayName}</h2>
+              <p className="text-xs text-[#6e6e73]">
+                Akun Freelancer terdaftar
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-5 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+              <dt className="text-xs font-medium text-[#6e6e73]">Nama lengkap</dt>
+              <dd className="mt-1 text-sm font-semibold text-[#1d1d1f]">
+                {user.full_name?.trim() || "Belum diisi"}
+              </dd>
+            </div>
+            <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+              <dt className="text-xs font-medium text-[#6e6e73]">Email</dt>
+              <dd className="mt-1 text-sm font-semibold text-[#1d1d1f]">{user.email}</dd>
+            </div>
+            <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+              <dt className="text-xs font-medium text-[#6e6e73]">Nomor telepon</dt>
+              <dd className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
+                {user.phone?.trim() || "Belum diisi"}
+              </dd>
+            </div>
+          </dl>
+
+          {!(apiAvailability.profileEdit && initialProfile) && (
+            <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] p-4 text-xs text-[#48484d]">
+              <Info size={16} className="mt-0.5 shrink-0 text-[#11786c]" aria-hidden />
+              <p className="leading-relaxed">
+                Profil Freelancer belum dapat dimuat dari server API. Muat ulang halaman untuk
+                menyunting kota, kategori, dan portofolio.
+              </p>
+            </div>
+          )}
+        </div>
+        {apiAvailability.profileEdit && initialProfile && (
+          <FreelancerProfileEditor initialProfile={initialProfile} />
+        )}
+      </section>
+    );
+  }
+
   return (
     <div className="min-h-svh bg-[#f5f5f7] pb-12 text-[#1d1d1f] [color-scheme:light] lg:grid lg:grid-cols-[264px_1fr]">
       {/* Header & Navigasi Mobile (< lg) */}
@@ -681,8 +1513,7 @@ export function DashboardShell({
       {/* Kanvas Utama */}
       <main className="dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
         <div className="mx-auto max-w-[1220px] space-y-6">
-          {/* Header Halaman (Satu CTA Utama) */}
-          <div className="flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
+          <div className="dashboard-projects-header flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.04em] text-[#1d1d1f]">
                 {pageHeading}
@@ -692,90 +1523,35 @@ export function DashboardShell({
             <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
           </div>
 
-          {/* TAB 1: RINGKASAN */}
-          {resolvedTab === "overview" && (() => {
-            const overviewBillingTone = getBillingStageTone(
-              metrics.issuedInvoiceTotal === 0
-                ? "none"
-                : metrics.unpaidTotal === 0
-                ? "paid"
-                : "unpaid",
-            );
-            const clampedPaidPct = Math.min(100, Math.max(0, metrics.paidPercent));
-            const barColor =
-              metrics.issuedInvoiceTotal > 0 && metrics.unpaidTotal === 0
-                ? "#3b6d11"
-                : "#158477";
+          {renderOverviewTab()}
 
-            const projectsCard = (
-              <section
-                aria-labelledby="card-active-projects-heading"
-                className="overflow-hidden rounded-2xl border border-[#cad8d9] bg-white"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#dce6e7] bg-[#f7fcfb] px-5 pt-[18px] pb-3.5">
-                  <div>
-                    <h2
-                      id="card-active-projects-heading"
-                      className="text-base font-semibold text-[#1d1d1f]"
-                    >
-                      {DASHBOARD_COPY.activeProjectsHeading}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#48484d]">
-                      {isFreelancer
-                        ? DASHBOARD_COPY.activeProjectsFreelancerSub
-                        : DASHBOARD_COPY.activeProjectsClientSub}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("projects")}
-                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#11786c] transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                  >
-                    Proyek Saya
-                    <ChevronRight size={14} aria-hidden />
-                  </button>
-                </div>
-
-                <div className="px-5 pt-3.5 pb-5">
+          {resolvedTab === "projects" && (
+            <>
                   {projects.length > 0 && (
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          {(
-                            [
-                              { id: "all", label: "Semua" },
-                              { id: "action", label: "Perlu aksi" },
-                              { id: "waiting", label: "Menunggu" },
-                              { id: "done", label: "Selesai" },
-                            ] as const
-                          ).map((f) => (
-                            <button
-                              key={f.id}
-                              type="button"
-                              onClick={() => setFilter(f.id)}
-                              className={`h-[34px] cursor-pointer rounded-lg border px-3 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
-                                filter === f.id
-                                  ? "border-[#19514b] bg-[#19514b] font-semibold text-white"
-                                  : "border-[#d2d2d7] bg-white font-medium text-[#48484d] hover:bg-[#f5f5f7]"
-                              }`}
-                            >
-                              {f.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        {query.trim() && (
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: "all", label: "Semua" },
+                            { id: "action", label: "Perlu aksi" },
+                            { id: "waiting", label: "Menunggu" },
+                            { id: "done", label: "Selesai" },
+                          ] as const
+                        ).map((f) => (
                           <button
+                            key={f.id}
                             type="button"
-                            onClick={() => setQuery("")}
-                            className="cursor-pointer text-xs font-medium text-[#11786c] hover:underline"
+                            onClick={() => setFilter(f.id)}
+                            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8] ${
+                              filter === f.id ? "dashboard-projects-pill-active" : "dashboard-projects-pill-idle bg-white"
+                            }`}
                           >
-                            Reset pencarian
+                            {f.label}
                           </button>
-                        )}
+                        ))}
                       </div>
 
-                      <div className="relative lg:hidden">
+                      <div className="relative w-full sm:w-64 lg:hidden">
                         <Search
                           size={15}
                           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6e6e73]"
@@ -786,20 +1562,20 @@ export function DashboardShell({
                           value={query}
                           onChange={(e) => handleSearchChange(e.target.value)}
                           placeholder="Cari proyek..."
-                          aria-label="Cari proyek di mobile"
-                          className="h-10 w-full rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                          aria-label="Cari proyek di tab proyek"
+                          className="h-10 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#0051a8]"
                         />
                       </div>
                     </div>
                   )}
 
                   {hydratingProjects ? (
-                    <div className="mt-4 space-y-3 border-t border-[#f0f0f3] pt-4" aria-busy="true">
-                      <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
-                      <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
+                    <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
+                      <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
+                      <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
                     </div>
                   ) : visibleProjects.length > 0 ? (
-                    <div className="mt-3.5 divide-y divide-[#f0f0f3] border-t border-[#f0f0f3]">
+                    <div className="grid gap-4 md:grid-cols-2">
                       {visibleProjects.map((project: DashboardProjectItem) => {
                         const meta = CONTRACT_STATUS_META[project.contractStatus];
                         const progress =
@@ -821,62 +1597,64 @@ export function DashboardShell({
                         );
 
                         return (
-                          <article key={project.id} className="py-4 last:pb-1.5">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-xs text-[#6e6e73]">
-                                  {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
-                                  {isFreelancer
-                                    ? project.clientName
-                                    : `Oleh ${project.freelancerName}`}
-                                </p>
-                                <h3 className="mt-0.5 text-sm font-semibold text-[#1d1d1f]">
-                                  {project.name}
-                                </h3>
-                              </div>
-                              <span
-                                className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${meta.toneClass}`}
-                              >
-                                {meta.label}
-                              </span>
-                            </div>
-
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-                              <div className="flex flex-wrap items-center gap-2 text-[#6e6e73]">
-                                <span>{project.activeMilestoneLabel}</span>
-                                <span aria-hidden>·</span>
-                                <span>
-                                  Putaran {project.revisionsUsed}/{project.revisionQuota}
+                          <article
+                            key={project.id}
+                            className="dashboard-projects-card flex flex-col justify-between rounded-2xl border border-[#e5e5ea] bg-white"
+                          >
+                            <div className="dashboard-projects-card-top">
+                              <div className="flex items-start justify-between gap-3">
+                                <div>
+                                  <p className="text-xs text-[#6e6e73]">
+                                    {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
+                                    {isFreelancer
+                                      ? project.clientName
+                                      : `Oleh ${project.freelancerName}`}
+                                  </p>
+                                  <h2 className="mt-1 text-base font-semibold text-[#1d1d1f]">
+                                    {project.name}
+                                  </h2>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
+                                >
+                                  {meta.label}
                                 </span>
-                                {revisionState.label && (
-                                  <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                                    {revisionState.label}
-                                  </span>
-                                )}
-                                {project.unpaidAmount > 0 && (
-                                  <>
-                                    <span aria-hidden>·</span>
-                                    <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                                      Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
-                                    </span>
-                                  </>
-                                )}
                               </div>
-                              <span className="font-semibold text-[#1d1d1f]">
-                                {formatRupiah(project.price)}
-                              </span>
-                            </div>
 
-                            <div className="mt-2 h-[3px] w-full overflow-hidden rounded-[2px] bg-[#d9e3e4]">
-                              <div
-                                className="h-full bg-[#158477]"
-                                style={{ width: `${progress}%` }}
-                              />
-                            </div>
+                              <div className="mt-4 space-y-1.5">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="text-[#6e6e73]">
+                                    {project.activeMilestoneLabel} · Putaran {project.revisionsUsed}/
+                                    {project.revisionQuota}
+                                  </span>
+                                  <span className="font-semibold tabular-nums text-[#1d1d1f]">
+                                    {formatRupiah(project.price)}
+                                  </span>
+                                </div>
+                                {(revisionState.label || project.unpaidAmount > 0) && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {revisionState.label && (
+                                      <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
+                                        {revisionState.label}
+                                      </span>
+                                    )}
+                                    {project.unpaidAmount > 0 && (
+                                      <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text tabular-nums">
+                                        Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                <div className="dashboard-projects-progress-track h-[3px] w-full overflow-hidden rounded-full">
+                                  <div
+                                    className="dashboard-projects-progress-fill h-full rounded-full"
+                                    style={{ width: `${progress}%` }}
+                                  />
+                                </div>
+                              </div>
 
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                               <p
-                                className={`text-xs font-medium ${
+                                className={`mt-3 text-xs font-medium ${
                                   isFreelancer && project.aiSuggestion
                                     ? "text-[#11786c]"
                                     : needsAttention
@@ -886,68 +1664,68 @@ export function DashboardShell({
                               >
                                 {hint}
                               </p>
+                            </div>
 
-                              <div className="flex flex-wrap items-center gap-2">
-                                {isFreelancer ? (
-                                  <Link
-                                    href={`/projects/${project.id}`}
-                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                                  >
-                                    <ExternalLink size={13} aria-hidden />
-                                    Buka
-                                  </Link>
-                                ) : (
-                                  <Link
-                                    href={project.clientLink}
-                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                                  >
-                                    <ExternalLink size={13} aria-hidden />
-                                    Buka link
-                                  </Link>
-                                )}
+                            <div className="dashboard-projects-card-foot flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f3]">
+                              {isFreelancer ? (
+                                <Link
+                                  href={`/projects/${project.id}`}
+                                  className="dashboard-projects-btn-primary inline-flex h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
+                                >
+                                  <ExternalLink size={13} aria-hidden />
+                                  Buka proyek
+                                </Link>
+                              ) : (
+                                <Link
+                                  href={project.clientLink}
+                                  className="dashboard-projects-btn-primary inline-flex h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
+                                >
+                                  <ExternalLink size={13} aria-hidden />
+                                  Buka link proyek
+                                </Link>
+                              )}
 
-                                {isFreelancer && project.clientLink && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void copyClientLink(project.id, project.clientLink)
-                                    }
-                                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                                  >
-                                    {copiedId === project.id ? (
-                                      <>
-                                        <Check size={13} className="text-[#3b6d11]" aria-hidden />
-                                        Tersalin
-                                      </>
-                                    ) : (
-                                      <>
-                                        <Copy size={13} aria-hidden />
-                                        Salin link
-                                      </>
-                                    )}
-                                  </button>
-                                )}
-                              </div>
+                              {isFreelancer && project.clientLink && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void copyClientLink(project.id, project.clientLink)
+                                  }
+                                  className="dashboard-projects-btn-secondary inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium transition-colors"
+                                >
+                                  {copiedId === project.id ? (
+                                    <>
+                                      <Check size={13} className="text-[#3b6d11]" aria-hidden />
+                                      Tersalin
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy size={13} aria-hidden />
+                                      Salin link Klien
+                                    </>
+                                  )}
+                                </button>
+                              )}
                             </div>
                           </article>
                         );
                       })}
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-dashed border-[#d2d2d7] bg-[#fbfbfd] p-8 text-center">
-                      <p className="text-sm font-semibold text-[#1d1d1f]">
+                    <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
+                      <p className="text-base font-semibold text-[#1d1d1f]">
                         {projects.length === 0
                           ? isFreelancer
                             ? "Belum ada proyek."
                             : "Belum ada proyek aktif."
                           : "Tidak ada proyek yang cocok dengan filter."}
                       </p>
-                      <p className="mx-auto mt-1 max-w-sm text-xs text-[#6e6e73]">
+                      <p className="mx-auto mt-1.5 max-w-md text-xs text-[#6e6e73]">
                         {projects.length === 0
                           ? isFreelancer
-                            ? "Buat proyek baru langsung untuk Klien WhatsApp agar Kontrak 8 butir dan link /p/{token} langsung siap."
-                            : "Proyek akan muncul di sini setelah kamu memilih Penawaran pada Brief yang kamu posting."
-                          : "Coba ubah filter status atau kata kunci pencarian proyekmu."}
+                            ? "Buat proyek baru langsung untuk Klien WhatsApp agar draft Kontrak 8 butir langsung terbentuk."
+                            : "Proyek akan muncul di sini begitu kamu memilih Penawaran di Papan Brief."
+                          : "Coba pilih filter Semua atau hapus kata kunci pencarian."}
                       </p>
                       {projects.length === 0 && isFreelancer && (
                         <button
@@ -961,786 +1739,11 @@ export function DashboardShell({
                       )}
                     </div>
                   )}
-
-                  <div className="mt-4 rounded-xl border border-[#c8d7d8] bg-[#f2f7f7] px-3.5 py-3">
-                    <p className="text-xs font-semibold text-[#163b37]">
-                      {DASHBOARD_COPY.sealedFilesNoteTitle}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[#536364]">
-                      {DASHBOARD_COPY.sealedFilesNoteBody}
-                    </p>
-                  </div>
-                </div>
-              </section>
-            );
-
-            const aiCard = isFreelancer && aiFeaturedProject?.aiSuggestion ? (
-              <section
-                aria-labelledby="card-ai-scope-heading"
-                className="rounded-2xl border-[1.5px] border-dashed border-[#4ad0be] bg-white p-5"
-              >
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#4ad0be] bg-[#eefaf8] px-2.5 py-1 text-[11px] font-medium text-[#11786c]">
-                      <Sparkles size={12} aria-hidden />
-                      Saran AI · Menunggu konfirmasi
-                    </span>
-
-                    <h2
-                      id="card-ai-scope-heading"
-                      className="mt-3 text-lg font-semibold leading-snug text-[#1d1d1f]"
-                    >
-                      {aiFeaturedProject.aiSuggestion.outOfScopeCount} Permintaan ditandai Di luar
-                      scope
-                    </h2>
-
-                    <div className="mt-2">
-                      <span className="inline-flex items-center rounded-full bg-[#eefaf8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#11786c]">
-                        Usulan +{formatRupiah(aiFeaturedProject.aiSuggestion.suggestedPrice)}
-                      </span>
-                    </div>
-
-                    <p className="mt-2.5 text-xs leading-relaxed text-[#1d1d1f]">
-                      <span className="font-semibold">{aiFeaturedProject.name}</span> ·{" "}
-                      {aiFeaturedProject.aiSuggestion.summary}
-                    </p>
-
-                    <p className="mt-2 text-xs leading-relaxed text-[#6e6e73]">
-                      {DASHBOARD_COPY.aiSignalDisclaimer}
-                    </p>
-
-                    <Link
-                      href={`/projects/${aiFeaturedProject.id}`}
-                      className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-[#158477] px-4 text-sm font-medium text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                    >
-                      Tinjau & konfirmasi
-                      <ChevronRight size={16} aria-hidden />
-                    </Link>
-                  </section>
-                ) : (
-                  <section
-                    aria-labelledby="card-ai-fallback-heading"
-                    className="flex flex-col gap-3 rounded-2xl border border-[#e5e5ea] bg-white p-[18px]"
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h2
-                        id="card-ai-fallback-heading"
-                        className="text-sm font-semibold text-[#1d1d1f]"
-                      >
-                        {isFreelancer ? "Penjaga Scope AI" : "Akses Klien"}
-                      </h2>
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[#6e6e73]">
-                        {isFreelancer ? "0 menunggu" : "via /p/{token}"}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 rounded-[10px] border border-[#ececf0] bg-[#fbfbfd] px-3 py-[11px]">
-                      <p className="text-[12.5px] font-semibold text-[#1d1d1f]">
-                        {isFreelancer
-                          ? "Belum ada saran yang perlu ditinjau"
-                          : "Persetujuan langsung tanpa login"}
-                      </p>
-                      <p className="text-xs leading-relaxed text-[#6e6e73]">
-                        {isFreelancer
-                          ? "Paket Revisi dari Klien otomatis diberi saran label dan usulan harga — tidak pernah dikirim sebelum kamu konfirmasi."
-                          : "Kontrak, Milestone, Paket Revisi, dan Tagihan QRIS dibuka lewat tautan proyek dari Freelancer."}
-                      </p>
-                    </div>
-
-                    {isFreelancer ? (
-                      <button
-                        type="button"
-                        onClick={openCreateModal}
-                        className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                      >
-                        <Plus size={14} aria-hidden />
-                        Proyek baru
-                      </button>
-                    ) : projects[0]?.clientLink ? (
-                      <Link
-                        href={projects[0].clientLink}
-                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                      >
-                        Buka link proyek terbaru
-                        <ChevronRight size={14} aria-hidden />
-                      </Link>
-                    ) : null}
-                  </section>
-                );
-
-            const actionQueueCard = (
-              <section
-                aria-labelledby="card-action-queue-heading"
-                className="rounded-2xl border border-[#e5e5ea] bg-white p-5"
-              >
-                  <div>
-                    <h2
-                      id="card-action-queue-heading"
-                      className="text-sm font-semibold text-[#1d1d1f]"
-                    >
-                      {DASHBOARD_COPY.actionQueueHeading}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#6e6e73] tabular-nums">
-                      {actionItems.length} hal perlu ditindaklanjuti
-                    </p>
-                  </div>
-
-                  {actionItems.length > 0 ? (
-                    <div className="mt-3 space-y-1">
-                      {actionItems.map((item) => {
-                        const { icon: Icon, wrapClass } = actionItemAppearance(item.kind);
-                        const content = (
-                          <>
-                            <span
-                              className={`flex size-9 shrink-0 items-center justify-center rounded-full ${wrapClass}`}
-                              aria-hidden
-                            >
-                              <Icon size={16} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-xs font-semibold leading-snug text-[#1d1d1f]">
-                                {item.title}
-                              </span>
-                              <span className="mt-0.5 block text-xs leading-snug text-[#6e6e73]">
-                                {item.description}
-                              </span>
-                            </span>
-                            <ChevronRight
-                              size={16}
-                              className="shrink-0 text-[#6e6e73]"
-                              aria-hidden
-                            />
-                          </>
-                        );
-
-                        const rowClass =
-                          "flex min-h-[56px] w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]";
-
-                        if (!isFreelancer && item.clientLink) {
-                          return (
-                            <Link key={item.key} href={item.clientLink} className={rowClass}>
-                              {content}
-                            </Link>
-                          );
-                        }
-
-                        return (
-                          <button
-                            key={item.key}
-                            type="button"
-                            onClick={() => handleActionItemClick(item)}
-                            className={`cursor-pointer ${rowClass}`}
-                          >
-                            {content}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="mt-4 rounded-xl border border-dashed border-[#e5e5ea] bg-[#fbfbfd] p-4 text-center text-xs text-[#6e6e73]">
-                      Tidak ada tindakan tertunda saat ini.
-                    </p>
-                  )}
-              </section>
-            );
-
-            return (
-              <div className="flex flex-col gap-5">
-                <section
-                  aria-label="Ringkasan angka utama"
-                  className="grid grid-cols-2 gap-[11px] lg:grid-cols-4"
-                >
-                  <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                      {DASHBOARD_COPY.billingHeading}
-                    </span>
-                    <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                      {formatPercentId(metrics.paidPercent)}
-                    </p>
-                    <div className="space-y-1.5">
-                      <div
-                        className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
-                        aria-hidden
-                      >
-                        <div
-                          className="h-full transition-all motion-reduce:transition-none"
-                          style={{ width: `${clampedPaidPct}%`, backgroundColor: barColor }}
-                        />
-                      </div>
-                      <p className="text-[11.5px] text-[#6e6e73]">
-                        {overviewBillingTone.statusLabel}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                      Total Kontrak
-                    </span>
-                    <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                      <AnimatedRupiah value={metrics.totalContractValue} />
-                    </p>
-                    <p className="text-[11.5px] text-[#6e6e73]">
-                      {metrics.projectCount} proyek terdaftar
-                    </p>
-                  </div>
-                  <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                      Tagihan Lunas
-                    </span>
-                    <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                      {formatRupiah(metrics.paidTotal)}
-                    </p>
-                    <p
-                      className={`text-[11.5px] font-medium ${
-                        metrics.unpaidTotal > 0 ? "text-[#92400e]" : "text-[#27500a]"
-                      }`}
-                    >
-                      {metrics.unpaidTotal > 0
-                        ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
-                        : `${metrics.paidInvoicesCount} Tagihan lunas`}
-                    </p>
-                  </div>
-                  <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-                    <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                      File Asli Terbuka
-                    </span>
-                    <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                      {metrics.unlockedCount} / {metrics.projectCount}
-                    </p>
-                    <p className="text-[11.5px] text-[#6e6e73]">
-                      Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota}
-                    </p>
-                  </div>
-                </section>
-
-                <DashboardAnalyticsCharts
-                  userId={user.id}
-                  role={user.role}
-                  projects={projects}
-                  metrics={metrics}
-                  referenceDateIso={referenceDateIso}
-                  onSelectFilter={setFilter}
-                />
-
-                <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-                  <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
-                  <div className="flex min-w-0 flex-col gap-5">
-                    {actionQueueCard}
-                    {aiCard}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* TAB 2: PROYEK SAYA */}
-          {resolvedTab === "projects" && (
-            <>
-              {projects.length > 0 && (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { id: "all", label: "Semua" },
-                        { id: "action", label: "Perlu aksi" },
-                        { id: "waiting", label: "Menunggu" },
-                        { id: "done", label: "Selesai" },
-                      ] as const
-                    ).map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setFilter(f.id)}
-                        className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
-                          filter === f.id
-                            ? "border-[#1d1d1f] bg-[#1d1d1f] text-white"
-                            : "border-[#d2d2d7] bg-white text-[#48484d] hover:bg-[#fbfbfd]"
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="relative w-full sm:w-64 lg:hidden">
-                    <Search
-                      size={15}
-                      className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6e6e73]"
-                      aria-hidden
-                    />
-                    <input
-                      type="search"
-                      value={query}
-                      onChange={(e) => handleSearchChange(e.target.value)}
-                      placeholder="Cari proyek..."
-                      aria-label="Cari proyek di tab proyek"
-                      className="h-10 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {hydratingProjects ? (
-                <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-                  <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
-                  <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
-                </div>
-              ) : visibleProjects.length > 0 ? (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {visibleProjects.map((project: DashboardProjectItem) => {
-                    const meta = CONTRACT_STATUS_META[project.contractStatus];
-                    const progress =
-                      project.totalMilestones > 0
-                        ? Math.round(
-                            (project.completedMilestones / project.totalMilestones) * 100,
-                          )
-                        : 0;
-                    const hint = isFreelancer
-                      ? project.actionHintFreelancer
-                      : project.actionHintClient;
-                    const needsAttention = isFreelancer
-                      ? project.needsFreelancerAction
-                      : project.needsClientAction;
-                    const revisionState = classifyRevisionQuota(
-                      project.revisionsUsed,
-                      project.revisionQuota,
-                      project.isUnlocked,
-                    );
-
-                    return (
-                      <article
-                        key={project.id}
-                        className="flex flex-col justify-between rounded-2xl border border-[#e5e5ea] bg-white p-5"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-xs text-[#6e6e73]">
-                                {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
-                                {isFreelancer
-                                  ? project.clientName
-                                  : `Oleh ${project.freelancerName}`}
-                              </p>
-                              <h2 className="mt-1 text-base font-semibold text-[#1d1d1f]">
-                                {project.name}
-                              </h2>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
-                            >
-                              {meta.label}
-                            </span>
-                          </div>
-
-                          <div className="mt-4 space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-[#6e6e73]">
-                                {project.activeMilestoneLabel} · Putaran {project.revisionsUsed}/
-                                {project.revisionQuota}
-                              </span>
-                              <span className="font-semibold tabular-nums text-[#1d1d1f]">
-                                {formatRupiah(project.price)}
-                              </span>
-                            </div>
-                            {(revisionState.label || project.unpaidAmount > 0) && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {revisionState.label && (
-                                  <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                                    {revisionState.label}
-                                  </span>
-                                )}
-                                {project.unpaidAmount > 0 && (
-                                  <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text tabular-nums">
-                                    Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                            <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#1d1d1f]/15">
-                              <div
-                                className="h-full rounded-full bg-stage-preview-accent"
-                                style={{ width: `${progress}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <p
-                            className={`mt-3 text-xs font-medium ${
-                              isFreelancer && project.aiSuggestion
-                                ? "text-[#11786c]"
-                                : needsAttention
-                                ? "text-pending-amber-text"
-                                : "text-[#6e6e73]"
-                            }`}
-                          >
-                            {hint}
-                          </p>
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f3] pt-3.5">
-                          {isFreelancer ? (
-                            <Link
-                              href={`/projects/${project.id}`}
-                              className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-4 text-xs font-medium text-[#f5f5f7] transition-colors hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                            >
-                              <ExternalLink size={13} aria-hidden />
-                              Buka proyek
-                            </Link>
-                          ) : (
-                            <Link
-                              href={project.clientLink}
-                              className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-[#1d1d1f] px-4 text-xs font-medium text-[#f5f5f7] transition-colors hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                            >
-                              <ExternalLink size={13} aria-hidden />
-                              Buka link proyek
-                            </Link>
-                          )}
-
-                          {isFreelancer && project.clientLink && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void copyClientLink(project.id, project.clientLink)
-                              }
-                              className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                            >
-                              {copiedId === project.id ? (
-                                <>
-                                  <Check size={13} className="text-[#3b6d11]" aria-hidden />
-                                  Tersalin
-                                </>
-                              ) : (
-                                <>
-                                  <Copy size={13} aria-hidden />
-                                  Salin link Klien
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
-                  <p className="text-base font-semibold text-[#1d1d1f]">
-                    {projects.length === 0
-                      ? isFreelancer
-                        ? "Belum ada proyek."
-                        : "Belum ada proyek aktif."
-                      : "Tidak ada proyek yang cocok dengan filter."}
-                  </p>
-                  <p className="mx-auto mt-1.5 max-w-md text-xs text-[#6e6e73]">
-                    {projects.length === 0
-                      ? isFreelancer
-                        ? "Buat proyek baru langsung untuk Klien WhatsApp agar draft Kontrak 8 butir langsung terbentuk."
-                        : "Proyek akan muncul di sini begitu kamu memilih Penawaran di Papan Brief."
-                      : "Coba pilih filter Semua atau hapus kata kunci pencarian."}
-                  </p>
-                  {projects.length === 0 && isFreelancer && (
-                    <button
-                      type="button"
-                      onClick={openCreateModal}
-                      className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
-                    >
-                      <Plus size={16} aria-hidden />
-                      Proyek baru
-                    </button>
-                  )}
-                </div>
-              )}
             </>
           )}
 
-          {/* TAB 3: PAPAN BRIEF */}
-          {resolvedTab === "briefs" && (() => {
-            const visibleBriefs = filterBriefsClientSide(briefs, {
-              category: briefCategory,
-              city: briefCity,
-              onlyOpen: isFreelancer,
-            });
-            const hasBriefFilter = briefCategory !== "all" || briefCity.trim().length > 0;
-
-            return (
-              <section className="space-y-4">
-                {briefBanner && (
-                  <div
-                    role="status"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#27500a]/25 bg-[#eef6e7] px-4 py-3 text-xs font-medium text-[#27500a]"
-                  >
-                    <span>{briefBanner}</span>
-                    <button
-                      type="button"
-                      onClick={() => setBriefBanner(null)}
-                      className="cursor-pointer underline hover:no-underline"
-                    >
-                      Tutup
-                    </button>
-                  </div>
-                )}
-
-                {apiAvailability.briefsList && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void refreshBriefsBoard(briefCategory, briefCity);
-                    }}
-                    className="flex flex-col gap-3 rounded-2xl border border-[#e5e5ea] bg-white p-4 sm:flex-row sm:items-end sm:justify-between"
-                  >
-                    <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="board-filter-category"
-                          className="block text-xs font-semibold text-[#1d1d1f]"
-                        >
-                          Kategori
-                        </label>
-                        <select
-                          id="board-filter-category"
-                          value={briefCategory}
-                          onChange={(e) => {
-                            const next = e.target.value as Category | "all";
-                            setBriefCategory(next);
-                            void refreshBriefsBoard(next, briefCity);
-                          }}
-                          className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                        >
-                          <option value="all">Semua kategori</option>
-                          {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                            <option key={k} value={k}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="board-filter-city"
-                          className="block text-xs font-semibold text-[#1d1d1f]"
-                        >
-                          Kota
-                        </label>
-                        <input
-                          id="board-filter-city"
-                          type="search"
-                          value={briefCity}
-                          onChange={(e) => setBriefCity(e.target.value)}
-                          placeholder="Cari kota (mis. Malang)"
-                          className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="submit"
-                        disabled={loadingBriefs}
-                        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
-                      >
-                        {loadingBriefs ? "Memuat..." : "Terapkan filter"}
-                      </button>
-                      {hasBriefFilter && (
-                        <button
-                          type="button"
-                          disabled={loadingBriefs}
-                          onClick={() => {
-                            setBriefCategory("all");
-                            setBriefCity("");
-                            void refreshBriefsBoard("all", "");
-                          }}
-                          className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium text-[#11786c] hover:underline"
-                        >
-                          Reset
-                        </button>
-                      )}
-                      {!isFreelancer && (
-                        <button
-                          type="button"
-                          onClick={() => setBriefModalOpen(true)}
-                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
-                        >
-                          <Plus size={15} aria-hidden />
-                          Posting Brief baru
-                        </button>
-                      )}
-                    </div>
-                  </form>
-                )}
-
-                {briefFilterError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-[#b91c1c]/30 bg-[#fef2f2] px-4 py-2.5 text-xs font-medium text-[#b91c1c]"
-                  >
-                    {briefFilterError}
-                  </p>
-                )}
-
-                {visibleBriefs.length > 0 ? (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {visibleBriefs.map((b) => (
-                      <article
-                        key={b.id}
-                        className="flex flex-col overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-stage-brief-tint px-5 py-2.5">
-                          <p className="text-xs text-[#6e6e73]">
-                            {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} · {b.deadlineLabel}
-                          </p>
-                          <p
-                            className={`text-xs font-medium ${
-                              b.status === "open" ? "text-[#27500a]" : "text-[#48484d]"
-                            }`}
-                          >
-                            {b.status === "open" ? "Terbuka" : "Tertutup"}
-                          </p>
-                        </div>
-                        <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
-                          <div>
-                            <Link
-                              href={`/briefs/${b.id}`}
-                              className="text-[15px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
-                            >
-                              {b.title}
-                            </Link>
-                            <p className="mt-2 text-[20px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-[#1d1d1f]">
-                              {formatRupiah(b.budget)}
-                            </p>
-                            <p className="mt-0.5 text-xs tabular-nums text-[#6e6e73]">
-                              Anggaran · Oleh {b.clientName} · {b.offerCount} {STAGE_ACCENTS.offer.label}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <Link
-                              href={`/briefs/${b.id}`}
-                              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                            >
-                              {isFreelancer
-                                ? "Lihat detail & ajukan penawaran"
-                                : b.offerCount > 0 && b.status === "open"
-                                ? "Bandingkan Penawaran"
-                                : "Lihat detail"}
-                              <ChevronRight size={14} aria-hidden />
-                            </Link>
-                          </div>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
-                    <p className="text-base font-semibold text-[#1d1d1f]">
-                      {apiAvailability.briefsList
-                        ? hasBriefFilter
-                          ? "Tidak ada Brief yang cocok dengan filter."
-                          : isFreelancer
-                          ? "Belum ada Brief terbuka saat ini."
-                          : "Belum ada Brief yang diposting."
-                        : "Papan Brief belum aktif di server API ini."}
-                    </p>
-                    <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#6e6e73]">
-                      {apiAvailability.briefsList
-                        ? hasBriefFilter
-                          ? "Coba pilih kategori lain atau hapus kata kunci kota."
-                          : isFreelancer
-                          ? "Brief yang diposting Klien akan tampil di sini agar kamu dapat mengajukan Penawaran."
-                          : "Posting Brief pertamamu untuk diperiksa otomatis dan ditawarkan ke Freelancer."
-                        : isFreelancer
-                        ? "Endpoint Papan Brief & Penawaran (#14/#15) sedang disiapkan backend. Sementara itu, kamu sudah bisa membuat proyek langsung untuk Klien WhatsApp."
-                        : "Endpoint daftar Brief belum aktif di server API ini."}
-                    </p>
-                    {hasBriefFilter ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBriefCategory("all");
-                          setBriefCity("");
-                          void refreshBriefsBoard("all", "");
-                        }}
-                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-5 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                      >
-                        Reset filter
-                      </button>
-                    ) : isFreelancer ? (
-                      <button
-                        type="button"
-                        onClick={openCreateModal}
-                        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
-                      >
-                        <Plus size={16} aria-hidden />
-                        Proyek baru
-                      </button>
-                    ) : (
-                      apiAvailability.briefsList && (
-                        <button
-                          type="button"
-                          onClick={() => setBriefModalOpen(true)}
-                          className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
-                        >
-                          <Plus size={16} aria-hidden />
-                          Posting Brief pertama
-                        </button>
-                      )
-                    )}
-                  </div>
-                )}
-              </section>
-            );
-          })()}
-
-          {/* TAB 4: PROFIL FREELANCER */}
-          {resolvedTab === "profile" && isFreelancer && (
-            <section className="space-y-4">
-              <div className="rounded-2xl border border-[#e5e5ea] bg-white p-6">
-                <div className="flex flex-wrap items-center gap-4 border-b border-[#f0f0f3] pb-5">
-                  <div
-                    className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#158477] text-sm font-semibold text-white"
-                    aria-hidden
-                  >
-                    {getInitials(displayName)}
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-[#1d1d1f]">{displayName}</h2>
-                    <p className="text-xs text-[#6e6e73]">
-                      Akun Freelancer terdaftar
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="mt-5 grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
-                    <dt className="text-xs font-medium text-[#6e6e73]">Nama lengkap</dt>
-                    <dd className="mt-1 text-sm font-semibold text-[#1d1d1f]">
-                      {user.full_name?.trim() || "Belum diisi"}
-                    </dd>
-                  </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
-                    <dt className="text-xs font-medium text-[#6e6e73]">Email</dt>
-                    <dd className="mt-1 text-sm font-semibold text-[#1d1d1f]">{user.email}</dd>
-                  </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
-                    <dt className="text-xs font-medium text-[#6e6e73]">Nomor telepon</dt>
-                    <dd className="mt-1 text-sm font-semibold tabular-nums text-[#1d1d1f]">
-                      {user.phone?.trim() || "Belum diisi"}
-                    </dd>
-                  </div>
-                </dl>
-
-                {!(apiAvailability.profileEdit && initialProfile) && (
-                  <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] p-4 text-xs text-[#48484d]">
-                    <Info size={16} className="mt-0.5 shrink-0 text-[#11786c]" aria-hidden />
-                    <p className="leading-relaxed">
-                      Profil Freelancer belum dapat dimuat dari server API. Muat ulang halaman untuk
-                      menyunting kota, kategori, dan portofolio.
-                    </p>
-                  </div>
-                )}
-              </div>
-              {apiAvailability.profileEdit && initialProfile && (
-                <FreelancerProfileEditor initialProfile={initialProfile} />
-              )}
-            </section>
-          )}
+          {renderBriefsTab()}
+          {renderProfileTab()}
         </div>
       </main>
 
