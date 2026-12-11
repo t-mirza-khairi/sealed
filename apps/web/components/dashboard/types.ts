@@ -35,8 +35,19 @@ export type MilestonePlan = {
 
 export type InvoiceView = {
   id: number;
+  addendum_id?: number;
   amount: number;
   status: "unpaid" | "paid";
+};
+
+export type PaymentView = {
+  id: number;
+  order_id: string;
+  amount: number;
+  qr_url: string;
+  status: "pending" | "paid";
+  invoice_ids: number[];
+  paid_at: string | null;
 };
 
 export type FileView = {
@@ -55,6 +66,7 @@ export type MilestoneView = {
   files: FileView[];
   selected_file_id: number | null;
   invoices: InvoiceView[];
+  payments?: PaymentView[];
 };
 
 export type ContractView = {
@@ -98,6 +110,14 @@ export type DashboardAiSuggestion = {
   suggestedPrice: number;
 };
 
+export type DashboardPaidPayment = {
+  id: number;
+  amount: number;
+  paidAt: string;
+  milestoneTitle: string;
+  projectName: string;
+};
+
 export type DashboardProjectItem = {
   id: number;
   name: string;
@@ -115,6 +135,7 @@ export type DashboardProjectItem = {
   paidAmount: number;
   paidInvoiceCount: number;
   unpaidInvoiceCount: number;
+  paidPayments: DashboardPaidPayment[];
   revisionsUsed: number;
   revisionQuota: number;
   clientLink: string;

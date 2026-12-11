@@ -231,6 +231,7 @@ export default async function DashboardPage({
       apiAvailability={apiAvailability}
       initialProfile={profile}
       initialTab={tab}
+      referenceDateIso={new Date().toISOString()}
     />
   );
 }

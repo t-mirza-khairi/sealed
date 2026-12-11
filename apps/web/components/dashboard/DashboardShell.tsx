@@ -34,6 +34,8 @@ import {
   type BriefApiResponse,
 } from "@/components/brief/briefModel";
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
+import { AnimatedRupiah } from "./AnimatedRupiah";
+import { DashboardAnalyticsCharts } from "./DashboardAnalyticsCharts";
 import {
   CATEGORY_LABELS,
   CONTRACT_STATUS_META,
@@ -72,6 +74,7 @@ type DashboardShellProps = {
   apiAvailability: DashboardApiAvailability;
   initialProfile: FreelancerProfile | null;
   initialTab?: string;
+  referenceDateIso: string;
 };
 
 function readStoredProjectIds(storageKey: string): number[] {
@@ -137,6 +140,7 @@ export function DashboardShell({
   apiAvailability,
   initialProfile,
   initialTab,
+  referenceDateIso,
 }: DashboardShellProps) {
   const router = useRouter();
   const isFreelancer = user.role === "freelancer";
@@ -480,43 +484,6 @@ export function DashboardShell({
         : "Brief otomatis tertutup begitu kamu memilih satu Penawaran Freelancer."
       : "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.";
 
-  const statusBreakdownRows: Array<{
-    key: string;
-    label: string;
-    count: number;
-    dotClass: string;
-    targetFilter: DashboardStatusFilter;
-  }> = [
-    {
-      key: "draft",
-      label: "Draft Kontrak",
-      count: metrics.draftCount,
-      dotClass: "bg-[#8e8e93]",
-      targetFilter: isFreelancer ? "action" : "waiting",
-    },
-    {
-      key: "sent",
-      label: "Menunggu Klien",
-      count: metrics.sentCount,
-      dotClass: "bg-pending-amber-border",
-      targetFilter: isFreelancer ? "waiting" : "action",
-    },
-    {
-      key: "in_progress",
-      label: "Milestone Berjalan",
-      count: metrics.inProgressCount,
-      dotClass: "bg-[#0051a8]",
-      targetFilter: "action",
-    },
-    {
-      key: "done",
-      label: "Selesai & Lunas",
-      count: metrics.unlockedCount,
-      dotClass: "bg-[#3b6d11]",
-      targetFilter: "done",
-    },
-  ];
-
   function renderPrimaryCta(compact = false) {
     if (!isFreelancer) {
       return (
@@ -572,117 +539,6 @@ export function DashboardShell({
       metrics.issuedInvoiceTotal > 0 && metrics.unpaidTotal === 0
         ? "#3b6d11"
         : "#158477";
-
-    const aggRev = classifyRevisionQuota(
-      metrics.usedRevisions,
-      metrics.totalRevisionQuota,
-      metrics.projectCount > 0 && metrics.unlockedCount === metrics.projectCount,
-    );
-    const clampedRevPct = Math.min(100, Math.max(0, metrics.revisionPercent));
-    const totalStatusCount = statusBreakdownRows.reduce((sum, r) => sum + r.count, 0);
-    const statusHexByKey: Record<string, string> = {
-      draft: "#8e8e93",
-      sent: "#d97706",
-      in_progress: "#0051a8",
-      done: "#3b6d11",
-    };
-
-    const statusCard = (
-      <section
-        aria-labelledby="card-status-heading"
-        className="flex flex-col gap-[14px] rounded-2xl border border-[#e5e5ea] bg-white p-[18px]"
-      >
-        <div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="card-status-heading" className="text-sm font-semibold text-[#1d1d1f]">
-              {DASHBOARD_COPY.statusHeading}
-            </h2>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#6e6e73]">
-              {totalStatusCount} proyek
-            </span>
-          </div>
-          <p className="mt-0.5 text-[11.5px] text-[#6e6e73]">
-            {DASHBOARD_COPY.statusSubLabel}
-          </p>
-        </div>
-
-        <div
-          className="flex h-[5px] w-full gap-0.5 overflow-hidden rounded-[2px] bg-[#ececf0]"
-          aria-hidden
-        >
-          {totalStatusCount > 0 &&
-            statusBreakdownRows
-              .filter((r) => r.count > 0)
-              .map((r) => (
-                <span
-                  key={r.key}
-                  className="h-full"
-                  style={{
-                    flexGrow: r.count,
-                    backgroundColor: statusHexByKey[r.key] ?? "#8e8e93",
-                  }}
-                />
-              ))}
-        </div>
-
-        <div className="flex flex-col gap-0.5">
-          {statusBreakdownRows.map((row) => (
-            <button
-              key={row.key}
-              type="button"
-              onClick={() => setFilter(row.targetFilter)}
-              className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]"
-            >
-              <span
-                className={`inline-flex items-center gap-[9px] text-[12.5px] ${
-                  row.count === 0 ? "font-normal text-[#6e6e73]" : "text-[#1d1d1f]"
-                }`}
-              >
-                <span
-                  className="size-[7px] shrink-0 rounded-[2px]"
-                  style={{ backgroundColor: statusHexByKey[row.key] ?? "#8e8e93" }}
-                  aria-hidden
-                />
-                {row.label}
-              </span>
-              <span
-                className={`text-[12.5px] tabular-nums ${
-                  row.count === 0
-                    ? "font-normal text-[#6e6e73]"
-                    : "font-semibold text-[#1d1d1f]"
-                }`}
-              >
-                {row.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-1.5 border-t border-[#ececf0] pt-3">
-          <div className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="text-[#6e6e73]">Kuota Putaran</span>
-            <span className="font-semibold tabular-nums text-[#1d1d1f]">
-              {metrics.usedRevisions} / {metrics.totalRevisionQuota} Putaran
-            </span>
-          </div>
-          <div
-            className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
-            aria-hidden
-          >
-            <div
-              className="h-full bg-[#158477] transition-all motion-reduce:transition-none"
-              style={{ width: `${clampedRevPct}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-[#6e6e73]">
-            {aggRev.label ? (
-              <span className="font-semibold text-[#92400e]">{aggRev.label} · </span>
-            ) : null}
-            {DASHBOARD_COPY.revisionFootnote}
-          </p>
-        </div>
-      </section>
-    );
 
     const projectsCard = (
       <section
@@ -1152,7 +1008,7 @@ export function DashboardShell({
               Total Kontrak
             </span>
             <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-              {formatRupiah(metrics.totalContractValue)}
+              <AnimatedRupiah value={metrics.totalContractValue} />
             </p>
             <p className="text-[11.5px] text-[#6e6e73]">
               {metrics.projectCount} proyek terdaftar
@@ -1188,12 +1044,20 @@ export function DashboardShell({
           </div>
         </section>
 
+        <DashboardAnalyticsCharts
+          userId={user.id}
+          role={user.role}
+          projects={projects}
+          metrics={metrics}
+          referenceDateIso={referenceDateIso}
+          onSelectFilter={setFilter}
+        />
+
         <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
           <div className="flex min-w-0 flex-col gap-5">
             {actionQueueCard}
             {aiCard}
-            {statusCard}
           </div>
         </div>
       </div>
@@ -1650,19 +1514,19 @@ export function DashboardShell({
       <main className="dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
         <div className="mx-auto max-w-[1220px] space-y-6">
           <div className="dashboard-projects-header flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h1 className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.04em] text-[#1d1d1f]">
-                    {pageHeading}
-                  </h1>
-                  <p className="mt-[5px] text-[13.5px] leading-[1.45] text-[#6e6e73]">{pageSubtitle}</p>
-                </div>
-                <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
-              </div>
+            <div>
+              <h1 className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.04em] text-[#1d1d1f]">
+                {pageHeading}
+              </h1>
+              <p className="mt-[5px] text-[13.5px] leading-[1.45] text-[#6e6e73]">{pageSubtitle}</p>
+            </div>
+            <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
+          </div>
 
-              {renderOverviewTab()}
+          {renderOverviewTab()}
 
-              {resolvedTab === "projects" && (
-                <>
+          {resolvedTab === "projects" && (
+            <>
                   {projects.length > 0 && (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex flex-wrap gap-1.5">
@@ -1875,8 +1739,8 @@ export function DashboardShell({
                       )}
                     </div>
                   )}
-                </>
-              )}
+            </>
+          )}
 
           {renderBriefsTab()}
           {renderProfileTab()}

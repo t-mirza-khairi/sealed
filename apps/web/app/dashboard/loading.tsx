@@ -49,15 +49,23 @@ export default function DashboardLoading() {
             <div className="hidden h-11 w-40 animate-pulse rounded-lg bg-[#e5e5ea] motion-reduce:animate-none lg:block" />
           </div>
 
-          <div className="grid items-start gap-5 xl:grid-cols-[288px_minmax(0,1fr)_316px]">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="h-24 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+            <div className="h-24 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+            <div className="h-24 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+            <div className="h-24 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+          </div>
+
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="h-72 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+            <div className="h-56 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+          </div>
+
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="h-96 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
             <div className="space-y-5">
-              <div className="h-72 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
-              <div className="h-64 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
-            </div>
-            <div className="h-[540px] animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
-            <div className="space-y-5">
-              <div className="h-56 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
-              <div className="h-72 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+              <div className="h-48 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
+              <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white motion-reduce:animate-none" />
             </div>
           </div>
         </div>
