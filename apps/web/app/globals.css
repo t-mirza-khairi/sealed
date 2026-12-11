@@ -423,3 +423,169 @@
   background: #ffffff;
   border-color: #158477;
 }
+
+/* Workbench Proyek Freelancer: spine Link Klien + Milestone di kiri, lembar Kontrak lebar di kanan. */
+.project-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.project-spine {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.project-spine-card {
+  padding: 18px;
+}
+
+.project-spine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.contract-finance-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.contract-milestone-section {
+  margin-top: 20px;
+}
+
+.contract-milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.contract-milestone-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.contract-milestone-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 2 / -1;
+  justify-content: space-between;
+}
+
+@media (min-width: 640px) {
+  .contract-finance-strip {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .contract-finance-price {
+    border-bottom: 0;
+    border-right: 1px solid #e5e5ea;
+    padding-bottom: 0;
+    padding-right: 12px;
+  }
+
+  .contract-milestone-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .contract-milestone-meta {
+    grid-column: auto;
+    justify-content: flex-end;
+    order: 3;
+  }
+
+  .contract-milestone-percent {
+    order: 4;
+  }
+
+  .contract-milestone-delete {
+    order: 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .project-workbench {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+
+  .project-spine {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+/* Tab Proyek Saya (Dashboard): aksen tinta kontrak biru (#0051a8, bobot 65%) dengan kaki kartu putih. */
+.dashboard-projects-header {
+  border-bottom-color: color-mix(in oklab, #e5e5ea 35%, #bfd2eb);
+}
+
+.dashboard-projects-pill-active {
+  background-color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  border-color: color-mix(in oklab, #1d1d1f 35%, #00438a);
+  color: #ffffff;
+}
+
+.dashboard-projects-pill-idle {
+  border-color: color-mix(in oklab, #d2d2d7 35%, #c6d7ee);
+  color: color-mix(in oklab, #48484d 35%, #1f446e);
+}
+
+.dashboard-projects-pill-idle:hover {
+  background-color: color-mix(in oklab, #fbfbfd 35%, #eef4fc);
+}
+
+.dashboard-projects-card {
+  overflow: hidden;
+  padding: 0;
+  border-color: color-mix(in oklab, #e5e5ea 35%, #bfd2eb);
+}
+
+.dashboard-projects-card-top {
+  padding: 20px 20px 14px;
+}
+
+.dashboard-projects-progress-track {
+  background-color: color-mix(in oklab, rgb(29 29 31 / 0.15) 35%, #dbe7f6);
+}
+
+.dashboard-projects-progress-fill {
+  background-color: color-mix(in oklab, #11786c 35%, #0051a8);
+}
+
+.dashboard-projects-card-foot {
+  padding: 14px 20px;
+  background-color: #ffffff;
+  border-top-color: color-mix(in oklab, #f0f0f3 35%, #cdddf2);
+}
+
+.dashboard-projects-btn-primary {
+  background-color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  color: #ffffff;
+}
+
+.dashboard-projects-btn-primary:hover {
+  background-color: color-mix(in oklab, #48484d 35%, #003e82);
+}
+
+.dashboard-projects-btn-secondary {
+  border-color: color-mix(in oklab, #d2d2d7 35%, #9abae3);
+  color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  background-color: #ffffff;
+}
+
+.dashboard-projects-btn-secondary:hover {
+  background-color: color-mix(in oklab, #f5f5f7 35%, #e3eefb);
+}
