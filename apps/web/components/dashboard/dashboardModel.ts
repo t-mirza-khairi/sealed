@@ -8,6 +8,7 @@ import type {
   CreateProjectPayload,
   DashboardBriefItem,
   DashboardMetrics,
+  DashboardPaidPayment,
   DashboardProjectItem,
   DashboardStatusFilter,
   MilestoneStatus,
@@ -231,12 +232,46 @@ export function normalizeProjectToItem(
   let unpaidAmount = 0;
   let paidInvoiceCount = 0;
   let unpaidInvoiceCount = 0;
+  const paidPayments: DashboardPaidPayment[] = [];
+  const fallbackPaidAt = raw.updated_at ?? raw.contract.approved_at ?? null;
 
   for (const ms of milestones) {
+    const coveredInvoiceIds = new Set<number>();
+
+    for (const pay of ms.payments ?? []) {
+      if (
+        pay.status === "paid" &&
+        typeof pay.paid_at === "string" &&
+        pay.paid_at.trim().length > 0 &&
+        Number.isFinite(pay.amount) &&
+        pay.amount > 0
+      ) {
+        paidPayments.push({
+          id: pay.id,
+          amount: pay.amount,
+          paidAt: pay.paid_at,
+          milestoneTitle: ms.title,
+          projectName: raw.name,
+        });
+        for (const invId of pay.invoice_ids ?? []) {
+          coveredInvoiceIds.add(invId);
+        }
+      }
+    }
+
     for (const inv of ms.invoices ?? []) {
       if (inv.status === "paid") {
         paidAmount += inv.amount;
         paidInvoiceCount += 1;
+        if (!coveredInvoiceIds.has(inv.id) && fallbackPaidAt && inv.amount > 0) {
+          paidPayments.push({
+            id: -inv.id,
+            amount: inv.amount,
+            paidAt: fallbackPaidAt,
+            milestoneTitle: ms.title,
+            projectName: raw.name,
+          });
+        }
       } else {
         unpaidAmount += inv.amount;
         unpaidInvoiceCount += 1;
@@ -354,7 +389,14 @@ export function normalizeProjectToItem(
     paidAmount,
     paidInvoiceCount,
     unpaidInvoiceCount,
-    revisionsUsed: Math.max(0, raw.revisions_used ?? 0),
+    paidPayments,
+    revisionsUsed: Math.max(
+      0,
+      raw.revisions_used ??
+        (typeof raw.remaining_revision_quota === "number"
+          ? raw.contract.revision_quota - raw.remaining_revision_quota
+          : 0),
+    ),
     revisionQuota: Math.max(0, raw.contract.revision_quota),
     clientLink: raw.client_link ?? "",
     isUnlocked,
