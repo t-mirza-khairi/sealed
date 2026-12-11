@@ -1,0 +1,229 @@
+/* Layar memilih Peran: meja bernuansa teal segel dengan kartu kertas putih. */
+.root {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  color: #1d1d1f;
+  color-scheme: light;
+  background: color-mix(in srgb, #4ad0be 11.2%, #f5f5f7);
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgb(255 255 255 / 0.8), transparent 70%),
+    radial-gradient(45% 45% at 85% 90%, rgb(74 208 190 / 0.28), transparent 70%),
+    radial-gradient(130% 95% at 50% 45%, transparent 60%, rgb(17 120 108 / 0.1));
+}
+
+.wrap {
+  width: 100%;
+  max-width: 46rem;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+}
+
+.title {
+  font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.375rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* Garis teal hanya grafis; teks "Peran" tetap tinta gelap (Graphic-vs-Text Primary Rule). */
+.mark {
+  position: relative;
+  display: inline-block;
+}
+
+.swash {
+  position: absolute;
+  left: -4%;
+  bottom: -0.2em;
+  width: 108%;
+  height: 0.42em;
+  color: #4ad0be;
+  pointer-events: none;
+}
+
+.grid {
+  margin-top: 36px;
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 26px 0;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #4ad0be 55%, #d2d2d7);
+  background: #ffffff;
+  box-shadow:
+    0 2px 4px rgb(29 29 31 / 0.05),
+    0 22px 40px -22px rgb(29 29 31 / 0.3);
+  transition:
+    transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.card[data-role="client"] {
+  transform: rotate(-1.5deg);
+}
+
+.card[data-role="freelancer"] {
+  transform: rotate(1.5deg);
+}
+
+.card:hover:not(:disabled) {
+  transform: translateY(-4px) rotate(0deg);
+  border-color: #11786c;
+  box-shadow:
+    0 4px 8px rgb(17 120 108 / 0.1),
+    0 30px 50px -24px rgb(17 120 108 / 0.38);
+}
+
+.card:focus-visible {
+  outline: 2px solid #1d1d1f;
+  outline-offset: 4px;
+}
+
+.card:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.name {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.desc {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #0e6359;
+  text-wrap: pretty;
+}
+
+.art {
+  margin: 18px -14px -6px;
+  display: flex;
+  justify-content: center;
+}
+
+.art svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card:hover:not(:disabled) .art svg {
+  transform: translateY(-6px);
+}
+
+.note {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #0e6359;
+}
+
+.error {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+/* Kartu "dibagikan" ke meja saat halaman dibuka, lalu peniti jatuh ke Brief dan Penawaran naik dari amplop. */
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: deal 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .card[data-role="client"] {
+    --deal-from: translate(-90px, 60px) rotate(-12deg);
+    --deal-to: rotate(-1.5deg);
+  }
+
+  .card[data-role="freelancer"] {
+    --deal-from: translate(90px, 60px) rotate(12deg);
+    --deal-to: rotate(1.5deg);
+    animation-delay: 0.12s;
+  }
+
+  /* Tanda centang pada Penawaran terpilih muncul, kurva desain Freelancer tergambar. */
+  .pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.75s backwards;
+  }
+
+  .draw {
+    animation: draw 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.6s backwards;
+  }
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: var(--deal-from);
+  }
+  to {
+    opacity: 1;
+    transform: var(--deal-to);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.draw {
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .art svg {
+    transition: none;
+  }
+}

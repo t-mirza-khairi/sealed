@@ -76,3 +76,251 @@
     page-break-inside: avoid;
   }
 }
+
+/* Dashboard: bagian dan kartu ringkasan masuk bertahap, angka menajam, bar pelunasan terisi. */
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-arrive > div > *,
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > * {
+    animation: dashboard-rise 0.875s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .dashboard-arrive > div > *:nth-child(2) {
+    animation-delay: 0.1s;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(1) {
+    animation-delay: 0.175s;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(2) {
+    animation-delay: 0.25s;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(3) {
+    animation-delay: 0.325s;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(4) {
+    animation-delay: 0.4s;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] p.tabular-nums {
+    animation: dashboard-focus 1s cubic-bezier(0.16, 1, 0.3, 1) 0.44s backwards;
+  }
+
+  .dashboard-arrive section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div > div {
+    transform-origin: left;
+    animation: dashboard-fill 1.375s cubic-bezier(0.16, 1, 0.3, 1) 0.625s backwards;
+  }
+}
+
+@keyframes dashboard-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes dashboard-focus {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(4px);
+  }
+}
+
+@keyframes dashboard-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Dashboard: empat angka ringkasan menyatu dalam satu pita tinta gelap. */
+.dashboard-ink section[aria-label="Ringkasan angka utama"] {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1d1d1f;
+  box-shadow:
+    0 2px 4px rgb(29 29 31 / 0.12),
+    0 24px 44px -24px rgb(29 29 31 / 0.55);
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 18px 20px;
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div + div {
+  box-shadow: inset 1px 0 0 rgb(245 245 247 / 0.1);
+}
+
+@media (max-width: 1023px) {
+  .dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(3) {
+    box-shadow: inset 0 1px 0 rgb(245 245 247 / 0.1);
+  }
+
+  .dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(4) {
+    box-shadow:
+      inset 1px 0 0 rgb(245 245 247 / 0.1),
+      inset 0 1px 0 rgb(245 245 247 / 0.1);
+  }
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div > span:first-child,
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div p:not(:nth-child(2)) {
+  color: #aaaaaa;
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div > p:nth-child(2) {
+  color: #f5f5f7;
+  font-size: 2rem;
+  letter-spacing: -0.04em;
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(3) p:last-child {
+  color: #4ad0be;
+}
+
+.dashboard-ink section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div {
+  background: rgb(245 245 247 / 0.12);
+}
+
+/* Warna isi bar dipasang inline oleh komponen; strip gelap memakai teal segel. */
+.dashboard-ink section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div > div {
+  background-color: #4ad0be !important;
+}
+
+/* Dashboard: Daftar Proyek Aktif memimpin dengan kepala teal padat; kartu samping dibuat tenang. */
+.dashboard-accent section[aria-labelledby="card-active-projects-heading"] {
+  border-color: #158477;
+  box-shadow: 0 18px 36px -24px rgb(21 132 119 / 0.45);
+}
+
+.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child {
+  background: #158477;
+  border-bottom-color: #11786c;
+}
+
+.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child :is(h2, p, button) {
+  color: #ffffff;
+}
+
+.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child button:focus-visible {
+  outline-color: #ffffff;
+}
+
+.dashboard-accent
+  :is(
+    section[aria-labelledby="card-action-queue-heading"],
+    section[aria-labelledby="card-ai-fallback-heading"],
+    section[aria-labelledby="card-status-heading"]
+  ) {
+  border-color: #ececf0;
+  box-shadow: none;
+}
+
+/* Dashboard: skala tipe satu langkah per peran (judul 32, judul kartu 15, deskripsi 12,5, meta 12). */
+.dashboard-type h1 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.dashboard-type h1 + p {
+  font-size: 14px;
+}
+
+/* Judul kartu memakai kelas Tailwind text-sm/text-base yang berbeda-beda; disamakan di sini. */
+.dashboard-type h2 {
+  font-size: 15px !important;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dashboard-type :is(h2 + p, div:has(> h2) + p) {
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.dashboard-type section[aria-label="Ringkasan angka utama"] > div > span:first-child {
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+}
+
+.dashboard-type section[aria-label="Ringkasan angka utama"] > div p:not(:nth-child(2)) {
+  font-size: 12px;
+}
+
+/* Dashboard: ritme vertikal 28px antar blok, 24px antar kartu, padding kartu 20px. */
+.dashboard-rhythm > div {
+  row-gap: 0;
+}
+
+/* Menimpa space-y-6 Tailwind pada pembungkus. */
+.dashboard-rhythm > div > * + * {
+  margin-top: 28px !important;
+}
+
+.dashboard-rhythm > div > div:first-child {
+  padding-bottom: 22px;
+}
+
+.dashboard-rhythm :is(.flex.flex-col.gap-5, .grid.items-start.gap-5) {
+  gap: 24px;
+}
+
+.dashboard-rhythm section[aria-labelledby] {
+  padding: 20px;
+}
+
+.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] {
+  padding: 0;
+}
+
+.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] > div:first-child {
+  padding: 18px 20px 14px;
+}
+
+.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] > div + div {
+  padding: 18px 20px 20px;
+}
+
+.dashboard-rhythm section[aria-labelledby] > div:first-child + * {
+  margin-top: 16px;
+}
+
+/* Dashboard di layar lebar (>= 1440px): konten 1400px, angka lebih besar, kolom samping 380px menempel. */
+@media (min-width: 1440px) {
+  .dashboard-wide > div {
+    max-width: 1400px;
+  }
+
+  .dashboard-wide h1 {
+    font-size: 40px;
+  }
+
+  .dashboard-wide section[aria-label="Ringkasan angka utama"] > div {
+    padding: 24px 28px;
+  }
+
+  .dashboard-wide section[aria-label="Ringkasan angka utama"] > div > p:nth-child(2) {
+    font-size: 2.5rem;
+  }
+
+  .dashboard-wide .grid.items-start.gap-5 {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 32px;
+  }
+
+  .dashboard-wide .grid.items-start.gap-5 > div:last-child {
+    position: sticky;
+    top: 24px;
+  }
+}
