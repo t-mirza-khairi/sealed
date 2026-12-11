@@ -62,12 +62,13 @@ import type {
   DashboardStatusFilter,
   MilestoneStatus,
   ProjectApiResponse,
+  Role,
 } from "./types";
 
 type NavTab = "overview" | "projects" | "briefs" | "profile";
 
 type DashboardShellProps = {
-  user: CurrentUser;
+  user: CurrentUser & { role: Role };
   initialProjects: DashboardProjectItem[];
   initialBriefs: DashboardBriefItem[];
   apiAvailability: DashboardApiAvailability;

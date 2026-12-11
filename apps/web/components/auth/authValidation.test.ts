@@ -92,6 +92,7 @@ test("buildAuthPayload trims text fields and omits confirmPassword", () => {
     email: "raka@studio.id",
     phone: "0812 3456 7890",
     password: "secret-123",
+    password_confirmation: "secret-123",
   });
   assert.equal("confirmPassword" in registerPayload, false);
 });
