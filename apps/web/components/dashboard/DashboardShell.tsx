@@ -39,6 +39,7 @@ import {
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
   classifyRevisionQuota,
+  createProject,
   deriveActionQueue,
   extractApiErrorMessage,
   filterDashboardProjects,
@@ -71,12 +72,6 @@ type DashboardShellProps = {
   apiAvailability: DashboardApiAvailability;
   initialProfile: FreelancerProfile | null;
   initialTab?: string;
-};
-
-type CreatedBannerState = {
-  projectId: number;
-  name: string;
-  clientLink: string;
 };
 
 function readStoredProjectIds(storageKey: string): number[] {
@@ -170,9 +165,8 @@ export function DashboardShell({
   const [query, setQuery] = useState("");
   const [origin, setOrigin] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [createdBanner, setCreatedBanner] = useState<CreatedBannerState | null>(null);
 
-  // State modal Buat Proyek Baru
+  // State modal Proyek Baru
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [projectName, setProjectName] = useState("");
@@ -403,74 +397,36 @@ export function DashboardShell({
     setFormError(null);
     setCreating(true);
 
+    let navigating = false;
     try {
-      const res = await fetch("/api/projects", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validation.payload),
-      });
+      const result = await createProject(validation.payload);
 
-      if (res.status === 401) {
+      if (result.kind === "unauthenticated") {
+        navigating = true;
         router.replace("/login");
         return;
       }
 
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body) {
-        setFormError(extractApiErrorMessage(body, "Gagal membuat proyek. Coba lagi."));
+      if (result.kind === "error") {
+        setFormError(result.message);
         return;
       }
-
-      const createdRaw = body as ProjectApiResponse;
-
-      // Segera ambil GET /api/projects/{id} untuk mendapatkan MilestoneView lengkap bila tersedia
-      let finalRaw = createdRaw;
-      try {
-        const detailRes = await fetch(`/api/projects/${createdRaw.id}`, {
-          cache: "no-store",
-        });
-        if (detailRes.ok) {
-          const detailBody = (await detailRes.json().catch(() => null)) as
-            | ProjectApiResponse
-            | null;
-          if (detailBody) finalRaw = detailBody;
-        }
-      } catch {
-        // Tetap gunakan respons POST jika GET lanjutan gagal sementara
-      }
-
-      const newItem = normalizeProjectToItem({
-        ...finalRaw,
-        freelancer_name: user.full_name || user.email,
-      });
-
-      setProjects((prev) => [newItem, ...prev.filter((p) => p.id !== newItem.id)]);
 
       if (!apiAvailability.projectsList) {
         const currentIds = readStoredProjectIds(storageKey);
         const nextIds = [
-          newItem.id,
-          ...currentIds.filter((existing) => existing !== newItem.id),
+          result.project.id,
+          ...currentIds.filter((existing) => existing !== result.project.id),
         ];
         writeStoredProjectIds(storageKey, nextIds);
       }
 
-      setCreatedBanner({
-        projectId: newItem.id,
-        name: newItem.name,
-        clientLink: newItem.clientLink,
-      });
-      setProjectName("");
-      setProjectCategory("graphic_design");
-      setClientName("");
-      setClientWhatsapp("");
-      setProjectPrice("1500000");
-      setCreateModalOpen(false);
-      router.refresh();
-    } catch {
-      setFormError("Gagal terhubung ke server. Periksa koneksimu lalu coba lagi.");
+      navigating = true;
+      router.push(`/projects/${result.project.id}`);
     } finally {
-      setCreating(false);
+      if (!navigating) {
+        setCreating(false);
+      }
     }
   }
 
@@ -586,13 +542,9 @@ export function DashboardShell({
         }`}
       >
         <Plus size={16} aria-hidden />
-        Buat proyek baru
+        Proyek baru
       </button>
     );
-  }
-
-  function renderFullClientUrl(link: string): string {
-    return origin && link.startsWith("/") ? `${origin}${link}` : link;
   }
 
   function handleActionItemClick(item: ActionQueueItem) {
@@ -772,67 +724,6 @@ export function DashboardShell({
             </div>
             <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
           </div>
-
-          {/* Banner Sukses Buat Proyek Baru */}
-          {createdBanner && (
-            <section
-              aria-live="polite"
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-[#4ad0be] bg-white p-5 sm:flex-row sm:items-center"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex size-5 items-center justify-center rounded-full bg-[#eef6e7] text-[#3b6d11]">
-                    <Check size={12} aria-hidden />
-                  </span>
-                  <p className="text-sm font-semibold text-[#1d1d1f]">
-                    Proyek &ldquo;{createdBanner.name}&rdquo; berhasil dibuat
-                  </p>
-                </div>
-                <p className="text-xs text-[#6e6e73]">
-                  Draft Kontrak 8 butir dan tautan Klien siap disalin:
-                </p>
-                <p className="truncate font-mono text-xs text-[#11786c]">
-                  {renderFullClientUrl(createdBanner.clientLink)}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void copyClientLink(createdBanner.projectId, createdBanner.clientLink)
-                  }
-                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-medium text-white hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                >
-                  {copiedId === createdBanner.projectId ? (
-                    <>
-                      <Check size={14} aria-hidden />
-                      Tersalin
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={14} aria-hidden />
-                      Salin link Klien
-                    </>
-                  )}
-                </button>
-                <Link
-                  href={`/projects/${createdBanner.projectId}`}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                >
-                  Lihat detail
-                </Link>
-                <button
-                  type="button"
-                  aria-label="Tutup pemberitahuan"
-                  onClick={() => setCreatedBanner(null)}
-                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-[#e5e5ea] text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
-                >
-                  <X size={16} aria-hidden />
-                </button>
-              </div>
-            </section>
-          )}
 
           {/* TAB 1: RINGKASAN */}
           {resolvedTab === "overview" && (() => {
@@ -1209,7 +1100,7 @@ export function DashboardShell({
                           className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                         >
                           <Plus size={16} aria-hidden />
-                          Buat proyek pertama
+                          Proyek baru
                         </button>
                       )}
                     </div>
@@ -1305,7 +1196,7 @@ export function DashboardShell({
                         className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                       >
                         <Plus size={14} aria-hidden />
-                        Buat proyek baru
+                        Proyek baru
                       </button>
                     ) : projects[0]?.clientLink ? (
                       <Link
@@ -1688,7 +1579,7 @@ export function DashboardShell({
                       className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                     >
                       <Plus size={16} aria-hidden />
-                      Buat proyek pertama
+                      Proyek baru
                     </button>
                   )}
                 </div>
@@ -1913,7 +1804,7 @@ export function DashboardShell({
                         className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                       >
                         <Plus size={16} aria-hidden />
-                        Buat proyek baru
+                        Proyek baru
                       </button>
                     ) : (
                       apiAvailability.briefsList && (
@@ -1989,7 +1880,7 @@ export function DashboardShell({
         </div>
       </main>
 
-      {/* Modal Buat Proyek Baru (POST /api/projects) */}
+      {/* Modal Proyek Baru (POST /api/projects) */}
       {createModalOpen && (
         <div
           role="dialog"
@@ -2005,10 +1896,10 @@ export function DashboardShell({
             <div className="flex items-center justify-between border-b border-[#e5e5ea] pb-3.5">
               <div>
                 <h2 id="dash-create-title" className="text-lg font-semibold text-[#1d1d1f]">
-                  Buat proyek baru
+                  Proyek baru
                 </h2>
                 <p className="text-xs text-[#6e6e73]">
-                  Otomatis menyiapkan draft Kontrak 8 butir & link proyek Klien.
+                  Otomatis menyiapkan draft Kontrak 8 butir bawaan kategori.
                 </p>
               </div>
               <button
@@ -2075,6 +1966,7 @@ export function DashboardShell({
                     id="dash-proj-price"
                     type="number"
                     min={1}
+                    step={1}
                     required
                     value={projectPrice}
                     onChange={(e) => setProjectPrice(e.target.value)}

@@ -130,7 +130,7 @@ export function validateCreateProjectInput(
   const name = input.name.trim();
   const clientName = input.client_name.trim();
   const clientWhatsappRaw = input.client_whatsapp.trim();
-  const price = Math.floor(Number(input.price));
+  const price = Number(input.price);
 
   if (name.length === 0) {
     fieldErrors.name = "Nama proyek wajib diisi.";
@@ -153,7 +153,7 @@ export function validateCreateProjectInput(
     fieldErrors.client_whatsapp = "No. WhatsApp terlalu panjang.";
   }
 
-  if (!Number.isFinite(input.price) || price < 1) {
+  if (!Number.isInteger(price) || price < 1) {
     fieldErrors.price = "Harga harus lebih dari Rp0.";
   } else if (price > MAX_PROJECT_PRICE) {
     fieldErrors.price = "Harga Kontrak melebihi batas maksimum.";
@@ -174,6 +174,45 @@ export function validateCreateProjectInput(
       price,
     },
   };
+}
+
+export type FetchLike = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export type CreateProjectResult =
+  | { kind: "ok"; project: ProjectApiResponse }
+  | { kind: "unauthenticated" }
+  | { kind: "error"; status: number; message: string };
+
+const CREATE_PROJECT_FALLBACK_ERROR = "Gagal, coba lagi.";
+
+export async function createProject(
+  payload: CreateProjectPayload,
+  fetchFn: FetchLike = fetch,
+): Promise<CreateProjectResult> {
+  try {
+    const res = await fetchFn("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) {
+      return { kind: "unauthenticated" };
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body || typeof (body as { id?: unknown }).id !== "number") {
+      return {
+        kind: "error",
+        status: res.status,
+        message: extractApiErrorMessage(body, CREATE_PROJECT_FALLBACK_ERROR),
+      };
+    }
+    return { kind: "ok", project: body as ProjectApiResponse };
+  } catch {
+    return { kind: "error", status: 0, message: CREATE_PROJECT_FALLBACK_ERROR };
+  }
 }
 
 export function normalizeProjectToItem(
