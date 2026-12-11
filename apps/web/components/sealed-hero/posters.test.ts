@@ -6,15 +6,20 @@ import { fileURLToPath } from "node:url";
 import { poseAt, stageScaleForViewport } from "./pose.ts";
 import { STEPS } from "./timeline.ts";
 import {
+  FONT_SYNC_TIMEOUT_MS,
   POSTER_STAGE_HEIGHT,
   POSTER_STAGE_WIDTH,
+  WEBGL_FIRST_FRAME_TIMEOUT_MS,
   allPosterPaths,
   desktopPosterPath,
   detectWebGLSupport,
   posterPath,
   posterProgressForStep,
+  resolveCanvasReadyAction,
   resolveHeroDisplayMode,
 } from "./posters.ts";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 test("posterPath and desktopPosterPath generate exactly 12 light WebP paths and clamp step indices", () => {
   assert.equal(posterPath(0), "/hero-posters/step-01-light.webp");
@@ -98,7 +103,7 @@ test("detectWebGLSupport safely returns false when document is unavailable", () 
   assert.equal(detectWebGLSupport(), false);
 });
 
-const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
+const PUBLIC_DIR = join(HERE, "..", "..", "public");
 
 test("only the 12 static light WebP poster assets exist and all have valid RIFF/WEBP headers", () => {
   const expectedFiles = allPosterPaths().map((p) => p.replace(/^\/hero-posters\//, "")).sort();
@@ -128,4 +133,47 @@ test("posters from the contract stage on show full signatures and no pen or stam
     assert.equal(pose.invoiceStamper.opacity, 0, `step ${i} poster must not show the Lunas stamper`);
   }
   assert.deepEqual(poseAt(posterProgressForStep(STEPS.length - 1), "mobile").hashChain, [1, 1]);
+});
+
+test("resolveCanvasReadyAction never unmounts posters before first WebGL frame and falls back when WebGL stalls", () => {
+  // Even after font timeout (1200ms), never mark ready if canvas was not created or no frame has rendered.
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: false, frameRendered: false, briefReady: false, elapsedMs: FONT_SYNC_TIMEOUT_MS }),
+    "wait",
+  );
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: true, frameRendered: false, briefReady: true, elapsedMs: FONT_SYNC_TIMEOUT_MS }),
+    "wait",
+  );
+
+  // Ready as soon as canvas created, first frame rendered, and brief text synced (even at 0ms).
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: true, frameRendered: true, briefReady: true, elapsedMs: 16 }),
+    "ready",
+  );
+
+  // Ready after font sync timeout ONLY when a real WebGL frame has rendered.
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: true, frameRendered: true, briefReady: false, elapsedMs: FONT_SYNC_TIMEOUT_MS }),
+    "ready",
+  );
+
+  // If no frame has rendered past WEBGL_FIRST_FRAME_TIMEOUT_MS, fall back to static posters cleanly.
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: true, frameRendered: false, briefReady: false, elapsedMs: WEBGL_FIRST_FRAME_TIMEOUT_MS }),
+    "fallback",
+  );
+  assert.equal(
+    resolveCanvasReadyAction({ canvasCreated: false, frameRendered: false, briefReady: false, elapsedMs: WEBGL_FIRST_FRAME_TIMEOUT_MS }),
+    "fallback",
+  );
+});
+
+test("HeroCanvas and SealedHero fall back to posters on webglcontextlost or stalled WebGL", () => {
+  const canvasSrc = readFileSync(join(HERE, "three", "HeroCanvas.tsx"), "utf8");
+  assert.match(canvasSrc, /webglcontextlost/);
+  assert.match(canvasSrc, /resolveCanvasReadyAction/);
+
+  const heroSrc = readFileSync(join(HERE, "SealedHero.tsx"), "utf8");
+  assert.match(heroSrc, /onError=\{/);
 });

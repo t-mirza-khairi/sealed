@@ -34,6 +34,11 @@ import PreviewCard3D from "./PreviewCard3D";
 import StudioBackdrop3D from "./StudioBackdrop3D";
 import { HERO_THEME, readHeroTheme, type HeroTheme } from "./theme";
 import styles from "../hero.module.css";
+import {
+  FONT_SYNC_TIMEOUT_MS,
+  WEBGL_FIRST_FRAME_TIMEOUT_MS,
+  resolveCanvasReadyAction,
+} from "../posters";
 import { DESK_SHADOW_Z } from "./deskSurface";
 
 const LIGHT_DISTANCE = 10;
@@ -277,6 +282,16 @@ function StoryStageLiftGroup({
   return <group ref={groupRef}>{children}</group>;
 }
 
+function FirstFrameWatcher({ onFirstFrame }: { onFirstFrame: () => void }) {
+  const reportedRef = useRef(false);
+  useFrame(() => {
+    if (reportedRef.current) return;
+    reportedRef.current = true;
+    onFirstFrame();
+  });
+  return null;
+}
+
 /** Environment lighting studio terang prosedural dari Lightformer drei tanpa file HDR. */
 function HeroEnvironment({ intensity }: { intensity: number }) {
   const gl = useThree((s) => s.gl);
@@ -328,6 +343,7 @@ export default function HeroCanvas({
   visible = true,
   preserveDrawingBuffer = false,
   onReady,
+  onError,
 }: {
   progress: MotionValue<number>;
   variant: PoseVariant;
@@ -336,6 +352,7 @@ export default function HeroCanvas({
   visible?: boolean;
   preserveDrawingBuffer?: boolean;
   onReady?: () => void;
+  onError?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lightRef = useRef<THREE.DirectionalLight>(null);
@@ -346,31 +363,59 @@ export default function HeroCanvas({
   const idleActive = isIdleActive({ variant, finePointer, inView, pageVisible });
   const showDesktopProps = variant === "desktop";
   const [theme, setTheme] = useState<HeroTheme>(HERO_THEME);
-  const readyNotifiedRef = useRef(false);
+  const settledRef = useRef(false);
   const briefReadyRef = useRef(false);
   const canvasCreatedRef = useRef(false);
+  const frameRenderedRef = useRef(false);
+  const mountedAtRef = useRef(0);
+  const lostCleanupRef = useRef<(() => void) | null>(null);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
-  const scheduleReady = useCallback(() => {
-    if (readyNotifiedRef.current || !briefReadyRef.current || !canvasCreatedRef.current) return;
+  const triggerFallback = useCallback(() => {
+    if (settledRef.current) return;
+    settledRef.current = true;
+    onErrorRef.current?.();
+  }, []);
+
+  const evaluateReadiness = useCallback(() => {
+    if (settledRef.current) return;
+    const elapsedMs = mountedAtRef.current > 0 ? Date.now() - mountedAtRef.current : 0;
+    const action = resolveCanvasReadyAction({
+      canvasCreated: canvasCreatedRef.current,
+      frameRendered: frameRenderedRef.current,
+      briefReady: briefReadyRef.current,
+      elapsedMs,
+    });
+    if (action === "fallback") {
+      triggerFallback();
+      return;
+    }
+    if (action !== "ready") return;
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        if (readyNotifiedRef.current) return;
-        readyNotifiedRef.current = true;
+        if (settledRef.current) return;
+        settledRef.current = true;
         onReadyRef.current?.();
       });
     });
-  }, []);
+  }, [triggerFallback]);
 
   useEffect(() => {
-    // Pengaman bila font SDF gagal dimuat sehingga onSync tidak kunjung selesai.
-    const timer = window.setTimeout(() => {
-      if (readyNotifiedRef.current) return;
-      readyNotifiedRef.current = true;
-      onReadyRef.current?.();
-    }, 1200);
-    return () => window.clearTimeout(timer);
+    if (!active || settledRef.current) return;
+    mountedAtRef.current = Date.now();
+    const fontTimer = window.setTimeout(evaluateReadiness, FONT_SYNC_TIMEOUT_MS);
+    const fallbackTimer = window.setTimeout(evaluateReadiness, WEBGL_FIRST_FRAME_TIMEOUT_MS);
+    return () => {
+      window.clearTimeout(fontTimer);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [active, evaluateReadiness]);
+
+  useEffect(() => {
+    return () => lostCleanupRef.current?.();
   }, []);
 
   useLayoutEffect(() => {
@@ -398,11 +443,30 @@ export default function HeroCanvas({
           toneMappingExposure: 1.05,
         }}
         camera={{ near: 0.1, far: 100 }}
-        onCreated={() => {
+        onCreated={({ gl }) => {
+          lostCleanupRef.current?.();
+          const el = gl.domElement;
+          const onLost = (e: Event) => {
+            e.preventDefault();
+            triggerFallback();
+          };
+          el.addEventListener("webglcontextlost", onLost);
+          lostCleanupRef.current = () => el.removeEventListener("webglcontextlost", onLost);
+
+          if (gl.getContext().isContextLost()) {
+            triggerFallback();
+            return;
+          }
           canvasCreatedRef.current = true;
-          scheduleReady();
+          evaluateReadiness();
         }}
       >
+        <FirstFrameWatcher
+          onFirstFrame={() => {
+            frameRenderedRef.current = true;
+            evaluateReadiness();
+          }}
+        />
         <SoftShadows size={56} samples={12} focus={0} />
         <HeroThemeContext value={theme}>
           <HeroMotionContext value={motionRef}>
@@ -451,7 +515,7 @@ export default function HeroCanvas({
                 variant={variant}
                 onReady={() => {
                   briefReadyRef.current = true;
-                  scheduleReady();
+                  evaluateReadiness();
                 }}
               />
               <OfferCards3D progress={progress} variant={variant} />

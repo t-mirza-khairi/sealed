@@ -12,7 +12,7 @@ export type MilestoneStatus = "in_progress" | "submitted" | "approved";
 export type CurrentUser = {
   id: number;
   email: string;
-  role: Role;
+  role: Role | null;
   full_name?: string | null;
   phone?: string | null;
 };

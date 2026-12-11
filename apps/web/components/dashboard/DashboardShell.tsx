@@ -62,12 +62,13 @@ import type {
   DashboardStatusFilter,
   MilestoneStatus,
   ProjectApiResponse,
+  Role,
 } from "./types";
 
 type NavTab = "overview" | "projects" | "briefs" | "profile";
 
 type DashboardShellProps = {
-  user: CurrentUser;
+  user: CurrentUser & { role: Role };
   initialProjects: DashboardProjectItem[];
   initialBriefs: DashboardBriefItem[];
   apiAvailability: DashboardApiAvailability;
@@ -862,7 +863,7 @@ export function DashboardShell({
       </aside>
 
       {/* Kanvas Utama */}
-      <main className="px-4 py-6 sm:px-8 lg:py-8">
+      <main className="dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
         <div className="mx-auto max-w-[1220px] space-y-6">
           {/* Header Halaman (Satu CTA Utama) */}
           <div className="flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
@@ -1572,7 +1573,7 @@ export function DashboardShell({
                   </div>
                 </section>
 
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
                   <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
                   <div className="flex min-w-0 flex-col gap-5">
                     {actionQueueCard}
@@ -1931,54 +1932,40 @@ export function DashboardShell({
                 )}
 
                 {visibleBriefs.length > 0 ? (
-                  <div className="space-y-3">
+                  <div className="grid gap-4 md:grid-cols-2">
                     {visibleBriefs.map((b) => (
                       <article
                         key={b.id}
-                        className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.brief.accentBorderClass}`}
+                        className="flex flex-col overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white"
                       >
-                        <div
-                          className={`flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-2.5 ${STAGE_ACCENTS.brief.headerTintClass}`}
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.brief.badgeClass}`}
-                            >
-                              {STAGE_ACCENTS.brief.label}
-                            </span>
-                            <p className="text-xs text-[#6e6e73]">
-                              {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} ·{" "}
-                              {b.deadlineLabel}
-                            </p>
-                          </div>
-                          <span
-                            className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
-                              b.status === "open"
-                                ? "border-[#27500a]/25 bg-[#eef6e7] text-[#27500a]"
-                                : "border-[#d2d2d7] bg-white text-[#48484d]"
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-stage-brief-tint px-5 py-2.5">
+                          <p className="text-xs text-[#6e6e73]">
+                            {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} · {b.deadlineLabel}
+                          </p>
+                          <p
+                            className={`text-xs font-medium ${
+                              b.status === "open" ? "text-[#27500a]" : "text-[#48484d]"
                             }`}
                           >
                             {b.status === "open" ? "Terbuka" : "Tertutup"}
-                          </span>
+                          </p>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                        <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
                           <div>
                             <Link
                               href={`/briefs/${b.id}`}
-                              className="text-base font-semibold text-[#1d1d1f] hover:text-[#11786c] hover:underline"
+                              className="text-[15px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
                             >
                               {b.title}
                             </Link>
-                            <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
-                              Anggaran {formatRupiah(b.budget)} · Oleh {b.clientName}
+                            <p className="mt-2 text-[20px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-[#1d1d1f]">
+                              {formatRupiah(b.budget)}
+                            </p>
+                            <p className="mt-0.5 text-xs tabular-nums text-[#6e6e73]">
+                              Anggaran · Oleh {b.clientName} · {b.offerCount} {STAGE_ACCENTS.offer.label}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2.5">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums ${STAGE_ACCENTS.offer.badgeClass}`}
-                            >
-                              {b.offerCount} {STAGE_ACCENTS.offer.label}
-                            </span>
                             <Link
                               href={`/briefs/${b.id}`}
                               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
