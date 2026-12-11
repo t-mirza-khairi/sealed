@@ -1,4 +1,4 @@
-import { MAX_PROJECT_PRICE, VALID_CATEGORIES } from "../dashboard/dashboardModel.ts";
+import { MAX_PROJECT_PRICE, VALID_CATEGORIES, formatRupiah } from "../dashboard/dashboardModel.ts";
 import type { Category, DashboardBriefItem } from "../dashboard/types.ts";
 
 export type ScopeMissingItemKey =
@@ -178,7 +178,7 @@ function isValidIsoDate(raw: string): boolean {
   return day <= daysInMonth[month - 1];
 }
 
-export function validateBriefInput(input: BriefFormInput):
+export function validateBriefInput(input: BriefFormInput, today: Date):
   | { ok: true; payload: Omit<PostBriefPayload, "brief_id" | "confirm"> }
   | {
       ok: false;
@@ -214,6 +214,8 @@ export function validateBriefInput(input: BriefFormInput):
   }
   if (!isValidIsoDate(deadline)) {
     fieldErrors.deadline = "Isi tenggat tanggal yang valid.";
+  } else if (daysUntil(deadline, today) < 0) {
+    fieldErrors.deadline = "Tenggat tidak boleh sebelum hari ini.";
   }
   if (city.length === 0) {
     fieldErrors.city = "Kota wajib diisi.";
@@ -269,6 +271,30 @@ export function formatBriefDeadlineLabel(deadlineIso: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+/** Calendar days from `today` to a valid ISO date, in UTC so the hour and DST never shift the count. */
+function daysUntil(deadlineIso: string, today: Date): number {
+  const [y, m, d] = deadlineIso.split("-").map(Number);
+  return Math.round(
+    (Date.UTC(y, m - 1, d) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) /
+      86_400_000,
+  );
+}
+
+export function formatBudgetPreview(raw: string): string | null {
+  const amount = Number(raw);
+  if (raw.trim() === "" || !Number.isInteger(amount) || amount <= 0) return null;
+  return formatRupiah(amount);
+}
+
+export function formatDeadlineDistance(deadlineIso: string, today: Date): string | null {
+  if (!isValidIsoDate(deadlineIso)) return null;
+  const days = daysUntil(deadlineIso, today);
+  if (days > 1) return `${days} hari dari sekarang`;
+  if (days === 1) return "Besok";
+  if (days === 0) return "Hari ini";
+  return "Tanggal sudah lewat";
 }
 
 export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefItem {
