@@ -36,6 +36,41 @@ export function extractApiErrorMessage(body: unknown, fallback: string): string 
   return fallback;
 }
 
+export const MAX_CONTRACT_APPROVAL_NAME_CHARS = 100;
+
+export const CONTRACT_APPROVAL_COPY = {
+  fieldLabel: "Ketik nama lengkap untuk menyetujui Kontrak",
+  lockNotice:
+    "Setelah disetujui, Kontrak terkunci dan Freelancer dapat mulai mengerjakan Milestone pertama. Tagihan terbit setelah Anda menyetujui tiap Milestone dan dibayar langsung lewat QRIS.",
+  submitButton: "Setujui Kontrak",
+  submittingButton: "Menyetujui...",
+  lockedBadge: "Terkunci",
+  approvedTitle: "Kontrak telah disetujui dan terkunci",
+} as const;
+
+export type ContractApprovalNameValidation =
+  | { ok: true; name: string }
+  | { ok: false; message: string };
+
+export function validateContractApprovalName(
+  rawName: string,
+): ContractApprovalNameValidation {
+  const trimmed = rawName.trim();
+  if (trimmed.length === 0) {
+    return {
+      ok: false,
+      message: "Ketik nama Anda untuk menyetujui Kontrak.",
+    };
+  }
+  if ([...trimmed].length > MAX_CONTRACT_APPROVAL_NAME_CHARS) {
+    return {
+      ok: false,
+      message: `Nama persetujuan maksimal ${MAX_CONTRACT_APPROVAL_NAME_CHARS} karakter.`,
+    };
+  }
+  return { ok: true, name: trimmed };
+}
+
 export const BILLING_COPY = {
   pageTitle: "Tagihan",
   sandboxNotice: SANDBOX_NOTICE,
