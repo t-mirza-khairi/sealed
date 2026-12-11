@@ -586,7 +586,7 @@ export function DashboardShell({
                       key={f.id}
                       type="button"
                       onClick={() => setFilter(f.id)}
-                      className={`h-[34px] cursor-pointer rounded-lg border px-3 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+                      className={`h-11 cursor-pointer rounded-lg border px-3 text-xs transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
                         filter === f.id
                           ? "border-[#19514b] bg-[#19514b] font-semibold text-white"
                           : "border-[#d2d2d7] bg-white font-medium text-[#48484d] hover:bg-[#f5f5f7]"
@@ -620,7 +620,7 @@ export function DashboardShell({
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Cari proyek..."
                   aria-label="Cari proyek di mobile"
-                  className="h-10 w-full rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                  className="h-11 w-full rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
                 />
               </div>
             </div>
@@ -724,7 +724,7 @@ export function DashboardShell({
                         {isFreelancer ? (
                           <Link
                             href={`/projects/${project.id}`}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                           >
                             <ExternalLink size={13} aria-hidden />
                             Buka
@@ -732,7 +732,7 @@ export function DashboardShell({
                         ) : (
                           <Link
                             href={project.clientLink}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                           >
                             <ExternalLink size={13} aria-hidden />
                             Buka link
@@ -745,7 +745,7 @@ export function DashboardShell({
                             onClick={() =>
                               void copyClientLink(project.id, project.clientLink)
                             }
-                            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                           >
                             {copiedId === project.id ? (
                               <>
@@ -1115,7 +1115,7 @@ export function DashboardShell({
                         setBriefCategory(next);
                         void refreshBriefsBoard(next, briefCity);
                       }}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                      className="dashboard-ctrl mt-1 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
                     >
                       <option value="all">Semua kategori</option>
                       {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
@@ -1139,7 +1139,7 @@ export function DashboardShell({
                       value={briefCity}
                       onChange={(e) => setBriefCity(e.target.value)}
                       placeholder="Cari kota (mis. Malang)"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                      className="dashboard-ctrl mt-1 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
                     />
                   </div>
                 </div>
@@ -1148,7 +1148,7 @@ export function DashboardShell({
                   <button
                     type="submit"
                     disabled={loadingBriefs}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+                    className="dashboard-ctrl inline-flex cursor-pointer items-center justify-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
                   >
                     {loadingBriefs ? "Memuat..." : "Terapkan filter"}
                   </button>
@@ -1161,7 +1161,7 @@ export function DashboardShell({
                         setBriefCity("");
                         void refreshBriefsBoard("all", "");
                       }}
-                      className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium text-[#11786c] hover:underline"
+                      className="dashboard-ctrl inline-flex cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-medium text-[#11786c] hover:underline"
                     >
                       Reset
                     </button>
@@ -1170,7 +1170,7 @@ export function DashboardShell({
                     <button
                       type="button"
                       onClick={() => setBriefModalOpen(true)}
-                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
+                      className="dashboard-ctrl inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
                     >
                       <Plus size={15} aria-hidden />
                       Posting Brief baru
@@ -1192,27 +1192,26 @@ export function DashboardShell({
             {visibleBriefs.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {visibleBriefs.map((b) => (
-                  <article
-                    key={b.id}
-                    className="flex flex-col overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-stage-brief-tint px-5 py-2.5">
-                      <p className="text-xs text-[#6e6e73]">
+                  <article key={b.id} className="dashboard-paper-card flex flex-col">
+                    <div className="dashboard-brief-head">
+                      <p className="text-xs font-medium text-[#48484d]">
                         {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} · {b.deadlineLabel}
                       </p>
-                      <p
-                        className={`text-xs font-medium ${
-                          b.status === "open" ? "text-[#27500a]" : "text-[#48484d]"
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          b.status === "open"
+                            ? "border border-[#3b6d11]/30 bg-[#eef6e7] text-[#27500a]"
+                            : "border border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]"
                         }`}
                       >
                         {b.status === "open" ? "Terbuka" : "Tertutup"}
-                      </p>
+                      </span>
                     </div>
                     <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
                       <div>
                         <Link
                           href={`/briefs/${b.id}`}
-                          className="text-[15px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
+                          className="text-[16px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
                         >
                           {b.title}
                         </Link>
@@ -1226,7 +1225,7 @@ export function DashboardShell({
                       <div className="flex flex-wrap items-center gap-2.5">
                         <Link
                           href={`/briefs/${b.id}`}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                          className="dashboard-ctrl inline-flex items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
                         >
                           {isFreelancer
                             ? "Lihat detail & ajukan penawaran"
@@ -1515,10 +1514,10 @@ export function DashboardShell({
         <div className="mx-auto max-w-[1220px] space-y-6">
           <div className="dashboard-projects-header flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-[36px] font-extrabold leading-[1.05] tracking-[-0.04em] text-[#1d1d1f]">
+              <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1d1d1f]">
                 {pageHeading}
               </h1>
-              <p className="mt-[5px] text-[13.5px] leading-[1.45] text-[#6e6e73]">{pageSubtitle}</p>
+              <p className="mt-1.5 text-[14px] leading-[1.45] text-[#48484d]">{pageSubtitle}</p>
             </div>
             <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
           </div>
@@ -1542,7 +1541,7 @@ export function DashboardShell({
                             key={f.id}
                             type="button"
                             onClick={() => setFilter(f.id)}
-                            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8] ${
+                            className={`h-11 cursor-pointer rounded-full border px-3.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8] ${
                               filter === f.id ? "dashboard-projects-pill-active" : "dashboard-projects-pill-idle bg-white"
                             }`}
                           >
@@ -1563,7 +1562,7 @@ export function DashboardShell({
                           onChange={(e) => handleSearchChange(e.target.value)}
                           placeholder="Cari proyek..."
                           aria-label="Cari proyek di tab proyek"
-                          className="h-10 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#0051a8]"
+                          className="h-11 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#0051a8]"
                         />
                       </div>
                     </div>

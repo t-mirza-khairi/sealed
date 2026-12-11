@@ -589,3 +589,244 @@
 .dashboard-projects-btn-secondary:hover {
   background-color: color-mix(in oklab, #f5f5f7 35%, #e3eefb);
 }
+
+/* Kartu proyek & Brief serta kontrol tinggi 44px pada kanvas dashboard. */
+.dashboard-paper-card {
+  border-radius: 16px;
+  border: 1px solid #d2d2d7;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 10px 26px -20px rgba(29, 29, 31, 0.22);
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-paper-card:hover {
+  border-color: #158477;
+}
+
+.dashboard-brief-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #fbfbfd;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+.dashboard-ctrl {
+  height: 44px;
+  min-height: 44px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-paper-card,
+  .dashboard-ctrl {
+    transition: none;
+  }
+}
+
+/* Tata letak terpusat dan baris Penawaran pada halaman detail Brief. */
+.brief-ledger-shell {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.brief-card {
+  border-radius: 16px;
+  border: 1px solid #e5e5ea;
+  background: #ffffff;
+}
+
+.brief-pad {
+  padding: 20px;
+}
+
+.brief-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.brief-offer-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.brief-offer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .brief-offer-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .brief-offer-lead {
+    width: 200px;
+    flex-shrink: 0;
+  }
+
+  .brief-offer-act {
+    width: 176px;
+    flex-shrink: 0;
+    align-self: center;
+  }
+}
+
+.brief-missing-box {
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  background: color-mix(in srgb, #eef4fc 85%, #ffffff);
+  border: 1px solid color-mix(in srgb, #0051a8 45%, #d2d2d7);
+}
+
+.brief-missing-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 16px;
+  border-bottom: 1px solid color-mix(in srgb, #0051a8 22%, #e5e5ea);
+  background: color-mix(in srgb, #dce9fa 70%, #fbfbfd);
+}
+
+.brief-missing-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #003d80;
+}
+
+.brief-missing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .brief-missing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.brief-missing-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #1d1d1f;
+}
+
+.brief-missing-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1.5px solid #0051a8;
+  background: #ffffff;
+}
+
+.brief-missing-body {
+  padding: 10px 16px 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, #1f334d 65%, #48484d);
+}
+
+.brief-dossier-root {
+  padding: 19.8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16.2px;
+}
+
+.brief-dossier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.brief-dossier-title {
+  font-size: 1.5rem;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
+}
+
+.brief-dossier-author {
+  font-size: 12px;
+  color: #6e6e73;
+}
+
+.brief-dossier-spec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid #e5e5ea;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+@media (min-width: 640px) {
+  .brief-dossier-spec {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.brief-dossier-cell {
+  padding: 9.9px 12px;
+}
+
+.brief-dossier-dt {
+  font-size: 11px;
+  color: #6e6e73;
+}
+
+.brief-dossier-dd {
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1d1d1f;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-dossier-dd-hero {
+  font-weight: 700;
+  color: #11786c;
+}
+
+.brief-dossier-desc {
+  border-radius: 12px;
+  border: 1px solid #e5e5ea;
+  background: #fbfbfd;
+  padding: 12.6px 16px;
+}
+
+.brief-dossier-desc-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #48484d;
+}
+
+.brief-dossier-desc-body {
+  margin-top: 6px;
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #1d1d1f;
+}

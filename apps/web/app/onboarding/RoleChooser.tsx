@@ -7,9 +7,19 @@ import type { Role } from "@/components/dashboard/types";
 import { destinationAfterRoleChoice } from "@/components/onboarding/onboardingModel";
 import styles from "./onboarding.module.css";
 
-const CHOICES: { role: Role; title: string; description: string }[] = [
-  { role: "client", title: "Saya Klien", description: "Memposting Brief dan memilih Penawaran." },
-  { role: "freelancer", title: "Saya Freelancer", description: "Menawar Brief dan mengerjakan proyek." },
+const CHOICES: { role: Role; title: string; description: string; badge: string }[] = [
+  {
+    role: "client",
+    title: "Saya Klien",
+    description: "Memposting Brief dan memilih Penawaran.",
+    badge: "Brief & Penawaran",
+  },
+  {
+    role: "freelancer",
+    title: "Saya Freelancer",
+    description: "Menawar Brief dan mengerjakan proyek.",
+    badge: "Kontrak & Milestone",
+  },
 ];
 
 export function RoleChooser() {
@@ -68,9 +78,12 @@ export function RoleChooser() {
               className={styles.card}
               data-role={choice.role}
             >
-              <span className={styles.name}>{choice.title}</span>
-              <span className={styles.desc}>{choice.description}</span>
-              <span className={styles.art}>
+              <div className={styles.cardBody}>
+                <span className={styles.pill}>{choice.badge}</span>
+                <span className={styles.name}>{choice.title}</span>
+                <span className={styles.desc}>{choice.description}</span>
+              </div>
+              <span className={styles.artBay}>
                 <RoleArt role={choice.role} />
               </span>
             </button>
