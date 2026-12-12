@@ -91,7 +91,7 @@ Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`
 
 ### Fase A — Papan Brief (tipis)
 
-1. **Posting brief:** kategori (hanya **Desain grafis, Ilustrasi, Edit foto produk**), judul, deskripsi, anggaran (angka), tenggat (tanggal), dan kota.
+1. **Posting brief:** kategori (hanya **Desain grafis, Ilustrasi, Edit foto produk**), judul, deskripsi, anggaran (angka), tenggat (tanggal), dan kota. Klien boleh melampirkan 0–3 **Gambar referensi** PNG/JPG (logo lama, moodboard, foto produk) dengan catatan agar tidak mengunggah data pribadi, karena Papan Brief dilihat semua Freelancer. Server membuat thumbnail ±600px untuk kartu Papan; detail Brief menampilkan galerinya. Gambar tidak ikut pemeriksaan AI (pemeriksaan hanya membaca teks). Presigned URL gambar berumur 1 jam dan dibuat ulang setiap daftar atau detail dimuat (issue #154).
 2. **Pemeriksaan brief (satu panggilan AI saat submit):**
    - **Filter joki:** daftar kata dicek *dulu* tanpa AI (skripsi, tugas kuliah, makalah, push rank, joki, followers, dst.). Jika cocok, brief ditolak dengan pesan alasan. AI juga diminta menandai indikasi joki yang tidak tertangkap daftar kata; jika AI menandainya, brief juga ditolak dengan alasan dari AI, tanpa override.
    - **Butir yang kurang:** AI memetakan isi brief ke 8 butir template scope (bagian 8) dan mengembalikan daftar butir yang kosong. Klien melihatnya sebagai checklist ("Belum disebut: format file, kuota revisi"), bisa melengkapi, atau tetap memposting.
@@ -171,7 +171,7 @@ Data seed menyediakan akun klien, tiga freelancer berportofolio, dan brief conto
 
 ## 10. Data inti
 
-`users`, `freelancer_profiles`, `briefs`, `offers`, `projects` (+ `client_token_hash`), `contract_items` (atau kolom kontrak di `projects`), `milestones`, `files` (original_key, preview_key, sha256), `revision_rounds`, `revision_pins`, `scope_items` (label AI, label final, harga usulan/final, status), `addendums`, `invoices` (milestone_id atau addendum_id, gateway_order_id, status), `evidence_logs` (prev_hash, hash). Builder bebas menormalisasi detailnya.
+`users`, `freelancer_profiles`, `briefs`, `brief_images` (original_key, thumbnail_key, posisi 0–2), `offers`, `projects` (+ `client_token_hash`), `contract_items` (atau kolom kontrak di `projects`), `milestones`, `files` (original_key, preview_key, sha256), `revision_rounds`, `revision_pins`, `scope_items` (label AI, label final, harga usulan/final, status), `addendums`, `invoices` (milestone_id atau addendum_id, gateway_order_id, status), `evidence_logs` (prev_hash, hash). Builder bebas menormalisasi detailnya.
 
 ## 11. AI
 

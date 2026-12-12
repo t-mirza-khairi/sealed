@@ -16,8 +16,9 @@ use sqlx::types::Json as SqlxJson;
 
 use crate::{
     auth::CurrentUser,
+    brief_image::{self, BriefImageView, IMAGE_TTL},
     error::{ApiError, JsonBody},
-    project::{self, is_valid_price, trim_required},
+    project::{self, is_valid_price, snapshot::presign, trim_required},
     AppState,
 };
 
@@ -132,6 +133,10 @@ struct PostBriefBody {
     city: String,
     #[serde(default)]
     confirm: bool,
+    /// Id gambar referensi dari `POST /api/briefs/images`, urutan = urutan tampil. Tidak dikirim:
+    /// gambar draft yang sudah ada dipertahankan; `[]` melepas semuanya.
+    #[serde(default)]
+    image_ids: Option<Vec<i64>>,
 }
 
 #[derive(Serialize)]
@@ -147,6 +152,7 @@ struct BriefView {
     missing_items: Vec<String>,
     fallback: bool,
     client_name: String,
+    images: Vec<BriefImageView>,
 }
 
 #[derive(Deserialize)]
@@ -171,6 +177,8 @@ struct BriefListItem {
     selected_offer_id: Option<i64>,
     project_id: Option<i64>,
     created_at: String,
+    /// Presigned URL thumbnail gambar referensi pertama, atau `null` bila Brief tanpa gambar.
+    thumbnail_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -208,6 +216,7 @@ struct BriefDetailView {
     offers: Vec<OfferView>,
     my_offer: Option<OfferView>,
     created_at: String,
+    images: Vec<BriefImageView>,
 }
 
 #[derive(Deserialize)]
@@ -245,6 +254,7 @@ struct BriefListRow {
     selected_offer_id: Option<i64>,
     project_id: Option<i64>,
     created_at: String,
+    thumbnail_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -474,6 +484,7 @@ async fn post_brief(
     }
     let brief_id = body.brief_id;
     let confirm = body.confirm;
+    let image_ids = body.image_ids.clone();
     let fields = validate_fields(body)?;
     if let Some(matched) = detect_ghostwriting_keyword(&fields) {
         return Err(BriefError(
@@ -510,6 +521,11 @@ async fn post_brief(
         }
         None => None,
     };
+
+    if let Some(ids) = &image_ids {
+        let mut conn = s.db.acquire().await?;
+        brief_image::validate_ids(&mut conn, user.id, brief_id, ids).await?;
+    }
 
     let payload_hash = hash_fields(&fields);
     let can_reuse_check = confirm
@@ -577,6 +593,7 @@ async fn post_brief(
             .await?;
 
     let missing_json = SqlxJson(missing_items.clone());
+    let mut tx = s.db.begin().await?;
     let id = match existing {
         Some(row) => {
             sqlx::query!(
@@ -599,7 +616,7 @@ async fn post_brief(
                 &payload_hash,
                 fallback,
             )
-            .execute(&s.db)
+            .execute(&mut *tx)
             .await?;
             row.id
         }
@@ -621,10 +638,15 @@ async fn post_brief(
                 &payload_hash,
                 fallback,
             )
-            .fetch_one(&s.db)
+            .fetch_one(&mut *tx)
             .await?
         }
     };
+    if let Some(ids) = &image_ids {
+        brief_image::attach(&mut tx, user.id, id, ids).await?;
+    }
+    tx.commit().await?;
+    let images = brief_image::for_brief(&s, id).await?;
 
     Ok((
         http_status,
@@ -640,6 +662,7 @@ async fn post_brief(
             missing_items,
             fallback,
             client_name,
+            images,
         }),
     )
         .into_response())
@@ -670,7 +693,9 @@ async fn list_briefs(
                   (SELECT count(*) FROM offers o WHERE o.brief_id = b.id) AS "offer_count!",
                   b.selected_offer_id,
                   b.project_id,
-                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
+                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!",
+                  (SELECT bi.thumbnail_key FROM brief_images bi
+                   WHERE bi.brief_id = b.id ORDER BY bi.position LIMIT 1) AS thumbnail_key
            FROM briefs b
            JOIN users u ON u.id = b.client_id
            WHERE (
@@ -688,9 +713,13 @@ async fn list_briefs(
     .fetch_all(&s.db)
     .await?;
 
-    let items = rows
-        .into_iter()
-        .map(|r| BriefListItem {
+    let mut items = Vec::with_capacity(rows.len());
+    for r in rows {
+        let thumbnail_url = match &r.thumbnail_key {
+            Some(key) => Some(presign(&s, key, IMAGE_TTL, None).await?),
+            None => None,
+        };
+        items.push(BriefListItem {
             id: r.id,
             category: r.category,
             title: r.title,
@@ -705,8 +734,9 @@ async fn list_briefs(
             selected_offer_id: r.selected_offer_id,
             project_id: r.project_id,
             created_at: r.created_at,
-        })
-        .collect();
+            thumbnail_url,
+        });
+    }
 
     Ok(Json(items))
 }
@@ -855,6 +885,7 @@ async fn get_brief(
         offers,
         my_offer,
         created_at: brief.created_at,
+        images: brief_image::for_brief(&s, id).await?,
     }))
 }
 
