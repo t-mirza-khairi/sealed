@@ -1,4 +1,9 @@
-import { MAX_PROJECT_PRICE, formatRupiah } from "../dashboard/dashboardModel.ts";
+import {
+  MAX_PROJECT_PRICE,
+  extractApiErrorMessage,
+  formatRupiah,
+  type FetchLike,
+} from "../dashboard/dashboardModel.ts";
 import type { Category, DashboardBriefItem } from "../dashboard/types.ts";
 
 export type ScopeMissingItemKey =
@@ -411,6 +416,34 @@ export function parseBriefPage(body: unknown): BriefPage | null {
     page,
     pageCount: Math.max(1, Math.ceil(total / per_page)),
   };
+}
+
+export type BriefsBoardFilters = { category: Category | "all"; city: string; page?: number };
+
+export type LoadBriefsBoardResult =
+  | { kind: "ok"; page: BriefPage; dashboardPath: string }
+  | { kind: "unauthenticated" }
+  | { kind: "error"; message: string };
+
+/** Memuat satu halaman Papan Brief beserta path `/dashboard` yang mencerminkan halamannya. */
+export async function loadBriefsBoard(
+  filters: BriefsBoardFilters,
+  fetchFn: FetchLike = fetch,
+): Promise<LoadBriefsBoardResult> {
+  try {
+    const res = await fetchFn(buildBriefsBoardUrl(filters), { cache: "no-store" });
+    if (res.status === 401) return { kind: "unauthenticated" };
+    const body: unknown = await res.json().catch(() => null);
+    const page = res.ok ? parseBriefPage(body) : null;
+    if (!page) {
+      return { kind: "error", message: extractApiErrorMessage(body, "Gagal memuat Papan Brief.") };
+    }
+    const dashboardPath =
+      page.page > 1 ? `/dashboard?tab=briefs&page=${page.page}` : "/dashboard?tab=briefs";
+    return { kind: "ok", page, dashboardPath };
+  } catch {
+    return { kind: "error", message: "Gagal terhubung ke server API." };
+  }
 }
 
 /** Nomor halaman untuk kontrol Papan Brief: semua bila ≤ 7, selain itu halaman pertama, terakhir, dan tetangga halaman aktif. */
