@@ -16,6 +16,7 @@ servers:
 
 tags:
   - name: Akun
+  - name: Kategori
   - name: Papan Brief
   - name: Profil Freelancer
   - name: Proyek Freelancer
@@ -184,6 +185,43 @@ paths:
             Location:
               schema: { type: string }
             Set-Cookie: { $ref: "#/components/headers/SetSession" }
+
+  /api/categories:
+    get:
+      tags: [Kategori]
+      summary: Daftar Kategori aktif, urut label (publik)
+      responses:
+        "200":
+          description: Kategori aktif
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CategoryView" }
+    post:
+      tags: [Kategori]
+      summary: Klien membuat Kategori baru, atau mendapat yang sudah ada dengan nama sama
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCategoryBody" }
+      responses:
+        "201":
+          description: Kategori baru dibuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CategoryView" }
+        "200":
+          description: Kategori dengan nama sama sudah ada dan aktif
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CategoryView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/briefs:
     get:
@@ -1067,8 +1105,21 @@ components:
 
     Category:
       type: string
-      enum: [graphic_design, illustration, product_photo_editing]
-      description: 'Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".'
+      description: Slug Kategori dari `GET /api/categories`. Tiga awal `graphic_design`, `illustration`, `product_photo_editing`. Data lama bisa memuat slug Kategori nonaktif.
+      example: graphic_design
+
+    CategoryView:
+      type: object
+      required: [slug, label]
+      properties:
+        slug: { $ref: "#/components/schemas/Category" }
+        label: { type: string, example: Desain grafis }
+
+    CreateCategoryBody:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string, minLength: 3, maxLength: 40, description: Dipangkas dan spasinya dirapikan sebelum divalidasi. }
 
     CurrentUser:
       type: object
