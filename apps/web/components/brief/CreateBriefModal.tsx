@@ -48,7 +48,7 @@ export function CreateBriefModal({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const [categories, setCategories] = useCategories();
+  const [categories, addCategory] = useCategories();
   const [category, setCategory] = useState<Category>("");
   // Pilihan "Kategori lain…": input nama Kategori baru, hanya untuk Klien.
   const [otherOpen, setOtherOpen] = useState(false);
@@ -182,7 +182,7 @@ export function CreateBriefModal({
       setNewCategoryError(result.message);
       return;
     }
-    setCategories(result.categories);
+    addCategory(result.category);
     setCategory(result.category.slug);
     setOtherOpen(false);
     setNewCategoryLabel("");

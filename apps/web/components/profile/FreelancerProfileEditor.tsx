@@ -181,6 +181,10 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
               className={inputClass}
             >
               <option value="">Pilih kategori</option>
+              {/* Kategori nonaktif (atau daftar belum termuat) tetap tampil sebagai slug agar profil bisa disimpan. */}
+              {form.category && !categories.some((c) => c.slug === form.category) && (
+                <option value={form.category}>{form.category}</option>
+              )}
               {categories.map(({ slug: value, label }) => (
                 <option key={value} value={value}>
                   {label}
