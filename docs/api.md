@@ -341,7 +341,7 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Query opsional:
 - `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
 - `city`: filter kota (pencarian substring case-insensitive).
-- `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat atau `< 1` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
+- `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
 
 ### `GET /api/briefs/{id}`
 
