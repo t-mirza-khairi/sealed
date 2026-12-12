@@ -16,6 +16,11 @@ import type {
   Role,
 } from "./types.ts";
 import { categoryLabel, type CategoryView } from "../category/categoryModel.ts";
+import {
+  getBillingStageTone,
+  type BillingStageTone,
+  type BillingToneState,
+} from "../stageAccent.ts";
 
 export const CONTRACT_STATUS_META: Record<
   ContractStatus,
@@ -120,6 +125,16 @@ export const DASHBOARD_COPY = {
   projectsErrorBody: "Pastikan layanan API berjalan, lalu muat ulang.",
   projectsErrorRetry: "Muat ulang",
 } as const;
+
+export const STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  id: DashboardStatusFilter;
+  label: string;
+}> = [
+  { id: "all", label: "Semua" },
+  { id: "action", label: "Perlu aksi" },
+  { id: "waiting", label: "Menunggu" },
+  { id: "done", label: "Selesai" },
+];
 
 export const MAX_PROJECT_PRICE = 1_000_000_000_000;
 
@@ -256,6 +271,13 @@ export async function createProject(
   }
 }
 
+const ACTION_COPY = {
+  draftContract: "Lengkapi & kirim draft Kontrak",
+  clientApproveContract: "Tinjau & setujui 8 butir Kontrak",
+  clientApproveMilestone: (msTitle: string) => `Tinjau & setujui Milestone ${msTitle}`,
+  clientPayInvoice: (amount: number) => `Lunasi Tagihan ${formatRupiah(amount)} via QRIS`,
+} as const;
+
 export function normalizeProjectToItem(
   raw: ProjectApiResponse,
 ): DashboardProjectItem {
@@ -370,13 +392,13 @@ export function normalizeProjectToItem(
   if (raw.contract.status === "draft") {
     needsFreelancerAction = true;
     needsClientAction = false;
-    actionHintFreelancer = "Lengkapi & kirim draft Kontrak";
+    actionHintFreelancer = ACTION_COPY.draftContract;
     actionHintClient = "Kontrak sedang disiapkan Freelancer";
   } else if (raw.contract.status === "sent") {
     needsFreelancerAction = false;
     needsClientAction = true;
     actionHintFreelancer = "Menunggu Klien setujui Kontrak";
-    actionHintClient = "Tinjau & setujui 8 butir Kontrak";
+    actionHintClient = ACTION_COPY.clientApproveContract;
   } else if (isUnlocked) {
     needsFreelancerAction = false;
     needsClientAction = false;
@@ -394,12 +416,12 @@ export function normalizeProjectToItem(
     needsFreelancerAction = false;
     needsClientAction = true;
     actionHintFreelancer = `Menunggu tinjauan Klien (${activeMs.title})`;
-    actionHintClient = `Tinjau & setujui Milestone ${activeMs.title}`;
+    actionHintClient = ACTION_COPY.clientApproveMilestone(activeMs.title);
   } else if (allMilestonesApproved && unpaidAmount > 0) {
     needsFreelancerAction = false;
     needsClientAction = true;
     actionHintFreelancer = `Menunggu pelunasan ${formatRupiah(unpaidAmount)}`;
-    actionHintClient = `Lunasi Tagihan ${formatRupiah(unpaidAmount)} via QRIS`;
+    actionHintClient = ACTION_COPY.clientPayInvoice(unpaidAmount);
   } else {
     const msName =
       activeMs?.title ?? raw.contract.milestones[0]?.title ?? "Konsep";
@@ -499,6 +521,53 @@ export function summarizeDashboard(
   };
 }
 
+export function deriveOverviewBillingSummary(metrics: DashboardMetrics): {
+  state: BillingToneState;
+  tone: BillingStageTone;
+  clampedPercent: number;
+} {
+  const state: BillingToneState =
+    metrics.issuedInvoiceTotal === 0
+      ? "none"
+      : metrics.unpaidTotal === 0
+      ? "paid"
+      : "unpaid";
+  return {
+    state,
+    tone: getBillingStageTone(state),
+    clampedPercent: Math.min(100, Math.max(0, metrics.paidPercent)),
+  };
+}
+
+export function pickFeaturedAiSuggestion(
+  projects: DashboardProjectItem[],
+  role: Role,
+): DashboardProjectItem | null {
+  if (role !== "freelancer") return null;
+  return projects.find((p) => p.aiSuggestion && p.aiSuggestion.outOfScopeCount > 0) ?? null;
+}
+
+export type ActionQueueTarget =
+  | { kind: "tab"; tab: "briefs" }
+  | { kind: "link"; href: string }
+  | { kind: "none" };
+
+/** Pastikan aksi Klien hanya menuju /p/{token} yang terisi agar tidak ada tombol mati (ADR-0004). */
+export function resolveActionQueueTarget(
+  item: ActionQueueItem,
+  role: Role,
+): ActionQueueTarget {
+  if (item.kind === "open_briefs") {
+    return { kind: "tab", tab: "briefs" };
+  }
+  if (role === "freelancer") {
+    return typeof item.projectId === "number"
+      ? { kind: "link", href: `/projects/${item.projectId}` }
+      : { kind: "none" };
+  }
+  return item.clientLink ? { kind: "link", href: item.clientLink } : { kind: "none" };
+}
+
 export function filterDashboardProjects(
   projects: DashboardProjectItem[],
   opts: { filter: DashboardStatusFilter; query: string; role: Role; categories?: CategoryView[] },
@@ -594,102 +663,108 @@ export function deriveProjectCardView(
   };
 }
 
+function stripMilestoneIndex(label: string): string {
+  return label.replace(/^\d+\/\d+\s*·\s*/, "");
+}
+
+function appendProjectActions(
+  items: ActionQueueItem[],
+  p: DashboardProjectItem,
+  role: Role,
+): void {
+  if (p.isUnlocked) return;
+
+  if (role === "freelancer") {
+    if (p.aiSuggestion) {
+      items.push({
+        key: `ai-${p.id}`,
+        kind: "ai_suggestion",
+        projectId: p.id,
+        title: p.name,
+        description: `Konfirmasi saran AI di Paket Revisi #${p.aiSuggestion.revisionRoundNumber}`,
+      });
+    }
+    if (p.contractStatus === "draft") {
+      items.push({
+        key: `draft-${p.id}`,
+        kind: "draft_contract",
+        projectId: p.id,
+        title: p.name,
+        description: ACTION_COPY.draftContract,
+      });
+    } else if (
+      p.contractStatus === "approved" &&
+      p.activeMilestoneStatus === "in_progress"
+    ) {
+      items.push({
+        key: `ms-${p.id}`,
+        kind: "submit_milestone",
+        projectId: p.id,
+        title: p.name,
+        description: `Unggah & kirim hasil Milestone ${stripMilestoneIndex(p.activeMilestoneLabel)}`,
+      });
+    }
+    return;
+  }
+
+  // Peran Klien: hanya menampilkan aksi Klien lewat /p/{token}, tanpa label AI mentah
+  if (p.contractStatus === "sent") {
+    items.push({
+      key: `client-contract-${p.id}`,
+      kind: "client_approve_contract",
+      projectId: p.id,
+      clientLink: p.clientLink,
+      title: p.name,
+      description: ACTION_COPY.clientApproveContract,
+    });
+  } else if (p.contractStatus === "approved" && p.activeMilestoneStatus === "submitted") {
+    items.push({
+      key: `client-ms-${p.id}`,
+      kind: "client_approve_milestone",
+      projectId: p.id,
+      clientLink: p.clientLink,
+      title: p.name,
+      description: ACTION_COPY.clientApproveMilestone(stripMilestoneIndex(p.activeMilestoneLabel)),
+    });
+  }
+  if (p.unpaidAmount > 0) {
+    items.push({
+      key: `client-invoice-${p.id}`,
+      kind: "client_pay_invoice",
+      projectId: p.id,
+      clientLink: p.clientLink,
+      title: p.name,
+      description: ACTION_COPY.clientPayInvoice(p.unpaidAmount),
+    });
+  }
+}
+
 export function deriveActionQueue(
   projects: DashboardProjectItem[],
   briefTotal: number,
   role: Role,
 ): ActionQueueItem[] {
   const items: ActionQueueItem[] = [];
-
-  if (role === "freelancer") {
-    for (const p of projects) {
-      if (p.aiSuggestion) {
-        items.push({
-          key: `ai-${p.id}`,
-          kind: "ai_suggestion",
-          projectId: p.id,
-          title: p.name,
-          description: `Konfirmasi saran AI di Paket Revisi #${p.aiSuggestion.revisionRoundNumber}`,
-        });
-      }
-      if (p.contractStatus === "draft") {
-        items.push({
-          key: `draft-${p.id}`,
-          kind: "draft_contract",
-          projectId: p.id,
-          title: p.name,
-          description: "Lengkapi & kirim draft Kontrak",
-        });
-      } else if (
-        p.contractStatus === "approved" &&
-        p.activeMilestoneStatus === "in_progress"
-      ) {
-        const cleanTitle = p.activeMilestoneLabel.replace(
-          /^\d+\/\d+\s*·\s*/,
-          "",
-        );
-        items.push({
-          key: `ms-${p.id}`,
-          kind: "submit_milestone",
-          projectId: p.id,
-          title: p.name,
-          description: `Unggah & kirim hasil Milestone ${cleanTitle}`,
-        });
-      }
-    }
-
-    if (briefTotal > 0) {
-      items.push({
-        key: "open-briefs",
-        kind: "open_briefs",
-        title: "Papan Brief Terbuka",
-        description: `${briefTotal} Brief siap menerima Penawaran`,
-      });
-    }
-    return items;
-  }
-
-  // Peran Klien: hanya menampilkan aksi Klien lewat /p/{token}, tanpa label AI mentah
   for (const p of projects) {
-    if (p.contractStatus === "sent") {
-      items.push({
-        key: `client-contract-${p.id}`,
-        kind: "client_approve_contract",
-        projectId: p.id,
-        clientLink: p.clientLink,
-        title: p.name,
-        description: "Tinjau & setujui 8 butir Kontrak",
-      });
-    } else if (p.contractStatus === "approved" && p.activeMilestoneStatus === "submitted") {
-      const cleanTitle = p.activeMilestoneLabel.replace(/^\d+\/\d+\s*·\s*/, "");
-      items.push({
-        key: `client-ms-${p.id}`,
-        kind: "client_approve_milestone",
-        projectId: p.id,
-        clientLink: p.clientLink,
-        title: p.name,
-        description: `Tinjau & setujui Milestone ${cleanTitle}`,
-      });
-    }
-    if (p.unpaidAmount > 0) {
-      items.push({
-        key: `client-invoice-${p.id}`,
-        kind: "client_pay_invoice",
-        projectId: p.id,
-        clientLink: p.clientLink,
-        title: p.name,
-        description: `Lunasi Tagihan ${formatRupiah(p.unpaidAmount)} via QRIS`,
-      });
-    }
+    appendProjectActions(items, p, role);
   }
 
   if (briefTotal > 0) {
-    items.push({
-      key: "client-briefs",
-      kind: "open_briefs",
-      title: "Brief Saya",
-      description: `${briefTotal} Brief menunggu pilihan Penawaran`,
-    });
+    items.push(
+      role === "freelancer"
+        ? {
+            key: "open-briefs",
+            kind: "open_briefs",
+            title: "Papan Brief Terbuka",
+            description: `${briefTotal} Brief siap menerima Penawaran`,
+          }
+        : {
+            key: "client-briefs",
+            kind: "open_briefs",
+            title: "Brief Saya",
+            description: `${briefTotal} Brief menunggu pilihan Penawaran`,
+          },
+    );
   }
 
   return items;
