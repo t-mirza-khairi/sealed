@@ -326,7 +326,7 @@ export function BillingWorkspace({
       </header>
 
       {/* Split 2 Kolom Desktop / 1 Kolom Mobile */}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,408px)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         {/* Kolom Kiri: Tagihan per Milestone + Daftar File Asli */}
         <div className="min-w-0 space-y-3.5">
           {project.milestones.map((ms, idx) => {
@@ -576,7 +576,7 @@ export function BillingWorkspace({
         </div>
 
         {/* Kolom Kanan Sticky: Panel Pembayaran QRIS / Status Lunas + Paket Bukti */}
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-7">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-7">
           {errorMessage && (
             <div
               role="alert"
@@ -857,7 +857,7 @@ export function BillingWorkspace({
           {timeline.length > 0 && (
             <section
               aria-labelledby="evidence-preview-heading"
-              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.evidence.accentBorderClass}`}
+              className="overflow-hidden rounded-2xl border border-l-0 border-[#e5e5ea] bg-white"
             >
               <div
                 className={`flex items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-3 ${STAGE_ACCENTS.evidence.headerTintClass}`}
