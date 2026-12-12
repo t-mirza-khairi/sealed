@@ -13,7 +13,9 @@ import {
   Receipt,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import type { CurrentUser } from "@/components/dashboard/types";
 import { EvidenceWorkspace } from "@/components/evidence/EvidenceWorkspace";
 import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
@@ -42,6 +44,7 @@ type ClientProjectShellProps = {
   token: string;
   initialProject: ClientProjectView;
   initialTab?: string;
+  sessionUser?: CurrentUser | null;
 };
 
 const SCOPE_LABELS: Array<{ key: keyof ContractScope; label: string }> = [
@@ -71,7 +74,9 @@ export function ClientProjectShell({
   token,
   initialProject,
   initialTab,
+  sessionUser,
 }: ClientProjectShellProps) {
+  const accessBadge = sessionUser ? "Akun Klien" : "Tanpa Login";
   const [categories] = useCategories();
   const router = useRouter();
   const [project, setProject] = useState<ClientProjectView>(initialProject);
@@ -214,8 +219,9 @@ export function ClientProjectShell({
       <header className="border-b border-[#e5e5ea] bg-white lg:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Logo className="text-base text-[#1d1d1f]" />
-          <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
-            Tanpa Login
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#11786c]">
+            {sessionUser ? <ShieldCheck size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}
+            {accessBadge}
           </span>
         </div>
 
@@ -267,8 +273,9 @@ export function ClientProjectShell({
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <Logo className="text-lg text-[#1d1d1f]" />
-            <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
-              Tanpa Login
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#11786c]">
+              {sessionUser ? <ShieldCheck size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}
+              {accessBadge}
             </span>
           </div>
 
@@ -316,16 +323,16 @@ export function ClientProjectShell({
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
                     isActive
-                      ? "border-l-[#1d1d1f] bg-[#1d1d1f] text-[#f5f5f7]"
-                      : `${stage.accentBorderClass} text-[#1d1d1f] hover:bg-[#f5f5f7]`
+                      ? "bg-[#158477] text-white"
+                      : "text-[#1d1d1f] hover:bg-[#f5f5f7]"
                   }`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
                     <Icon
                       size={16}
-                      className={isActive ? "text-[#4ad0be]" : stage.textClass}
+                      className={isActive ? "text-white" : stage.textClass}
                       aria-hidden
                     />
                     <span className="truncate">{item.label}</span>
@@ -333,7 +340,7 @@ export function ClientProjectShell({
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
                       isActive
-                        ? "bg-[#48484d] text-[#4ad0be]"
+                        ? "bg-[#0e6359] text-white"
                         : item.done
                         ? "bg-verified-green-bg text-verified-green-text"
                         : item.pending
@@ -355,13 +362,24 @@ export function ClientProjectShell({
             <Link2 size={14} className="shrink-0 text-[#6e6e73]" aria-hidden />
             <span className="truncate">Link proyek privat · {project.client_name}</span>
           </p>
-          <p className="text-xs text-[#6e6e73]">{BILLING_COPY.privateLinkFooter}</p>
+          {sessionUser ? (
+            <Link
+              href="/dashboard"
+              className="text-xs text-[#11786c] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+            >
+              Masuk sebagai {sessionUser.full_name || sessionUser.email} · Kembali ke dashboard
+            </Link>
+          ) : (
+            <p className="text-xs text-[#6e6e73]">{BILLING_COPY.privateLinkFooter}</p>
+          )}
         </div>
       </aside>
 
       {/* Kanvas Utama */}
       <main className="min-w-0 lg:col-start-2 px-4 py-6 sm:px-8 lg:px-12 lg:py-8 print:p-0">
-        <div className="mx-auto max-w-[920px] print:max-w-none">
+        <div
+          className={`mx-auto print:max-w-none ${activeTab === "kontrak" ? "max-w-[1160px]" : "max-w-[920px]"}`}
+        >
           {activeTab === "tagihan" && (
             <BillingWorkspace
               token={token}
@@ -373,15 +391,15 @@ export function ClientProjectShell({
 
           {activeTab === "kontrak" && (
             <section
-              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.contract.accentBorderClass}`}
+              className="overflow-hidden rounded-2xl border border-[#c4cfe2] bg-white selection:bg-[#cfe0f5]"
             >
               <div
-                className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] px-6 py-4 ${STAGE_ACCENTS.contract.headerTintClass}`}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] bg-white px-6 py-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#0051a8] px-2.5 py-0.5 text-[11px] font-medium text-white"
                     >
                       <PenLine size={12} aria-hidden />
                       {STAGE_ACCENTS.contract.label}
@@ -401,24 +419,18 @@ export function ClientProjectShell({
                   </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                    project.contract.status === "approved"
-                      ? "bg-verified-green-bg text-verified-green-text"
-                      : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 text-sm font-semibold ${project.contract.status === "approved" ? "text-verified-green-text" : "text-pending-amber-text"}`}
                 >
-                  {project.contract.status === "approved" && <Lock size={12} aria-hidden />}
-                  {project.contract.status === "approved"
-                    ? CONTRACT_APPROVAL_COPY.lockedBadge
-                    : "Menunggu persetujuan"}
+                  {project.contract.status === "approved" ? <Lock size={14} aria-hidden /> : <PenLine size={14} aria-hidden />}
+                  {project.contract.status === "approved" ? CONTRACT_APPROVAL_COPY.lockedBadge : "Menunggu persetujuan"}
                 </span>
               </div>
 
-              <div className="space-y-6 p-6">
+              <div className="grid gap-5 p-6 lg:grid-flow-row-dense lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
                 {contractError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-xs text-[#991b1b]"
+                    className="flex lg:col-span-2 items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-xs text-[#991b1b]"
                   >
                     <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
                     <p className="font-medium leading-relaxed">{contractError}</p>
@@ -429,7 +441,7 @@ export function ClientProjectShell({
                   <div
                     role="status"
                     aria-live="polite"
-                    className="flex items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-xs text-verified-green-text"
+                    className="flex lg:col-span-2 items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-xs text-verified-green-text"
                   >
                     <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden />
                     <p className="font-medium leading-relaxed">{contractNotice}</p>
@@ -437,29 +449,29 @@ export function ClientProjectShell({
                 )}
 
                 {/* Ringkasan Harga, Kuota Putaran, Putaran Tambahan */}
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                <div className="grid gap-3 sm:grid-cols-3 lg:col-start-2 lg:grid-cols-1 lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-[#e5e5ea] lg:bg-[#f6f9fe]">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Kontrak</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#0051a8] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.price)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Kuota Putaran</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#11786c] lg:mt-0 lg:text-[15px]">
                       {project.contract.revision_quota} Putaran
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Putaran tambahan</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.extra_revision_price)}
                     </p>
                   </div>
                 </div>
 
                 {/* Rencana Milestone */}
-                <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                <div className="rounded-xl lg:col-start-2 border border-[#e5e5ea] bg-[#fbfbfd] p-4">
                   <div className="flex items-center justify-between gap-2 text-xs text-[#6e6e73]">
                     <span className="font-semibold text-[#1d1d1f]">Rencana Milestone</span>
                     <span className="font-mono tabular-nums">Total 100%</span>
@@ -473,7 +485,7 @@ export function ClientProjectShell({
                         <span className="font-medium text-[#1d1d1f]">
                           {idx + 1}. {plan.title}
                         </span>
-                        <span className="font-mono tabular-nums text-[#48484d]">
+                        <span className="font-mono tabular-nums text-[#0051a8]">
                           {plan.percent}%
                         </span>
                       </li>
@@ -482,15 +494,23 @@ export function ClientProjectShell({
                 </div>
 
                 {/* 8 Butir Scope */}
-                <dl className="grid gap-3 sm:grid-cols-2">
+                <dl className="overflow-hidden rounded-xl border border-[#e5e5ea] bg-white lg:col-start-1 lg:row-span-4">
                   {SCOPE_LABELS.map((item) => (
                     <div
                       key={item.key}
-                      className="space-y-1 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5"
+                      className="grid gap-x-7 gap-y-1.5 border-t border-[#e5e5ea] p-5 first:border-t-0 sm:grid-cols-[10.5rem_minmax(0,1fr)]"
                     >
-                      <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
-                      <dd className="whitespace-pre-line text-sm leading-relaxed text-[#1d1d1f]">
-                        {project.contract.scope[item.key]}
+                      <dt className="pt-[3px] text-[13px] leading-normal font-semibold text-[#1d1d1f]">{item.label}</dt>
+                      <dd className="max-w-[68ch] text-pretty space-y-[0.85em] whitespace-pre-line text-[15px] leading-[1.7] text-[#1d1d1f]">
+                        {(project.contract.scope[item.key] ?? "").split(/\n{2,}/).map((para, i) => {
+                          // Paragraf "Label: isi" ditebalkan labelnya agar teks panjang mudah dipindai.
+                          const m = para.match(/^([^:\n]{2,40}):\s*([\s\S]*)$/);
+                          return (
+                            <p key={i}>
+                              {m ? (<><strong className="font-semibold">{m[1]}:</strong> {m[2]}</>) : para}
+                            </p>
+                          );
+                        })}
                       </dd>
                     </div>
                   ))}
@@ -500,19 +520,20 @@ export function ClientProjectShell({
                 {project.contract.status === "sent" && (
                   <form
                     onSubmit={handleApproveContract}
-                    className="rounded-xl border border-[#4ad0be] bg-[#fbfbfd] p-5"
+                    className="rounded-xl lg:col-start-2 border border-[#5485bb] bg-[#eff5fc] p-5"
                   >
                     <label
                       htmlFor="client-contract-approve-name"
-                      className="block text-sm font-semibold text-[#1d1d1f]"
+                      className="flex items-center gap-2 text-sm font-semibold text-[#0051a8]"
                     >
+                      <ShieldCheck size={16} aria-hidden className="shrink-0" />
                       {CONTRACT_APPROVAL_COPY.fieldLabel}
                     </label>
-                    <p className="mt-1 text-xs leading-relaxed text-[#6e6e73]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#3d4a5c]">
                       {CONTRACT_APPROVAL_COPY.lockNotice}
                     </p>
 
-                    <div className="mt-3.5 flex flex-col gap-3 sm:flex-row">
+                    <div className="mt-3.5 flex flex-col gap-3 sm:flex-row lg:flex-col">
                       <input
                         id="client-contract-approve-name"
                         name="name"
@@ -525,12 +546,12 @@ export function ClientProjectShell({
                           if (contractError) setContractError(null);
                         }}
                         placeholder={`Contoh: ${project.client_name}`}
-                        className="h-11 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                        className="h-11 flex-1 rounded-lg border border-[#8cb1d8] bg-white px-3.5 text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none focus-visible:border-[#0051a8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
                       />
                       <button
                         type="submit"
                         disabled={!approvalName.trim() || approving}
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#0051a8] bg-[#0051a8] px-5 text-sm font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#00448d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:border-[#8cb1d8] disabled:bg-white disabled:text-[#0051a8]"
                       >
                         <ShieldCheck size={16} aria-hidden />
                         {approving
@@ -542,7 +563,7 @@ export function ClientProjectShell({
                 )}
 
                 {project.contract.status === "approved" && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-verified-green-border/30 bg-verified-green-bg p-4">
+                  <div className="flex lg:col-start-2 flex-wrap items-center justify-between gap-3 rounded-xl border border-verified-green-border/30 bg-verified-green-bg p-4">
                     <div>
                       <p className="text-xs font-semibold text-verified-green-text">
                         {CONTRACT_APPROVAL_COPY.approvedTitle}
@@ -567,19 +588,11 @@ export function ClientProjectShell({
           )}
 
           {selectedMilestone && (
-            <section
-              className={`space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6 ${STAGE_ACCENTS.preview.accentBorderClass}`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+            <section className="overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white">
+              <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e5ea] bg-[#fbfbfd] px-6 py-5">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.preview.badgeClass}`}
-                    >
-                      <Layers size={12} aria-hidden />
-                      {STAGE_ACCENTS.preview.label}
-                    </span>
-                    <h1 className="text-2xl font-semibold text-[#1d1d1f]">
+                    <h1 className="text-2xl font-semibold text-balance text-[#1d1d1f]">
                       Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
                     </h1>
                     <span
@@ -599,55 +612,65 @@ export function ClientProjectShell({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#6e6e73]">
-                    {selectedMilestone.files.length} berkas ·{" "}
-                    <span className="font-medium tabular-nums text-stage-preview-accent">
-                      Sisa Putaran {project.remaining_revision_quota} dari{" "}
-                      {project.contract.revision_quota}
-                    </span>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-stage-preview-accent">
+                    <Layers size={13} aria-hidden />
+                    {STAGE_ACCENTS.preview.label}
                   </p>
                 </div>
-                {selectedMilestone.invoices.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("tagihan")}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1d1d1f] px-4 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                  >
-                    Lihat Tagihan &amp; QRIS →
-                  </button>
-                )}
-              </div>
-
-              {selectedMilestone.files.length === 0 ? (
-                <p className="text-sm text-[#6e6e73]">Belum ada file unggahan di Milestone ini.</p>
-              ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {selectedMilestone.files.map((file) => (
-                    <li
-                      key={file.id}
-                      className="space-y-2 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                <div className="flex items-center gap-3">
+                  <dl className="flex divide-x divide-[#e5e5ea] rounded-xl border border-[#e5e5ea] bg-white text-center">
+                    <div className="px-4 py-2">
+                      <dt className="text-[11px] text-[#6e6e73]">Berkas</dt>
+                      <dd className="text-base font-semibold tabular-nums text-[#1d1d1f]">{selectedMilestone.files.length}</dd>
+                    </div>
+                    <div className="px-4 py-2">
+                      <dt className="text-[11px] text-[#6e6e73]">Sisa Putaran</dt>
+                      <dd className="text-base font-semibold tabular-nums text-stage-preview-accent">
+                        {project.remaining_revision_quota}/{project.contract.revision_quota}
+                      </dd>
+                    </div>
+                  </dl>
+                  {selectedMilestone.invoices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("tagihan")}
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1d1d1f] px-4 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                     >
-                      {file.preview_url && (
-                        <img
-                          src={file.preview_url}
-                          alt={file.name}
-                          className="h-44 w-full rounded-lg object-cover"
-                        />
-                      )}
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium text-[#1d1d1f]">{file.name}</span>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-[#6e6e73]">
-                          <Lock size={12} aria-hidden />
-                          {file.locked ? "Terkunci" : "Terbuka"}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                      Lihat Tagihan &amp; QRIS →
+                    </button>
+                  )}
+                </div>
+              </header>
+              <div className="grid gap-5 p-6">
+                {selectedMilestone.files.length === 0 ? (
+                  <p className="text-sm text-[#6e6e73]">Belum ada file unggahan di Milestone ini.</p>
+                ) : (
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+                    {selectedMilestone.files.map((file) => (
+                      <li key={file.id}>
+                        <figure className="overflow-hidden rounded-xl border border-[#e5e5ea] bg-white">
+                          {file.preview_url && (
+                            <img
+                              src={file.preview_url}
+                              alt={file.name}
+                              className="aspect-[4/3] w-full object-cover"
+                            />
+                          )}
+                          <figcaption className="flex items-center justify-between gap-2 border-t border-[#e5e5ea] px-3 py-2.5 text-xs">
+                            <span className="truncate font-medium text-[#1d1d1f]">{file.name}</span>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[#6e6e73]">
+                              <Lock size={12} aria-hidden />
+                              {file.locked ? "Terkunci" : "Terbuka"}
+                            </span>
+                          </figcaption>
+                        </figure>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
               {selectedMilestone.revision_rounds.length > 0 && (
-                <div className="space-y-3 border-t border-[#e5e5ea] pt-4">
+                <div className="space-y-3 border-t border-[#e5e5ea] pt-5">
                   <h2 className="text-sm font-semibold text-[#1d1d1f]">
                     Paket Revisi &amp; Permintaan
                   </h2>
@@ -718,6 +741,7 @@ export function ClientProjectShell({
                   </ul>
                 </div>
               )}
+              </div>
             </section>
           )}
 
