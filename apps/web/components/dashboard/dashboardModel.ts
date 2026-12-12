@@ -67,6 +67,9 @@ export const DASHBOARD_COPY = {
   aiSignalDisclaimer:
     "Label dan harga dari AI hanya saran; konfirmasi akhir di tangan Freelancer sebelum dikirim ke Klien.",
   actionQueueHeading: "Perlu tindakanmu",
+  projectsErrorTitle: "Gagal memuat daftar Proyek.",
+  projectsErrorBody: "Pastikan layanan API berjalan, lalu muat ulang.",
+  projectsErrorRetry: "Muat ulang",
 } as const;
 
 export const MAX_PROJECT_PRICE = 1_000_000_000_000;

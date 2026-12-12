@@ -65,40 +65,30 @@ async function fetchMe(cookie: string): Promise<MeFetchResult> {
   }
 }
 
-async function fetchProjectsIfSupported(
+async function fetchProjects(
   cookie: string,
   user: CurrentUser,
-): Promise<{ available: boolean; projects: DashboardProjectItem[] }> {
+): Promise<{ available: boolean; unauthenticated?: true; projects: DashboardProjectItem[] }> {
   try {
     const res = await fetch(`${API}/api/projects`, {
       cache: "no-store",
       headers: { cookie },
     });
+    if (res.status === 401) {
+      return { available: false, unauthenticated: true, projects: [] };
+    }
     if (!res.ok) {
       return { available: false, projects: [] };
     }
-    const body = (await res.json().catch(() => null)) as
-      | ProjectApiResponse[]
-      | { items?: ProjectApiResponse[]; projects?: ProjectApiResponse[] }
-      | null;
-    if (!body) {
-      return { available: false, projects: [] };
-    }
-    const list = Array.isArray(body)
-      ? body
-      : Array.isArray(body.projects)
-      ? body.projects
-      : Array.isArray(body.items)
-      ? body.items
-      : null;
-    if (!list) {
+    const list: unknown = await res.json().catch(() => null);
+    if (!Array.isArray(list)) {
       return { available: false, projects: [] };
     }
     const freelancerFallbackName =
       user.role === "freelancer" ? user.full_name?.trim() || user.email : undefined;
     return {
       available: true,
-      projects: list.map((raw) =>
+      projects: (list as ProjectApiResponse[]).map((raw) =>
         normalizeProjectToItem({
           ...raw,
           freelancer_name: raw.freelancer_name ?? freelancerFallbackName,
@@ -199,10 +189,13 @@ export default async function DashboardPage({
   }
   const user = { ...meResult.user, role };
   const [projectsResult, briefsResult, profile] = await Promise.all([
-    fetchProjectsIfSupported(cookie, user),
+    fetchProjects(cookie, user),
     fetchBriefsIfSupported(cookie, briefPage),
     user.role === "freelancer" ? fetchOwnProfile(cookie) : Promise.resolve(null),
   ]);
+  if (projectsResult.unauthenticated) {
+    redirect("/login");
+  }
 
   const apiAvailability: DashboardApiAvailability = {
     projectsList: projectsResult.available,
