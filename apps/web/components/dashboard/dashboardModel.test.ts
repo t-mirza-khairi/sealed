@@ -3,15 +3,19 @@ import assert from "node:assert/strict";
 import {
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
+  STATUS_FILTER_OPTIONS,
   classifyRevisionQuota,
   createProject,
   deriveActionQueue,
+  deriveOverviewBillingSummary,
   deriveProjectCardView,
   filterDashboardProjects,
   formatPercentId,
   formatRupiah,
   getInitials,
   normalizeProjectToItem,
+  pickFeaturedAiSuggestion,
+  resolveActionQueueTarget,
   summarizeDashboard,
   validateCreateProjectInput,
   type FetchLike,
@@ -425,7 +429,7 @@ test("filterDashboardProjects handles status pills and search query across name 
 });
 
 test("DASHBOARD_COPY and labels strictly uphold non-escrow and GLOSSARY rules", () => {
-  const serialized = JSON.stringify({ DASHBOARD_COPY }).toLowerCase();
+  const serialized = JSON.stringify({ DASHBOARD_COPY, STATUS_FILTER_OPTIONS }).toLowerCase();
   for (const forbidden of [
     "escrow",
     "saldo",
@@ -551,5 +555,142 @@ test("deriveProjectCardView shows the unpaid Tagihan badge only when something i
   assert.equal(
     deriveProjectCardView({ ...base, unpaidAmount: 900000 }, "client").unpaidLabel,
     `Tagihan belum lunas · ${formatRupiah(900000)}`,
+  );
+});
+
+test("resolveActionQueueTarget resolves role-safe navigation and avoids dead client buttons", () => {
+  assert.deepEqual(
+    resolveActionQueueTarget(
+      { key: "b", kind: "open_briefs", title: "Brief", description: "1 Brief" },
+      "client",
+    ),
+    { kind: "tab", tab: "briefs" },
+  );
+  assert.deepEqual(
+    resolveActionQueueTarget(
+      { key: "p", kind: "draft_contract", projectId: 42, title: "Logo", description: "Draft" },
+      "freelancer",
+    ),
+    { kind: "link", href: "/projects/42" },
+  );
+  assert.deepEqual(
+    resolveActionQueueTarget(
+      {
+        key: "c1",
+        kind: "client_pay_invoice",
+        projectId: 42,
+        clientLink: "/p/token-1",
+        title: "Logo",
+        description: "Bayar",
+      },
+      "client",
+    ),
+    { kind: "link", href: "/p/token-1" },
+  );
+  assert.deepEqual(
+    resolveActionQueueTarget(
+      {
+        key: "c2",
+        kind: "client_pay_invoice",
+        projectId: 42,
+        clientLink: "",
+        title: "Logo",
+        description: "Bayar",
+      },
+      "client",
+    ),
+    { kind: "none" },
+  );
+});
+
+test("pickFeaturedAiSuggestion selects first out-of-scope project only for Freelancer", () => {
+  const pNoAi = normalizeProjectToItem(makeApiProject({ id: 1 }));
+  const pAi = normalizeProjectToItem(
+    makeApiProject({
+      id: 2,
+      ai_suggestion: {
+        revision_round_number: 1,
+        out_of_scope_count: 2,
+        summary: "Tambah banner",
+        suggested_price: 200000,
+      },
+    }),
+  );
+
+  assert.equal(pickFeaturedAiSuggestion([pNoAi, pAi], "freelancer")?.id, 2);
+  assert.equal(pickFeaturedAiSuggestion([pNoAi, pAi], "client"), null);
+  assert.equal(pickFeaturedAiSuggestion([pNoAi], "freelancer"), null);
+});
+
+test("deriveOverviewBillingSummary maps metrics to stageAccent billing tone and clamped percent", () => {
+  const none = deriveOverviewBillingSummary(summarizeDashboard([]));
+  assert.equal(none.state, "none");
+  assert.equal(none.tone.statusLabel, "Belum terbit");
+  assert.equal(none.clampedPercent, 0);
+
+  const unpaid = deriveOverviewBillingSummary(
+    summarizeDashboard([normalizeProjectToItem(makeApiProject())]),
+  );
+  assert.equal(unpaid.state, "unpaid");
+  assert.equal(unpaid.tone.statusLabel, "Belum lunas");
+  assert.equal(unpaid.clampedPercent, 40);
+
+  const paid = deriveOverviewBillingSummary({
+    ...summarizeDashboard([]),
+    issuedInvoiceTotal: 600000,
+    unpaidTotal: 0,
+    paidPercent: 120,
+  });
+  assert.equal(paid.state, "paid");
+  assert.equal(paid.tone.statusLabel, "Lunas");
+  assert.equal(paid.clampedPercent, 100);
+});
+
+test("normalizeProjectToItem action hints stay aligned with deriveActionQueue descriptions", () => {
+  const draft = normalizeProjectToItem(
+    makeApiProject({
+      id: 10,
+      contract: { ...makeApiProject().contract, status: "draft" },
+      milestones: undefined,
+    }),
+  );
+  const sent = normalizeProjectToItem(
+    makeApiProject({
+      id: 11,
+      contract: { ...makeApiProject().contract, status: "sent" },
+      milestones: undefined,
+    }),
+  );
+  const submitted = normalizeProjectToItem(
+    makeApiProject({
+      id: 12,
+      milestones: [
+        {
+          id: 1,
+          title: "Konsep",
+          percent: 100,
+          status: "submitted",
+          files: [],
+          selected_file_id: null,
+          invoices: [{ id: 1, amount: 1000000, status: "paid" }],
+        },
+      ],
+    }),
+  );
+
+  const freelancerItems = deriveActionQueue([draft, sent, submitted], 0, "freelancer");
+  const clientItems = deriveActionQueue([draft, sent, submitted], 0, "client");
+
+  assert.equal(
+    freelancerItems.find((i) => i.projectId === 10)?.description,
+    draft.actionHintFreelancer,
+  );
+  assert.equal(
+    clientItems.find((i) => i.projectId === 11)?.description,
+    sent.actionHintClient,
+  );
+  assert.equal(
+    clientItems.find((i) => i.projectId === 12)?.description,
+    submitted.actionHintClient,
   );
 });

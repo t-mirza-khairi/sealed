@@ -161,14 +161,19 @@ export function DashboardAnalyticsCharts({
       {/* Kartu 1: Grafik Garis Pendapatan / Pembayaran per Bulan */}
       <section
         aria-labelledby="card-revenue-heading"
-        className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#ececf0] bg-white"
+        className="dashboard-card flex min-w-0 flex-col justify-between rounded-2xl border border-[#ececf0] bg-white"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 id="card-revenue-heading" className="text-[15px] font-semibold text-[#1d1d1f]">
+            <h2
+              id="card-revenue-heading"
+              className="dashboard-card-title text-[15px] font-semibold text-[#1d1d1f]"
+            >
               {revenueTitle}
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-[#6e6e73]">{revenueSubtitle}</p>
+            <p className="dashboard-card-sub mt-0.5 text-[12.5px] text-[#6e6e73]">
+              {revenueSubtitle}
+            </p>
           </div>
 
           <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -432,14 +437,17 @@ export function DashboardAnalyticsCharts({
       {/* Kartu 2: Grafik Donat Status Proyek */}
       <section
         aria-labelledby="card-status-heading"
-        className="dashboard-status-card min-w-0 rounded-2xl border border-[#ececf0] bg-white"
+        className="dashboard-card dashboard-card-calm dashboard-status-card min-w-0 rounded-2xl border border-[#ececf0] bg-white"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 id="card-status-heading" className="text-[15px] font-semibold text-[#1d1d1f]">
+            <h2
+              id="card-status-heading"
+              className="dashboard-card-title text-[15px] font-semibold text-[#1d1d1f]"
+            >
               Status Proyek
             </h2>
-            <p className="mt-0.5 text-[12.5px] text-[#6e6e73]">
+            <p className="dashboard-card-sub mt-0.5 text-[12.5px] text-[#6e6e73]">
               Distribusi status proyek saat ini
             </p>
           </div>
