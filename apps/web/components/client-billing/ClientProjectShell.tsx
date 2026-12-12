@@ -323,16 +323,16 @@ export function ClientProjectShell({
                   type="button"
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveTab(item.key)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
                     isActive
-                      ? "border-l-[#1d1d1f] bg-[#1d1d1f] text-[#f5f5f7]"
-                      : `${stage.accentBorderClass} text-[#1d1d1f] hover:bg-[#f5f5f7]`
+                      ? "bg-[#158477] text-white"
+                      : "text-[#1d1d1f] hover:bg-[#f5f5f7]"
                   }`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2.5">
                     <Icon
                       size={16}
-                      className={isActive ? "text-[#4ad0be]" : stage.textClass}
+                      className={isActive ? "text-white" : stage.textClass}
                       aria-hidden
                     />
                     <span className="truncate">{item.label}</span>
@@ -340,7 +340,7 @@ export function ClientProjectShell({
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
                       isActive
-                        ? "bg-[#48484d] text-[#4ad0be]"
+                        ? "bg-[#0e6359] text-white"
                         : item.done
                         ? "bg-verified-green-bg text-verified-green-text"
                         : item.pending
@@ -391,7 +391,7 @@ export function ClientProjectShell({
 
           {activeTab === "kontrak" && (
             <section
-              className="overflow-hidden rounded-2xl border border-[#c4cfe2] bg-white"
+              className="overflow-hidden rounded-2xl border border-[#c4cfe2] bg-white selection:bg-[#cfe0f5]"
             >
               <div
                 className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] bg-white px-6 py-4"
@@ -494,14 +494,14 @@ export function ClientProjectShell({
                 </div>
 
                 {/* 8 Butir Scope */}
-                <dl className="grid gap-3 lg:col-start-1 lg:row-span-4">
+                <dl className="overflow-hidden rounded-xl border border-[#e5e5ea] bg-white lg:col-start-1 lg:row-span-4">
                   {SCOPE_LABELS.map((item) => (
                     <div
                       key={item.key}
-                      className="space-y-1 rounded-xl border border-[#e5e5ea] bg-white p-4"
+                      className="grid gap-x-7 gap-y-1.5 border-t border-[#e5e5ea] p-5 first:border-t-0 sm:grid-cols-[10.5rem_minmax(0,1fr)]"
                     >
-                      <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
-                      <dd className="max-w-[68ch] space-y-[0.85em] whitespace-pre-line text-[15px] leading-[1.7] text-[#1d1d1f]">
+                      <dt className="pt-[3px] text-[13px] leading-normal font-semibold text-[#1d1d1f]">{item.label}</dt>
+                      <dd className="max-w-[68ch] text-pretty space-y-[0.85em] whitespace-pre-line text-[15px] leading-[1.7] text-[#1d1d1f]">
                         {(project.contract.scope[item.key] ?? "").split(/\n{2,}/).map((para, i) => {
                           // Paragraf "Label: isi" ditebalkan labelnya agar teks panjang mudah dipindai.
                           const m = para.match(/^([^:\n]{2,40}):\s*([\s\S]*)$/);
