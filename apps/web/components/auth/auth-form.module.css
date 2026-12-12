@@ -117,6 +117,17 @@
   }
 }
 
+@keyframes authSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 /* ==========================================================================
    Kolom Kiri — Kartu Putih Form Autentikasi
    ========================================================================== */
@@ -171,6 +182,11 @@
   line-height: 1.25;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
+}
+
+.titleMobile,
+.mobileModeSwitch {
+  display: none;
 }
 
 /* Segmented Switcher */
@@ -961,24 +977,97 @@
 }
 
 @media (max-width: 639px) {
+  .authRoot,
+  .authFrame {
+    background-color: var(--card-bg);
+  }
+
+  .frameBody {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+
+  .visualPane {
+    order: -1;
+    flex: 1 0 auto;
+    min-height: 184px;
+    padding: max(16px, env(safe-area-inset-top)) 20px 44px;
+    background: linear-gradient(145deg, #e6f7f4 0%, #d9f4f0 100%);
+  }
+
+  .artifactStage {
+    max-width: clamp(210px, 62vw, 270px);
+    margin-top: -4px;
+    margin-bottom: -8px;
+    animation: authFadeIn 480ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    transition: max-width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .authRoot[data-mode="register"] .artifactStage {
+    max-width: clamp(185px, 52vw, 225px);
+  }
+
+  .visualCaption {
+    display: none;
+  }
+
   .formColumn {
-    padding: 12px;
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    flex-direction: column;
+    margin-top: -28px;
+    padding: 0;
   }
 
   .formPane {
-    padding: 28px 20px;
-    border-radius: 12px;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 24px 22px max(18px, env(safe-area-inset-bottom));
+    border: none;
+    border-radius: 28px 28px 0 0;
+    box-shadow:
+      0 -10px 28px -8px rgba(29, 29, 31, 0.12),
+      0 -2px 6px rgba(29, 29, 31, 0.04);
+    animation: authSheetSlideUp 420ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
 
-  .authTabs,
-  .authRoot[data-mode="register"] .authTabs {
-    min-height: 50px;
-    margin-bottom: 18px;
+  .formContainer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    max-width: 420px;
+    margin: 0 auto;
   }
 
-  .authTab {
-    min-height: 40px;
-    font-size: 0.9375rem;
+  .formBrand,
+  .subtitleStack,
+  .authTabs {
+    display: none;
+  }
+
+  .titleDesktop {
+    display: none;
+  }
+
+  .titleMobile {
+    display: inline;
+  }
+
+  .formIntro,
+  .authRoot[data-mode="register"] .formIntro {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .authTitle {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 0;
   }
 
   .fieldGroup,
@@ -989,6 +1078,48 @@
 
   .collapsibleBody {
     padding: 4px 0 14px;
+  }
+
+  .mobileModeSwitch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 10px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--ink-muted);
+  }
+
+  .mobileModeSwitchBtn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    color: var(--ai-ink);
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .mobileModeSwitchBtn:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .mobileModeSwitchBtn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .mobileModeSwitchBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 
   .formAlert {
@@ -1009,12 +1140,17 @@
   .inputControl {
     height: 44px;
     padding: 0 12px;
-    font-size: 0.9375rem;
+    font-size: 1rem;
   }
 
   .passwordToggle {
     width: 42px;
     height: 42px;
+  }
+
+  .actionStack,
+  .authRoot[data-mode="register"] .actionStack {
+    margin-top: 6px;
   }
 
   .btnPrimary {
@@ -1030,6 +1166,14 @@
   .btnGoogle {
     height: 46px;
     font-size: 0.9375rem;
+  }
+
+  .contextNote,
+  .authRoot[data-mode="register"] .contextNote {
+    margin-top: 10px;
+    padding-top: 12px;
+    font-size: 0.75rem;
+    line-height: 1.5;
   }
 }
 

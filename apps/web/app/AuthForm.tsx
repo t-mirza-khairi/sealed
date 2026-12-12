@@ -215,7 +215,12 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
 
                 <div className={styles.formIntro}>
                   <h1 id="auth-heading" className={styles.authTitle}>
-                    {isRegister ? "Mulai kesepakatan pertamamu" : "Selamat datang kembali"}
+                    <span className={styles.titleDesktop}>
+                      {isRegister ? "Mulai kesepakatan pertamamu" : "Selamat datang kembali"}
+                    </span>
+                    <span className={styles.titleMobile}>
+                      {isRegister ? "Daftar akun" : "Masuk ke akun Anda"}
+                    </span>
                   </h1>
                   <div className={styles.subtitleStack}>
                     <p
@@ -548,6 +553,18 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                       </span>
                     </button>
                   </form>
+
+                  <p className={styles.mobileModeSwitch}>
+                    <span>{isRegister ? "Sudah memiliki akun?" : "Belum memiliki akun?"}</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={styles.mobileModeSwitchBtn}
+                      onClick={() => switchMode(isRegister ? "login" : "register")}
+                    >
+                      {isRegister ? "Masuk" : "Daftar"}
+                    </button>
+                  </p>
 
                   <p className={styles.contextNote}>
                     <span className={styles.contextNoteStack}>
