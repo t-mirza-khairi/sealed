@@ -153,6 +153,18 @@ struct BriefView {
 struct ListBriefsQuery {
     category: Option<String>,
     city: Option<String>,
+    // String agar `page=abc` tetap dijawab dengan format error biasa, bukan rejection Axum.
+    page: Option<String>,
+}
+
+const BRIEFS_PER_PAGE: i64 = 12;
+
+#[derive(Serialize)]
+struct BriefPage {
+    items: Vec<BriefListItem>,
+    total: i64,
+    page: i64,
+    per_page: i64,
 }
 
 #[derive(Serialize)]
@@ -649,7 +661,18 @@ async fn list_briefs(
     user: CurrentUser,
     State(s): State<AppState>,
     Query(query): Query<ListBriefsQuery>,
-) -> Result<Json<Vec<BriefListItem>>, ApiError> {
+) -> Result<Json<BriefPage>, ApiError> {
+    let page = match query.page.as_deref() {
+        None => 1,
+        Some(raw) => raw
+            .parse::<i64>()
+            .ok()
+            .filter(|p| (1..=1_000_000).contains(p))
+            .ok_or(ApiError(
+                StatusCode::BAD_REQUEST,
+                "Nomor halaman harus bilangan bulat mulai dari 1.",
+            ))?,
+    };
     let is_client = user.role.as_deref() == Some("client");
     let category_filter = query
         .category
@@ -679,13 +702,32 @@ async fn list_briefs(
            )
              AND ($3::text IS NULL OR b.category = $3)
              AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)
-           ORDER BY b.created_at DESC, b.id DESC"#,
+           ORDER BY b.created_at DESC, b.id DESC
+           LIMIT $5 OFFSET $6"#,
+        is_client,
+        user.id,
+        category_filter,
+        city_filter,
+        BRIEFS_PER_PAGE,
+        (page - 1) * BRIEFS_PER_PAGE,
+    )
+    .fetch_all(&s.db)
+    .await?;
+
+    let total = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "total!" FROM briefs b
+           WHERE (
+                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
+              OR (NOT $1 AND b.status = 'open')
+           )
+             AND ($3::text IS NULL OR b.category = $3)
+             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)"#,
         is_client,
         user.id,
         category_filter,
         city_filter,
     )
-    .fetch_all(&s.db)
+    .fetch_one(&s.db)
     .await?;
 
     let items = rows
@@ -708,7 +750,12 @@ async fn list_briefs(
         })
         .collect();
 
-    Ok(Json(items))
+    Ok(Json(BriefPage {
+        items,
+        total,
+        page,
+        per_page: BRIEFS_PER_PAGE,
+    }))
 }
 
 fn is_safe_portfolio_url(url: &str) -> bool {
