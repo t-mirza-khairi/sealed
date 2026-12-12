@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Upload } from "lucide-react";
-import { CATEGORY_LABELS, extractApiErrorMessage } from "@/components/dashboard/dashboardModel";
+import { extractApiErrorMessage } from "@/components/dashboard/dashboardModel";
 import { PortfolioGallery } from "./PortfolioGallery";
 import {
   validatePortfolioLink,
@@ -13,6 +13,8 @@ import {
   type PortfolioItem,
   type ProfileField,
 } from "./profileModel";
+import { useCategories } from "@/components/category/useCategories";
+import { CategoryCombobox } from "@/components/category/CategoryCombobox";
 
 const inputClass =
   "mt-1 block h-11 w-full rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]";
@@ -23,6 +25,7 @@ async function readError(res: Response | null, fallback: string) {
 }
 
 export function FreelancerProfileEditor({ initialProfile }: { initialProfile: FreelancerProfile }) {
+  const [categories] = useCategories();
   const router = useRouter();
   const [form, setForm] = useState<Record<ProfileField, string>>({
     full_name: initialProfile.full_name,
@@ -170,21 +173,16 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
             <label htmlFor="profile-category" className="block text-xs font-semibold text-[#1d1d1f]">
               Kategori
             </label>
-            <select
+            <CategoryCombobox
               id="profile-category"
+              categories={categories}
               value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              aria-invalid={!!errors.category}
-              aria-describedby={errors.category ? "profile-category-error" : undefined}
+              onChange={(category) => setForm({ ...form, category })}
+              placeholder="Pilih kategori"
+              invalid={!!errors.category}
+              describedBy={errors.category ? "profile-category-error" : undefined}
               className={inputClass}
-            >
-              <option value="">Pilih kategori</option>
-              {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("category")}
           </div>
         </div>

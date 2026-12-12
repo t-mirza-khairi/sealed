@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import {
-  EVIDENCE_CATEGORY_LABELS,
   EVIDENCE_COPY,
   buildEvidenceEndpoints,
   formatEvidenceEvent,
@@ -26,6 +25,8 @@ import type {
   EvidenceSource,
   EvidenceVerification,
 } from "./types";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type EvidenceWorkspaceProps = {
   source: EvidenceSource;
@@ -46,6 +47,7 @@ export function EvidenceWorkspace({
   audience,
   initialPackage = null,
 }: EvidenceWorkspaceProps) {
+  const [categories] = useCategories();
   const { listUrl, verifyUrl } = buildEvidenceEndpoints(source);
 
   const [pkg, setPkg] = useState<EvidencePackage | null>(initialPackage);
@@ -172,7 +174,7 @@ export function EvidenceWorkspace({
       : "bg-[#158477] text-white hover:bg-[#11786c] focus-visible:outline-[#158477]";
 
   const categoryLabel = pkg
-    ? EVIDENCE_CATEGORY_LABELS[pkg.category] ?? pkg.category
+    ? labelOf(categories, pkg.category)
     : "";
 
   return (

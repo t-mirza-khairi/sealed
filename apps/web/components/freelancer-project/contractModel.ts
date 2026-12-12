@@ -1,6 +1,5 @@
 import { formatWibTimestamp } from "../client-billing/billingModel.ts";
 import {
-  CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   MAX_PROJECT_PRICE,
   SCOPE_LABELS,
@@ -15,7 +14,6 @@ import type {
 } from "../dashboard/types.ts";
 
 export {
-  CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   SCOPE_LABELS,
   extractApiErrorMessage,

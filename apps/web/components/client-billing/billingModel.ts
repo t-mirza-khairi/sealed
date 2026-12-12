@@ -14,12 +14,6 @@ import type {
 
 export const SANDBOX_NOTICE = "Mode uji (sandbox), tidak ada uang sungguhan";
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  graphic_design: "Desain grafis",
-  illustration: "Ilustrasi",
-  product_photo_editing: "Edit foto produk",
-};
-
 export const MILESTONE_STATUS_LABELS: Record<string, string> = {
   in_progress: "Sedang dikerjakan",
   submitted: "Menunggu tinjauan",
