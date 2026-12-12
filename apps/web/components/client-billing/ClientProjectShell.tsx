@@ -588,19 +588,11 @@ export function ClientProjectShell({
           )}
 
           {selectedMilestone && (
-            <section
-              className={`space-y-4 rounded-2xl border border-[#e5e5ea] bg-white p-6 ${STAGE_ACCENTS.preview.accentBorderClass}`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
+            <section className="overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white">
+              <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e5ea] bg-[#fbfbfd] px-6 py-5">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.preview.badgeClass}`}
-                    >
-                      <Layers size={12} aria-hidden />
-                      {STAGE_ACCENTS.preview.label}
-                    </span>
-                    <h1 className="text-2xl font-semibold text-[#1d1d1f]">
+                    <h1 className="text-2xl font-semibold text-balance text-[#1d1d1f]">
                       Milestone: {selectedMilestone.title} ({selectedMilestone.percent}%)
                     </h1>
                     <span
@@ -620,55 +612,65 @@ export function ClientProjectShell({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#6e6e73]">
-                    {selectedMilestone.files.length} berkas ·{" "}
-                    <span className="font-medium tabular-nums text-stage-preview-accent">
-                      Sisa Putaran {project.remaining_revision_quota} dari{" "}
-                      {project.contract.revision_quota}
-                    </span>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-stage-preview-accent">
+                    <Layers size={13} aria-hidden />
+                    {STAGE_ACCENTS.preview.label}
                   </p>
                 </div>
-                {selectedMilestone.invoices.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("tagihan")}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1d1d1f] px-4 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-                  >
-                    Lihat Tagihan &amp; QRIS →
-                  </button>
-                )}
-              </div>
-
-              {selectedMilestone.files.length === 0 ? (
-                <p className="text-sm text-[#6e6e73]">Belum ada file unggahan di Milestone ini.</p>
-              ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {selectedMilestone.files.map((file) => (
-                    <li
-                      key={file.id}
-                      className="space-y-2 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3"
+                <div className="flex items-center gap-3">
+                  <dl className="flex divide-x divide-[#e5e5ea] rounded-xl border border-[#e5e5ea] bg-white text-center">
+                    <div className="px-4 py-2">
+                      <dt className="text-[11px] text-[#6e6e73]">Berkas</dt>
+                      <dd className="text-base font-semibold tabular-nums text-[#1d1d1f]">{selectedMilestone.files.length}</dd>
+                    </div>
+                    <div className="px-4 py-2">
+                      <dt className="text-[11px] text-[#6e6e73]">Sisa Putaran</dt>
+                      <dd className="text-base font-semibold tabular-nums text-stage-preview-accent">
+                        {project.remaining_revision_quota}/{project.contract.revision_quota}
+                      </dd>
+                    </div>
+                  </dl>
+                  {selectedMilestone.invoices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("tagihan")}
+                      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#1d1d1f] px-4 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                     >
-                      {file.preview_url && (
-                        <img
-                          src={file.preview_url}
-                          alt={file.name}
-                          className="h-44 w-full rounded-lg object-cover"
-                        />
-                      )}
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="truncate font-medium text-[#1d1d1f]">{file.name}</span>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-[#6e6e73]">
-                          <Lock size={12} aria-hidden />
-                          {file.locked ? "Terkunci" : "Terbuka"}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                      Lihat Tagihan &amp; QRIS →
+                    </button>
+                  )}
+                </div>
+              </header>
+              <div className="grid gap-5 p-6">
+                {selectedMilestone.files.length === 0 ? (
+                  <p className="text-sm text-[#6e6e73]">Belum ada file unggahan di Milestone ini.</p>
+                ) : (
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+                    {selectedMilestone.files.map((file) => (
+                      <li key={file.id}>
+                        <figure className="overflow-hidden rounded-xl border border-[#e5e5ea] bg-white">
+                          {file.preview_url && (
+                            <img
+                              src={file.preview_url}
+                              alt={file.name}
+                              className="aspect-[4/3] w-full object-cover"
+                            />
+                          )}
+                          <figcaption className="flex items-center justify-between gap-2 border-t border-[#e5e5ea] px-3 py-2.5 text-xs">
+                            <span className="truncate font-medium text-[#1d1d1f]">{file.name}</span>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[#6e6e73]">
+                              <Lock size={12} aria-hidden />
+                              {file.locked ? "Terkunci" : "Terbuka"}
+                            </span>
+                          </figcaption>
+                        </figure>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
               {selectedMilestone.revision_rounds.length > 0 && (
-                <div className="space-y-3 border-t border-[#e5e5ea] pt-4">
+                <div className="space-y-3 border-t border-[#e5e5ea] pt-5">
                   <h2 className="text-sm font-semibold text-[#1d1d1f]">
                     Paket Revisi &amp; Permintaan
                   </h2>
@@ -739,6 +741,7 @@ export function ClientProjectShell({
                   </ul>
                 </div>
               )}
+              </div>
             </section>
           )}
 
