@@ -439,7 +439,8 @@
 }
 
 .project-spine-card {
-  padding: 18px;
+  --spine-card-pad: 18px;
+  padding: var(--spine-card-pad);
 }
 
 .project-spine-list {
@@ -447,6 +448,90 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 14px;
+}
+
+.project-spine-milestones {
+  overflow: hidden;
+  border-color: color-mix(in oklab, #e5e5ea 50%, #99dcd3);
+  background-color: #ffffff;
+}
+
+.project-spine-milestones-header {
+  margin: calc(var(--spine-card-pad) * -1) calc(var(--spine-card-pad) * -1) 0;
+  padding: 16px var(--spine-card-pad) 14px;
+  border-bottom: 1px solid color-mix(in oklab, #f0f0f3 50%, #c6ebe6);
+  background-color: color-mix(in oklab, #ffffff 50%, #e8f7f5);
+}
+
+.project-spine-milestones-title {
+  color: color-mix(in oklab, var(--page-ink) 82.5%, #0e6359);
+}
+
+.project-spine-milestones-sub {
+  color: color-mix(in oklab, #6e6e73 50%, #2c5f58);
+}
+
+.project-spine-milestones-quota {
+  color: color-mix(in oklab, var(--page-ink) 50%, #0e6359);
+}
+
+.project-spine-milestones-item {
+  border-color: color-mix(in oklab, #e5e5ea 50%, #cdebe7);
+  background-color: color-mix(in oklab, #fbfbfd 50%, #f6fbfa);
+}
+
+.project-spine-milestones-index {
+  background-color: color-mix(in oklab, var(--page-ink) 50%, var(--stage-preview-accent));
+  color: #ffffff;
+  border: 1px solid color-mix(in oklab, var(--page-ink) 50%, #0e6359);
+}
+
+.project-spine-milestones-note {
+  border-color: color-mix(in oklab, #e5e5ea 50%, #bce5df);
+  background-color: color-mix(in oklab, var(--page-bg) 50%, #edf8f6);
+  color: color-mix(in oklab, #6e6e73 50%, #0e6359);
+}
+
+.project-spine-milestones-note-icon {
+  color: color-mix(in oklab, #48484d 50%, var(--stage-preview-accent));
+}
+
+.project-evidence-link {
+  border-color: color-mix(in oklab, var(--page-ink) 50%, #003f85);
+  background-color: color-mix(in oklab, var(--page-ink) 50%, var(--stage-contract-accent));
+  color: #ffffff;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.project-evidence-link:hover {
+  border-color: color-mix(in oklab, #111113 50%, #003570);
+  background-color: color-mix(in oklab, #333336 50%, #00438a);
+}
+
+.project-evidence-link:focus-visible {
+  outline: 2px solid var(--stage-contract-accent);
+  outline-offset: 2px;
+}
+
+.project-contract-status {
+  border-radius: 4px;
+  border: 1px dashed var(--stage-brief-accent);
+  background-color: var(--stage-brief-tint);
+  color: #5c3b18;
+}
+
+.project-contract-status[data-status="sent"] {
+  border-style: solid;
+  border-color: var(--pending-amber-border);
+  background-color: var(--pending-amber-bg);
+  color: var(--pending-amber-text);
+}
+
+.project-contract-status[data-status="approved"] {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--verified-green-border) 40%, transparent);
+  background-color: var(--verified-green-bg);
+  color: var(--verified-green-text);
 }
 
 .contract-finance-strip {
