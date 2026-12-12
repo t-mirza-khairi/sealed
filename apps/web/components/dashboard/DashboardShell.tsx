@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
+  Camera,
   Check,
   ChevronRight,
+  Clock,
   Copy,
   ExternalLink,
   FileCheck,
@@ -14,6 +16,8 @@ import {
   FolderKanban,
   Info,
   LayoutGrid,
+  Palette,
+  PenTool,
   Plus,
   QrCode,
   Search,
@@ -28,6 +32,7 @@ import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
 import { FreelancerProfileEditor } from "@/components/profile/FreelancerProfileEditor";
 import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
+  briefDeadlineChip,
   briefPageNumbers,
   buildBriefsBoardUrl,
   parseBriefPage,
@@ -55,6 +60,7 @@ import {
 import type {
   ActionQueueItem,
   Category,
+  DashboardBriefItem,
   CreateProjectField,
   CurrentUser,
   DashboardApiAvailability,
@@ -1193,57 +1199,25 @@ export function DashboardShell({
             {briefs.length > 0 ? (
               <div className="dashboard-brief-grid">
                 {briefs.map((b) => (
-                  <article key={b.id} className="dashboard-paper-card dashboard-brief-card">
-                    {b.thumbnailUrl && <BriefCardThumbnail url={b.thumbnailUrl} href={`/briefs/${b.id}`} />}
-                    <div className="dashboard-brief-head">
-                      <p
-                        className="dashboard-brief-card-meta text-xs font-medium text-[#48484d]"
-                        title={`${CATEGORY_LABELS[b.category] ?? b.category} · ${b.city} · ${b.deadlineLabel}`}
-                      >
-                        {CATEGORY_LABELS[b.category] ?? b.category} · {b.city}
-                      </p>
-                      <span
-                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          b.status === "open"
-                            ? "border border-[#3b6d11]/30 bg-[#eef6e7] text-[#27500a]"
-                            : "border border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]"
-                        }`}
-                      >
+                  <article key={b.id} className="brief-tile-card">
+                    <BriefCardIcon category={b.category} thumbnailUrl={b.thumbnailUrl ?? null} />
+                    <Link href={`/briefs/${b.id}`} className="brief-tile-title">
+                      {b.title}
+                    </Link>
+                    <p className="brief-tile-sub" title={`Oleh ${b.clientName} · ${b.city}`}>
+                      {b.clientName} · {b.city}
+                    </p>
+                    <div className="brief-tile-chips">
+                      <span className="brief-tile-chip">{CATEGORY_LABELS[b.category] ?? b.category}</span>
+                      <span className={`brief-tile-chip ${b.status === "open" ? "brief-tile-chip-open" : ""}`}>
                         {b.status === "open" ? "Terbuka" : "Tertutup"}
                       </span>
                     </div>
-                    <div className="dashboard-brief-card-body">
-                      <div className="min-w-0">
-                        <Link
-                          href={`/briefs/${b.id}`}
-                          className="dashboard-brief-card-title text-[15px] font-semibold leading-[1.35] hover:underline"
-                        >
-                          {b.title}
-                        </Link>
-                        <p className="dashboard-brief-card-price mt-2 text-[19px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums">
-                          {formatRupiah(b.budget)}
-                        </p>
-                        <p className="dashboard-brief-card-sub mt-1 truncate text-xs tabular-nums">
-                          {b.deadlineLabel} · {b.offerCount} {STAGE_ACCENTS.offer.label}
-                        </p>
-                        <p className="dashboard-brief-card-sub mt-0.5 truncate text-xs">
-                          Oleh {b.clientName}
-                        </p>
-                      </div>
-                      <Link
-                        href={`/briefs/${b.id}`}
-                        className="dashboard-ctrl dashboard-brief-card-cta inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors"
-                      >
-                        <span className="truncate">
-                          {isFreelancer
-                            ? "Ajukan Penawaran"
-                            : b.offerCount > 0 && b.status === "open"
-                            ? "Bandingkan Penawaran"
-                            : "Lihat detail"}
-                        </span>
-                        <ChevronRight size={14} className="shrink-0" aria-hidden />
-                      </Link>
+                    <div className="brief-tile-budget">
+                      <span>Anggaran</span>
+                      <strong className="tabular-nums">{formatRupiah(b.budget)}</strong>
                     </div>
+                    <BriefCardFooter brief={b} highlightOffers={!isFreelancer && b.status === "open"} />
                   </article>
                 ))}
               </div>
@@ -1993,14 +1967,48 @@ export function DashboardShell({
   );
 }
 
-/** Thumbnail Gambar referensi; bila URL kedaluwarsa atau gagal dimuat, kartu kembali ke tampilan kategori. */
-function BriefCardThumbnail({ url, href }: { url: string; href: string }) {
+const BRIEF_CATEGORY_ICONS: Record<Category, typeof Palette> = {
+  graphic_design: Palette,
+  illustration: PenTool,
+  product_photo_editing: Camera,
+};
+
+/**
+ * Ikon kotak di atas kartu: thumbnail Gambar referensi pertama bila ada,
+ * ikon kategori bila tidak ada atau URL-nya kedaluwarsa/gagal dimuat.
+ */
+function BriefCardIcon({ category, thumbnailUrl }: { category: Category; thumbnailUrl: string | null }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return null;
+  const Icon = BRIEF_CATEGORY_ICONS[category] ?? Briefcase;
   return (
-    <Link href={href} tabIndex={-1} aria-hidden className="dashboard-brief-thumb">
-      {/* eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage */}
-      <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
-    </Link>
+    <span className={`brief-tile-icon brief-tile-icon-${category}`} aria-hidden>
+      {thumbnailUrl && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage
+        <img src={thumbnailUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        <Icon size={22} strokeWidth={1.75} />
+      )}
+    </span>
+  );
+}
+
+function BriefCardFooter({ brief, highlightOffers }: { brief: DashboardBriefItem; highlightOffers: boolean }) {
+  const chip = brief.deadline ? briefDeadlineChip(brief.deadline, new Date()) : null;
+  return (
+    <div className="brief-tile-footer">
+      <span
+        className={`brief-tile-offers ${highlightOffers && brief.offerCount > 0 ? "brief-tile-offers-active" : ""}`}
+      >
+        <FileText size={14} aria-hidden />
+        <span className="tabular-nums">{brief.offerCount}</span> {STAGE_ACCENTS.offer.label}
+      </span>
+      <span
+        className={`brief-tile-deadline brief-tile-deadline-${chip?.tone ?? "normal"}`}
+        title={`Tenggat ${brief.deadlineLabel}`}
+      >
+        <Clock size={13} aria-hidden />
+        {chip?.label ?? brief.deadlineLabel}
+      </span>
+    </div>
   );
 }
