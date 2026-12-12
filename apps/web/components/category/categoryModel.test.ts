@@ -32,7 +32,7 @@ test("fetchCategories mengembalikan daftar dari API, atau kosong saat gagal", as
 });
 
 for (const status of [201, 200]) {
-  test(`Kategori lain: ${status} memilih slug yang dikembalikan dan menambahkannya sekali`, async () => {
+  test(`Tambah Kategori: ${status} memilih slug yang dikembalikan dan menambahkannya sekali`, async () => {
     const created = { slug: "desain_web", label: "Desain Web" };
     const { fn, calls } = fakeFetch(status, created);
     const res = await createCategory("  Desain Web ", LIST, fn);
@@ -42,12 +42,12 @@ for (const status of [201, 200]) {
   });
 }
 
-test("Kategori lain: 200 untuk Kategori yang sudah ada di daftar tidak menggandakannya", async () => {
+test("Tambah Kategori: 200 untuk Kategori yang sudah ada di daftar tidak menggandakannya", async () => {
   const res = await createCategory("ilustrasi", LIST, fakeFetch(200, LIST[1]).fn);
   assert.deepEqual(res, { kind: "ok", category: LIST[1], categories: LIST });
 });
 
-test("Kategori lain: 409 menampilkan pesan API", async () => {
+test("Tambah Kategori: 409 menampilkan pesan API", async () => {
   const message = "Kategori itu sudah dinonaktifkan.";
   const res = await createCategory("Kaligrafi", LIST, fakeFetch(409, { message }).fn);
   assert.deepEqual(res, { kind: "error", message });

@@ -35,8 +35,6 @@ const GROUP_LEGEND_CLASS =
   "mb-3 text-[16px] font-semibold leading-[1.3] tracking-[-0.01em] text-[#1d1d1f]";
 const ERROR_CLASS = "mt-1 text-xs text-[#b91c1c]";
 
-const OTHER_CATEGORY = "__other__";
-
 const FIELD_CLASS =
   "mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]";
 
@@ -51,7 +49,7 @@ export function CreateBriefModal({
 
   const [categories, addCategory] = useCategories();
   const [category, setCategory] = useState<Category>("");
-  // Pilihan "Kategori lain…": input nama Kategori baru, hanya untuk Klien.
+  // Panel "Tambah Kategori": input nama Kategori baru, hanya untuk Klien.
   const [otherOpen, setOtherOpen] = useState(false);
   const [newCategoryLabel, setNewCategoryLabel] = useState("");
   const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
@@ -318,13 +316,17 @@ export function CreateBriefModal({
                   <CategoryCombobox
                     id="brief-category"
                     categories={categories}
-                    value={otherOpen ? OTHER_CATEGORY : selectedCategory}
+                    value={selectedCategory}
                     onChange={(next) => {
-                      setOtherOpen(next === OTHER_CATEGORY);
+                      setOtherOpen(false);
                       setNewCategoryError(null);
-                      if (next !== OTHER_CATEGORY) setCategory(next);
+                      setCategory(next);
                     }}
-                    trailing={[{ value: OTHER_CATEGORY, label: "Kategori lain…" }]}
+                    onCreate={(typed) => {
+                      setOtherOpen(true);
+                      setNewCategoryError(null);
+                      setNewCategoryLabel(typed);
+                    }}
                     invalid={!!fieldErrors.category}
                     className={`${FIELD_CLASS} mt-1.5`}
                   />
@@ -357,6 +359,7 @@ export function CreateBriefModal({
                   <div className="mt-1.5 flex gap-2">
                     <input
                       id="brief-new-category"
+                      autoFocus
                       type="text"
                       maxLength={40}
                       value={newCategoryLabel}
