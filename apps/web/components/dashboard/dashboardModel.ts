@@ -6,7 +6,6 @@ import type {
   CreateProjectField,
   CreateProjectFormInput,
   CreateProjectPayload,
-  DashboardBriefItem,
   DashboardMetrics,
   DashboardPaidPayment,
   DashboardProjectItem,
@@ -511,7 +510,7 @@ export function classifyRevisionQuota(
 
 export function deriveActionQueue(
   projects: DashboardProjectItem[],
-  briefs: DashboardBriefItem[],
+  briefTotal: number,
   role: Role,
 ): ActionQueueItem[] {
   const items: ActionQueueItem[] = [];
@@ -553,12 +552,12 @@ export function deriveActionQueue(
       }
     }
 
-    if (briefs.length > 0) {
+    if (briefTotal > 0) {
       items.push({
         key: "open-briefs",
         kind: "open_briefs",
         title: "Papan Brief Terbuka",
-        description: `${briefs.length} Brief siap menerima Penawaran`,
+        description: `${briefTotal} Brief siap menerima Penawaran`,
       });
     }
     return items;
@@ -598,12 +597,12 @@ export function deriveActionQueue(
     }
   }
 
-  if (briefs.length > 0) {
+  if (briefTotal > 0) {
     items.push({
       key: "client-briefs",
       kind: "open_briefs",
       title: "Brief Saya",
-      description: `${briefs.length} Brief menunggu pilihan Penawaran`,
+      description: `${briefTotal} Brief menunggu pilihan Penawaran`,
     });
   }
 

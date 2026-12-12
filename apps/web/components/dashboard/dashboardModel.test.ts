@@ -15,10 +15,7 @@ import {
   validateCreateProjectInput,
   type FetchLike,
 } from "./dashboardModel.ts";
-import type {
-  DashboardBriefItem,
-  ProjectApiResponse,
-} from "./types.ts";
+import type { ProjectApiResponse } from "./types.ts";
 
 function makeApiProject(
   overrides: Partial<ProjectApiResponse> = {},
@@ -343,24 +340,17 @@ test("deriveActionQueue scopes actions strictly to role and hides raw AI suggest
       milestones: undefined,
     }),
   );
-  const briefs: DashboardBriefItem[] = [
-    {
-      id: 1,
-      title: "Logo Kedai",
-      category: "graphic_design",
-      city: "Bandung",
-      budget: 1000000,
-      deadlineLabel: "7 hari",
-      offerCount: 2,
-      clientName: "Sari",
-      status: "open",
-    },
-  ];
+  // Total dari server, bukan jumlah Brief di halaman aktif
+  const briefTotal = 13;
 
   const freelancerQueue = deriveActionQueue(
     [projectWithAiAndUnpaid, sentProject],
-    briefs,
+    briefTotal,
     "freelancer",
+  );
+  assert.equal(
+    freelancerQueue.find((i) => i.kind === "open_briefs")?.description,
+    "13 Brief siap menerima Penawaran",
   );
   assert.equal(
     freelancerQueue.some((i) => i.kind === "ai_suggestion"),
@@ -373,8 +363,12 @@ test("deriveActionQueue scopes actions strictly to role and hides raw AI suggest
 
   const clientQueue = deriveActionQueue(
     [projectWithAiAndUnpaid, sentProject],
-    briefs,
+    briefTotal,
     "client",
+  );
+  assert.equal(
+    clientQueue.find((i) => i.kind === "open_briefs")?.description,
+    "13 Brief menunggu pilihan Penawaran",
   );
   assert.equal(
     clientQueue.some((i) => i.kind === "ai_suggestion"),
