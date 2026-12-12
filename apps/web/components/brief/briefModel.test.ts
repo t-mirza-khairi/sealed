@@ -301,7 +301,7 @@ test("checkReferenceImageFile accepts PNG/JPG up to 20 MB and at most 3 images",
   );
 });
 
-test("briefDeadlineChip shows remaining time and flags close or past Tenggat", () => {
+test("briefDeadlineChip shows remaining time and flags close or past deadlines", () => {
   const today = new Date(2026, 11, 12);
   assert.deepEqual(briefDeadlineChip("2026-12-26", today), { label: "2 minggu lagi", tone: "normal" });
   assert.deepEqual(briefDeadlineChip("2026-12-20", today), { label: "8 hari lagi", tone: "normal" });
@@ -312,7 +312,7 @@ test("briefDeadlineChip shows remaining time and flags close or past Tenggat", (
   assert.equal(briefDeadlineChip("bukan-tanggal", today), null);
 });
 
-test("normalizeBriefApiToItem keeps the raw Tenggat for the card chip", () => {
+test("normalizeBriefApiToItem keeps the raw deadline for the card chip", () => {
   const item = normalizeBriefApiToItem({
     id: 1, title: "Logo", category: "graphic_design", city: "Malang", budget: 1, deadline: "2026-12-26",
     status: "open", client_name: "Rina",

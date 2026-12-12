@@ -1200,7 +1200,7 @@ export function DashboardShell({
               <div className="dashboard-brief-grid">
                 {briefs.map((b) => (
                   <article key={b.id} className="brief-tile-card">
-                    <BriefCardIcon category={b.category} thumbnailUrl={b.thumbnailUrl ?? null} />
+                    <BriefCardIcon key={b.thumbnailUrl ?? b.category} category={b.category} thumbnailUrl={b.thumbnailUrl ?? null} />
                     <Link href={`/briefs/${b.id}`} className="brief-tile-title">
                       {b.title}
                     </Link>
@@ -1980,21 +1980,30 @@ const BRIEF_CATEGORY_ICONS: Partial<Record<string, typeof Palette>> = {
  */
 function BriefCardIcon({ category, thumbnailUrl }: { category: Category; thumbnailUrl: string | null }) {
   const [failed, setFailed] = useState(false);
-  const Icon = BRIEF_CATEGORY_ICONS[category] ?? Briefcase;
+  const KnownIcon = BRIEF_CATEGORY_ICONS[category];
+  const Icon = KnownIcon ?? Briefcase;
   return (
-    <span className={`brief-tile-icon brief-tile-icon-${category}`} aria-hidden>
+    <span className={`brief-tile-icon ${KnownIcon ? `brief-tile-icon-${category}` : ""}`} aria-hidden>
       {thumbnailUrl && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage
         <img src={thumbnailUrl} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
-        <Icon size={22} strokeWidth={1.75} />
+        <Icon size={20} strokeWidth={1.75} />
       )}
     </span>
   );
 }
 
+/** Tanggal hari ini dari browser setelah mount, agar render server (UTC) dan browser (WIB) tidak berbeda. */
+function useBrowserToday(): Date | null {
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => setToday(new Date()), []);
+  return today;
+}
+
 function BriefCardFooter({ brief, highlightOffers }: { brief: DashboardBriefItem; highlightOffers: boolean }) {
-  const chip = brief.deadline ? briefDeadlineChip(brief.deadline, new Date()) : null;
+  const today = useBrowserToday();
+  const chip = today ? briefDeadlineChip(brief.deadline, today) : null;
   return (
     <div className="brief-tile-footer">
       <span
@@ -2007,7 +2016,7 @@ function BriefCardFooter({ brief, highlightOffers }: { brief: DashboardBriefItem
         className={`brief-tile-deadline brief-tile-deadline-${chip?.tone ?? "normal"}`}
         title={`Tenggat ${brief.deadlineLabel}`}
       >
-        <Clock size={13} aria-hidden />
+        <Clock size={14} aria-hidden />
         {chip?.label ?? brief.deadlineLabel}
       </span>
     </div>
