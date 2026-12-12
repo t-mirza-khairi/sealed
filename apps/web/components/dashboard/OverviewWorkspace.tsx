@@ -9,7 +9,7 @@ import {
   FileText,
   Plus,
   QrCode,
-  Sparkles,
+  ShieldAlert,
   Upload,
 } from "lucide-react";
 import { AnimatedRupiah } from "./AnimatedRupiah";
@@ -45,12 +45,12 @@ type OverviewWorkspaceProps = {
 };
 
 function actionItemAppearance(kind: ActionQueueItem["kind"]): {
-  icon: typeof Sparkles;
+  icon: typeof ShieldAlert;
   wrapClass: string;
 } {
   switch (kind) {
     case "ai_suggestion":
-      return { icon: Sparkles, wrapClass: "bg-[#eefaf8] text-[#11786c]" };
+      return { icon: ShieldAlert, wrapClass: "bg-[#eefaf8] text-[#11786c]" };
     case "draft_contract":
       return { icon: FileText, wrapClass: "bg-[#eff6ff] text-[#0051a8]" };
     case "submit_milestone":
@@ -96,7 +96,6 @@ export function OverviewWorkspace({
         className="dashboard-card rounded-2xl border-[1.5px] border-dashed border-[#4ad0be] bg-white p-5"
       >
         <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#4ad0be] bg-[#eefaf8] px-2.5 py-1 text-[11px] font-medium text-[#11786c]">
-          <Sparkles size={12} aria-hidden />
           Saran AI · Menunggu konfirmasi
         </span>
 
