@@ -320,14 +320,15 @@ export function FreelancerProjectShell({
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 justify-self-end [grid-area:actions]">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${statusMeta.toneClass}`}
+              data-status={contract.status}
+              className="project-contract-status inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold tracking-tight"
             >
               {viewMode.isLocked && <Lock size={12} aria-hidden />}
               {statusMeta.label}
             </span>
             <Link
               href={`/projects/${project.id}/evidence`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+              className="project-evidence-link inline-flex h-11 items-center gap-1.5 rounded-lg border px-4 text-xs font-semibold"
             >
               <FileCheck size={14} aria-hidden />
               Paket Bukti
@@ -409,19 +410,19 @@ export function FreelancerProjectShell({
 
                 <section
                   aria-labelledby="freelancer-milestones-heading"
-                  className="project-spine-card rounded-2xl border border-[#e5e5ea] bg-white"
+                  className="project-spine-card project-spine-milestones rounded-2xl border bg-white"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#f0f0f3] pb-3">
+                  <div className="project-spine-milestones-header flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h2
                         id="freelancer-milestones-heading"
-                        className="text-sm font-semibold text-[#1d1d1f]"
+                        className="project-spine-milestones-title text-sm font-semibold"
                       >
                         Milestone & Tagihan
                       </h2>
-                      <p className="mt-0.5 text-xs text-[#6e6e73]">
+                      <p className="project-spine-milestones-sub mt-0.5 text-xs">
                         Sisa kuota:{" "}
-                        <span className="font-semibold tabular-nums text-[#1d1d1f]">
+                        <span className="project-spine-milestones-quota font-semibold tabular-nums">
                           {project.remaining_revision_quota ??
                             project.contract.revision_quota}
                           /{project.contract.revision_quota} Putaran
@@ -446,19 +447,19 @@ export function FreelancerProjectShell({
                       return (
                         <article
                           key={ms.id}
-                          className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5"
+                          className="project-spine-milestones-item rounded-xl border p-3.5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
+                                <span className="project-spine-milestones-index inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums">
                                   {idx + 1}
                                 </span>
                                 <h3 className="truncate text-sm font-semibold text-[#1d1d1f]">
                                   {ms.title}
                                 </h3>
                               </div>
-                              <p className="mt-1 text-xs tabular-nums text-[#6e6e73]">
+                              <p className="project-spine-milestones-sub mt-1 text-xs tabular-nums">
                                 {ms.percent}% · {formatRupiah(shareAmount)}
                               </p>
                             </div>
@@ -492,9 +493,16 @@ export function FreelancerProjectShell({
                     })}
                   </div>
 
-                  <p className="mt-4 rounded-xl border border-[#e5e5ea] bg-[#f5f5f7] px-3 py-2.5 text-[11px] leading-relaxed text-[#6e6e73]">
-                    File asli proyek tetap tersegel hingga Milestone final disetujui
-                    dan seluruh Tagihan proyek lunas lewat QRIS.
+                  <p className="project-spine-milestones-note mt-4 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed">
+                    <Lock
+                      size={13}
+                      className="project-spine-milestones-note-icon mt-0.5 shrink-0"
+                      aria-hidden
+                    />
+                    <span>
+                      File asli proyek tetap tersegel hingga Milestone final disetujui
+                      dan seluruh Tagihan proyek lunas lewat QRIS.
+                    </span>
                   </p>
                 </section>
               </div>
