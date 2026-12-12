@@ -20,6 +20,7 @@ import {
   PenTool,
   Plus,
   QrCode,
+  RefreshCw,
   Search,
   Sparkles,
   Upload,
@@ -52,7 +53,6 @@ import {
   formatPercentId,
   formatRupiah,
   getInitials,
-  normalizeProjectToItem,
   summarizeDashboard,
   validateCreateProjectInput,
 } from "./dashboardModel";
@@ -65,7 +65,6 @@ import type {
   DashboardApiAvailability,
   DashboardProjectItem,
   DashboardStatusFilter,
-  ProjectApiResponse,
   Role,
 } from "./types";
 import { categoryLabel } from "../category/categoryModel";
@@ -83,34 +82,6 @@ type DashboardShellProps = {
   initialTab?: string;
   referenceDateIso: string;
 };
-
-function readStoredProjectIds(storageKey: string): number[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const unique = new Set<number>();
-    for (const val of parsed) {
-      if (typeof val === "number" && Number.isSafeInteger(val) && val > 0) {
-        unique.add(val);
-      }
-    }
-    return Array.from(unique);
-  } catch {
-    return [];
-  }
-}
-
-function writeStoredProjectIds(storageKey: string, ids: number[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(ids));
-  } catch {
-    // Abaikan kuota penuh atau mode privat
-  }
-}
 
 function actionItemAppearance(kind: ActionQueueItem["kind"]): {
   icon: typeof Sparkles;
@@ -151,9 +122,9 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const router = useRouter();
   const isFreelancer = user.role === "freelancer";
-  const storageKey = `sealed.dashboard.projectIds.${user.id}`;
 
-  const [projects, setProjects] = useState<DashboardProjectItem[]>(initialProjects);
+  const projects = initialProjects;
+  const projectsFailed = !apiAvailability.projectsList;
   const [briefPage, setBriefPage] = useState<BriefPage>(initialBriefPage);
   const briefs = briefPage.briefs;
   const [briefCategory, setBriefCategory] = useState<Category | "all">("all");
@@ -162,9 +133,6 @@ export function DashboardShell({
   const [briefFilterError, setBriefFilterError] = useState<string | null>(null);
   const [briefModalOpen, setBriefModalOpen] = useState(false);
   const [briefBanner, setBriefBanner] = useState<string | null>(null);
-  const [hydratingProjects, setHydratingProjects] = useState<boolean>(
-    isFreelancer && !apiAvailability.projectsList && initialProjects.length === 0,
-  );
 
   const resolvedInitialTab: NavTab =
     initialTab === "projects" ||
@@ -211,89 +179,6 @@ export function DashboardShell({
     window.addEventListener("keydown", onGlobalKeyDown);
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, []);
-
-  // Hidrasi proyek yang dibuat Freelancer dari GET /api/projects/{id} saat endpoint list (#16) belum ada
-  useEffect(() => {
-    if (!isFreelancer || apiAvailability.projectsList || initialProjects.length > 0) {
-      setHydratingProjects(false);
-      return;
-    }
-
-    const storedIds = readStoredProjectIds(storageKey);
-    if (storedIds.length === 0) {
-      setHydratingProjects(false);
-      return;
-    }
-
-    let cancelled = false;
-    async function hydrateFromIds() {
-      try {
-        const fetched = await Promise.all(
-          storedIds.map(async (id) => {
-            try {
-              const res = await fetch(`/api/projects/${id}`, { cache: "no-store" });
-              if (res.status === 401) {
-                return { status: 401 as const, id, item: null };
-              }
-              if (res.status === 404) {
-                return { status: 404 as const, id, item: null };
-              }
-              if (!res.ok) {
-                return { status: res.status, id, item: null };
-              }
-              const body = (await res.json()) as ProjectApiResponse;
-              return {
-                status: 200 as const,
-                id,
-                item: normalizeProjectToItem({
-                  ...body,
-                  freelancer_name: user.full_name || user.email,
-                }),
-              };
-            } catch {
-              return { status: 0, id, item: null };
-            }
-          }),
-        );
-
-        if (cancelled) return;
-
-        if (fetched.some((entry) => entry.status === 401)) {
-          router.replace("/login");
-          return;
-        }
-
-        const survivedIds = fetched
-          .filter((entry) => entry.status !== 404)
-          .map((entry) => entry.id);
-        if (survivedIds.length !== storedIds.length) {
-          writeStoredProjectIds(storageKey, survivedIds);
-        }
-
-        const loadedItems = fetched
-          .map((entry) => entry.item)
-          .filter((item): item is DashboardProjectItem => item !== null);
-        setProjects(loadedItems);
-      } finally {
-        if (!cancelled) {
-          setHydratingProjects(false);
-        }
-      }
-    }
-
-    void hydrateFromIds();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    apiAvailability.projectsList,
-    initialProjects.length,
-    isFreelancer,
-    router,
-    storageKey,
-    user.email,
-    user.full_name,
-  ]);
 
   // Fokus & tombol Escape modal Buat Proyek
   useEffect(() => {
@@ -431,15 +316,6 @@ export function DashboardShell({
         return;
       }
 
-      if (!apiAvailability.projectsList) {
-        const currentIds = readStoredProjectIds(storageKey);
-        const nextIds = [
-          result.project.id,
-          ...currentIds.filter((existing) => existing !== result.project.id),
-        ];
-        writeStoredProjectIds(storageKey, nextIds);
-      }
-
       navigating = true;
       router.push(`/projects/${result.project.id}`);
     } finally {
@@ -457,7 +333,7 @@ export function DashboardShell({
     show: boolean;
   }> = [
     { key: "overview", label: "Ringkasan", icon: LayoutGrid, show: true },
-    { key: "projects", label: "Proyek Saya", icon: FolderKanban, badge: projects.length, show: true },
+    { key: "projects", label: "Proyek Saya", icon: FolderKanban, badge: projectsFailed ? undefined : projects.length, show: true },
     {
       key: "briefs",
       label: isFreelancer ? "Papan Brief" : "Brief Saya",
@@ -498,6 +374,21 @@ export function DashboardShell({
         ? "Ajukan Penawaran harga, durasi, dan kuota Putaran pada Brief yang cocok."
         : "Brief otomatis tertutup begitu kamu memilih satu Penawaran Freelancer."
       : "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.";
+
+  const projectsError = (
+    <div role="alert" className="mt-4 rounded-xl border border-[#b91c1c]/30 bg-[#fef2f2] p-6 text-center">
+      <p className="text-sm font-semibold text-[#b91c1c]">{DASHBOARD_COPY.projectsErrorTitle}</p>
+      <p className="mx-auto mt-1 max-w-sm text-xs text-[#6e6e73]">{DASHBOARD_COPY.projectsErrorBody}</p>
+      <button
+        type="button"
+        onClick={() => router.refresh()}
+        className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+      >
+        <RefreshCw size={14} aria-hidden />
+        {DASHBOARD_COPY.projectsErrorRetry}
+      </button>
+    </div>
+  );
 
   function renderPrimaryCta(compact = false) {
     if (!isFreelancer) {
@@ -641,11 +532,8 @@ export function DashboardShell({
             </div>
           )}
 
-          {hydratingProjects ? (
-            <div className="mt-4 space-y-3 border-t border-[#f0f0f3] pt-4" aria-busy="true">
-              <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
-              <div className="h-20 animate-pulse rounded-xl bg-[#f5f5f7] motion-reduce:animate-none" />
-            </div>
+          {projectsFailed ? (
+            projectsError
           ) : visibleProjects.length > 0 ? (
             <div className="mt-3.5 divide-y divide-[#f0f0f3] border-t border-[#f0f0f3]">
               {visibleProjects.map((project: DashboardProjectItem) => {
@@ -992,81 +880,85 @@ export function DashboardShell({
 
     return (
       <div className="flex flex-col gap-5">
-        <section
-          aria-label="Ringkasan angka utama"
-          className="grid grid-cols-2 gap-[11px] lg:grid-cols-4"
-        >
-          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-              {DASHBOARD_COPY.billingHeading}
-            </span>
-            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-              {formatPercentId(metrics.paidPercent)}
-            </p>
-            <div className="space-y-1.5">
-              <div
-                className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
-                aria-hidden
-              >
-                <div
-                  className="h-full transition-all motion-reduce:transition-none"
-                  style={{ width: `${clampedPaidPct}%`, backgroundColor: barColor }}
-                />
-              </div>
-              <p className="text-[11.5px] text-[#6e6e73]">
-                {overviewBillingTone.statusLabel}
-              </p>
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-              Total Kontrak
-            </span>
-            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-              <AnimatedRupiah value={metrics.totalContractValue} />
-            </p>
-            <p className="text-[11.5px] text-[#6e6e73]">
-              {metrics.projectCount} proyek terdaftar
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-              Tagihan Lunas
-            </span>
-            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-              {formatRupiah(metrics.paidTotal)}
-            </p>
-            <p
-              className={`text-[11.5px] font-medium ${
-                metrics.unpaidTotal > 0 ? "text-[#92400e]" : "text-[#27500a]"
-              }`}
+        {!projectsFailed && (
+          <>
+            <section
+              aria-label="Ringkasan angka utama"
+              className="grid grid-cols-2 gap-[11px] lg:grid-cols-4"
             >
-              {metrics.unpaidTotal > 0
-                ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
-                : `${metrics.paidInvoicesCount} Tagihan lunas`}
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-            <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-              File Asli Terbuka
-            </span>
-            <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-              {metrics.unlockedCount} / {metrics.projectCount}
-            </p>
-            <p className="text-[11.5px] text-[#6e6e73]">
-              Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota}
-            </p>
-          </div>
-        </section>
+              <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                  {DASHBOARD_COPY.billingHeading}
+                </span>
+                <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+                  {formatPercentId(metrics.paidPercent)}
+                </p>
+                <div className="space-y-1.5">
+                  <div
+                    className="h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
+                    aria-hidden
+                  >
+                    <div
+                      className="h-full transition-all motion-reduce:transition-none"
+                      style={{ width: `${clampedPaidPct}%`, backgroundColor: barColor }}
+                    />
+                  </div>
+                  <p className="text-[11.5px] text-[#6e6e73]">
+                    {overviewBillingTone.statusLabel}
+                  </p>
+                </div>
+              </div>
+              <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                  Total Kontrak
+                </span>
+                <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+                  <AnimatedRupiah value={metrics.totalContractValue} />
+                </p>
+                <p className="text-[11.5px] text-[#6e6e73]">
+                  {metrics.projectCount} proyek terdaftar
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                  Tagihan Lunas
+                </span>
+                <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+                  {formatRupiah(metrics.paidTotal)}
+                </p>
+                <p
+                  className={`text-[11.5px] font-medium ${
+                    metrics.unpaidTotal > 0 ? "text-[#92400e]" : "text-[#27500a]"
+                  }`}
+                >
+                  {metrics.unpaidTotal > 0
+                    ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
+                    : `${metrics.paidInvoicesCount} Tagihan lunas`}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                  File Asli Terbuka
+                </span>
+                <p className="text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+                  {metrics.unlockedCount} / {metrics.projectCount}
+                </p>
+                <p className="text-[11.5px] text-[#6e6e73]">
+                  Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota}
+                </p>
+              </div>
+            </section>
 
-        <DashboardAnalyticsCharts
-          userId={user.id}
-          role={user.role}
-          projects={projects}
-          metrics={metrics}
-          referenceDateIso={referenceDateIso}
-          onSelectFilter={setFilter}
-        />
+            <DashboardAnalyticsCharts
+              userId={user.id}
+              role={user.role}
+              projects={projects}
+              metrics={metrics}
+              referenceDateIso={referenceDateIso}
+              onSelectFilter={setFilter}
+            />
+          </>
+        )}
 
         <div className="dashboard-accent dashboard-overview-split grid">
           <div className="dashboard-overview-main min-w-0">{projectsCard}</div>
@@ -1600,11 +1492,8 @@ export function DashboardShell({
                     </div>
                   )}
 
-                  {hydratingProjects ? (
-                    <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-                      <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
-                      <div className="h-44 animate-pulse rounded-2xl border border-[#e5e5ea] bg-white p-5 motion-reduce:animate-none" />
-                    </div>
+                  {projectsFailed ? (
+                    projectsError
                   ) : visibleProjects.length > 0 ? (
                     <div className="grid gap-4 md:grid-cols-2">
                       {visibleProjects.map((project: DashboardProjectItem) => {
