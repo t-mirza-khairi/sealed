@@ -261,12 +261,13 @@ export function BriefDetailWorkspace({
 
   const statusPill = (
     <span
-      className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+      className={`inline-flex items-center gap-[5px] rounded-md border py-[3px] pr-[9px] text-xs font-semibold ${
         brief.status === "open"
-          ? "border-[#27500a]/25 bg-[#eef6e7] text-[#27500a]"
-          : "border-[#d2d2d7] bg-white text-[#48484d]"
+          ? "border-[#3b6d11] bg-[#eef6e7] pl-[7px] text-[#27500a]"
+          : "border-[#d2d2d7] bg-[#f5f5f7] pl-[9px] text-[#48484d]"
       }`}
     >
+      {brief.status === "open" && <CheckCircle2 size={13} strokeWidth={2.25} aria-hidden />}
       {brief.status === "open" ? "Terbuka" : "Tertutup"}
     </span>
   );
