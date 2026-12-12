@@ -12,6 +12,7 @@ import {
   formatDeadlineDistance,
   formatMissingChecklistSummary,
   isImagePortfolioUrl,
+  loadBriefsBoard,
   normalizeBriefApiToItem,
   validateBriefInput,
   validateOfferInput,
@@ -318,4 +319,56 @@ test("normalizeBriefApiToItem keeps the raw deadline for the card chip", () => {
     status: "open", client_name: "Rina",
   } as Parameters<typeof normalizeBriefApiToItem>[0]);
   assert.equal(item.deadline, "2026-12-26");
+});
+
+const fakeFetch =
+  (status: number, body: unknown, calls: string[] = []) =>
+  async (input: string | URL | Request) => {
+    calls.push(String(input));
+    return new Response(JSON.stringify(body), { status });
+  };
+
+test("loadBriefsBoard fetches the filtered page and returns the dashboard path", async () => {
+  const calls: string[] = [];
+  const result = await loadBriefsBoard(
+    { category: "illustration", city: " Malang ", page: 2 },
+    fakeFetch(200, { items: [], total: 25, page: 2, per_page: 12 }, calls),
+  );
+  assert.deepEqual(calls, ["/api/briefs?category=illustration&city=Malang&page=2"]);
+  assert.deepEqual(result, {
+    kind: "ok",
+    page: { briefs: [], total: 25, page: 2, pageCount: 3 },
+    dashboardPath: "/dashboard?tab=briefs&page=2",
+  });
+});
+
+test("loadBriefsBoard drops the page param from the dashboard path on page 1", async () => {
+  const result = await loadBriefsBoard(
+    { category: "all", city: "" },
+    fakeFetch(200, { items: [], total: 0, page: 1, per_page: 12 }),
+  );
+  assert.equal(result.kind === "ok" && result.dashboardPath, "/dashboard?tab=briefs");
+});
+
+test("loadBriefsBoard reports 401 as unauthenticated", async () => {
+  const result = await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(401, {}));
+  assert.deepEqual(result, { kind: "unauthenticated" });
+});
+
+test("loadBriefsBoard surfaces the API error message or a fallback", async () => {
+  assert.deepEqual(
+    await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(500, { message: "Server sibuk." })),
+    { kind: "error", message: "Server sibuk." },
+  );
+  assert.deepEqual(
+    await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(200, { items: "x" })),
+    { kind: "error", message: "Gagal memuat Papan Brief." },
+  );
+});
+
+test("loadBriefsBoard reports a network failure", async () => {
+  const result = await loadBriefsBoard({ category: "all", city: "" }, async () => {
+    throw new TypeError("fetch failed");
+  });
+  assert.deepEqual(result, { kind: "error", message: "Gagal terhubung ke server API." });
 });
