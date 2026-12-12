@@ -24,8 +24,8 @@ type BriefsBoardProps = {
   briefsListAvailable: boolean;
   /** Board tetap ter-mount saat tab lain aktif agar filter, halaman, dan modal tidak hilang. */
   active: boolean;
-  modalOpen: boolean;
-  onModalOpenChange: (open: boolean) => void;
+  /** Naikkan angka untuk membuka modal Posting Brief dari tombol CTA shell. */
+  openModalSignal: number;
   /** Total Brief terbaru untuk badge nav dan antrean aksi di shell. */
   onTotalChange: (total: number) => void;
   onBriefCreated: () => void;
@@ -38,8 +38,7 @@ export function BriefsBoard({
   initialBriefPage,
   briefsListAvailable,
   active,
-  modalOpen,
-  onModalOpenChange,
+  openModalSignal,
   onTotalChange,
   onBriefCreated,
   onCreateProject,
@@ -47,6 +46,13 @@ export function BriefsBoard({
   const router = useRouter();
   const isFreelancer = role === "freelancer";
   const [categories] = useCategories();
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (openModalSignal > 0 && !isFreelancer) {
+      setModalOpen(true);
+    }
+  }, [openModalSignal, isFreelancer]);
   const [briefPage, setBriefPage] = useState<BriefPage>(initialBriefPage);
   const briefs = briefPage.briefs;
   const [briefCategory, setBriefCategory] = useState<Category | "all">("all");
@@ -174,7 +180,7 @@ export function BriefsBoard({
                   {!isFreelancer && (
                     <button
                       type="button"
-                      onClick={() => onModalOpenChange(true)}
+                      onClick={() => setModalOpen(true)}
                       className="dashboard-ctrl inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
                     >
                       <Plus size={15} aria-hidden />
@@ -317,7 +323,7 @@ export function BriefsBoard({
                   briefsListAvailable && (
                     <button
                       type="button"
-                      onClick={() => onModalOpenChange(true)}
+                      onClick={() => setModalOpen(true)}
                       className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                     >
                       <Plus size={16} aria-hidden />
@@ -333,7 +339,7 @@ export function BriefsBoard({
       {!isFreelancer && (
         <CreateBriefModal
           open={modalOpen}
-          onClose={() => onModalOpenChange(false)}
+          onClose={() => setModalOpen(false)}
           onCreated={(item) => {
             setBriefCategory("all");
             setBriefCity("");
