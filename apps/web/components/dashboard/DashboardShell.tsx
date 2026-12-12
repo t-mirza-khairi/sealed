@@ -45,11 +45,10 @@ import type {
   DashboardApiAvailability,
   DashboardProjectItem,
   DashboardStatusFilter,
+  NavTab,
   Role,
 } from "./types";
 import { useCategories } from "../category/useCategories";
-
-type NavTab = "overview" | "projects" | "briefs" | "profile";
 
 type DashboardShellProps = {
   user: CurrentUser & { role: Role };
@@ -163,48 +162,22 @@ export function DashboardShell({
     badge?: number;
     show: boolean;
   }> = [
-    { key: "overview", label: "Ringkasan", icon: LayoutGrid, show: true },
-    { key: "projects", label: "Proyek Saya", icon: FolderKanban, badge: projectsFailed ? undefined : projects.length, show: true },
+    { key: "overview", label: DASHBOARD_COPY.tabs.overview[user.role].navLabel, icon: LayoutGrid, show: true },
+    { key: "projects", label: DASHBOARD_COPY.tabs.projects[user.role].navLabel, icon: FolderKanban, badge: projectsFailed ? undefined : projects.length, show: true },
     {
       key: "briefs",
-      label: isFreelancer ? "Papan Brief" : "Brief Saya",
+      label: DASHBOARD_COPY.tabs.briefs[user.role].navLabel,
       icon: Briefcase,
       badge: briefTotal,
       show: true,
     },
-    { key: "profile", label: "Profil Freelancer", icon: User, show: isFreelancer },
+    { key: "profile", label: DASHBOARD_COPY.tabs.profile[user.role].navLabel, icon: User, show: isFreelancer },
   ];
 
   const displayName = user.full_name?.trim() || user.email;
   const displaySubtitle = isFreelancer ? user.email : "Klien · Akses via /p/{token}";
 
-  const pageHeading =
-    resolvedTab === "overview"
-      ? DASHBOARD_COPY.overviewHeading
-      : resolvedTab === "projects"
-      ? isFreelancer
-        ? "Proyek Saya"
-        : "Proyek Klien"
-      : resolvedTab === "briefs"
-      ? isFreelancer
-        ? "Papan Brief Terbuka"
-        : "Brief yang Kamu Posting"
-      : "Profil Freelancer";
-
-  const pageSubtitle =
-    resolvedTab === "overview"
-      ? isFreelancer
-        ? DASHBOARD_COPY.freelancerSubtitle
-        : DASHBOARD_COPY.clientSubtitle
-      : resolvedTab === "projects"
-      ? isFreelancer
-        ? "Kelola Kontrak, link Klien, Milestone, dan Tagihan proyekmu di satu tempat."
-        : "Seluruh aksi persetujuan Kontrak dan Milestone berlangsung lewat link proyek /p/{token}."
-      : resolvedTab === "briefs"
-      ? isFreelancer
-        ? "Ajukan Penawaran harga, durasi, dan kuota Putaran pada Brief yang cocok."
-        : "Brief otomatis tertutup begitu kamu memilih satu Penawaran Freelancer."
-      : "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.";
+  const { heading: pageHeading, subtitle: pageSubtitle } = DASHBOARD_COPY.tabs[resolvedTab][user.role];
 
   const projectsError = (
     <div role="alert" className="mt-4 rounded-xl border border-[#b91c1c]/30 bg-[#fef2f2] p-6 text-center">

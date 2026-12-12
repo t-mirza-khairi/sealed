@@ -1,5 +1,7 @@
 export type Role = "freelancer" | "client";
 
+export type NavTab = "overview" | "projects" | "briefs" | "profile";
+
 // Slug Kategori dari GET /api/categories; slug nonaktif pada data lama tetap mungkin muncul.
 export type Category = string;
 

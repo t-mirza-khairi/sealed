@@ -11,6 +11,7 @@ import type {
   DashboardProjectItem,
   DashboardStatusFilter,
   MilestoneStatus,
+  NavTab,
   ProjectApiResponse,
   Role,
 } from "./types.ts";
@@ -46,11 +47,59 @@ export const SCOPE_LABELS: Array<{ key: keyof ContractScope; label: string }> = 
 ];
 
 export const DASHBOARD_COPY = {
-  overviewHeading: "Ringkasan",
-  freelancerSubtitle:
-    "Pantau Kontrak, Milestone, kuota Putaran, dan status Tagihan proyekmu.",
-  clientSubtitle:
-    "Pantau Kontrak, Milestone, dan status Tagihan QRIS seluruh proyekmu lewat link /p/{token}.",
+  // Profil hanya tampil untuk Freelancer; entri client ada agar tabel lengkap.
+  tabs: {
+    overview: {
+      freelancer: {
+        heading: "Ringkasan",
+        subtitle: "Pantau Kontrak, Milestone, kuota Putaran, dan status Tagihan proyekmu.",
+        navLabel: "Ringkasan",
+      },
+      client: {
+        heading: "Ringkasan",
+        subtitle:
+          "Pantau Kontrak, Milestone, dan status Tagihan QRIS seluruh proyekmu lewat link /p/{token}.",
+        navLabel: "Ringkasan",
+      },
+    },
+    projects: {
+      freelancer: {
+        heading: "Proyek Saya",
+        subtitle: "Kelola Kontrak, link Klien, Milestone, dan Tagihan proyekmu di satu tempat.",
+        navLabel: "Proyek Saya",
+      },
+      client: {
+        heading: "Proyek Klien",
+        subtitle:
+          "Seluruh aksi persetujuan Kontrak dan Milestone berlangsung lewat link proyek /p/{token}.",
+        navLabel: "Proyek Saya",
+      },
+    },
+    briefs: {
+      freelancer: {
+        heading: "Papan Brief Terbuka",
+        subtitle: "Ajukan Penawaran harga, durasi, dan kuota Putaran pada Brief yang cocok.",
+        navLabel: "Papan Brief",
+      },
+      client: {
+        heading: "Brief yang Kamu Posting",
+        subtitle: "Brief otomatis tertutup begitu kamu memilih satu Penawaran Freelancer.",
+        navLabel: "Brief Saya",
+      },
+    },
+    profile: {
+      freelancer: {
+        heading: "Profil Freelancer",
+        subtitle: "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.",
+        navLabel: "Profil Freelancer",
+      },
+      client: {
+        heading: "Profil Freelancer",
+        subtitle: "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.",
+        navLabel: "Profil Freelancer",
+      },
+    },
+  } satisfies Record<NavTab, Record<Role, { heading: string; subtitle: string; navLabel: string }>>,
   billingHeading: "Pelunasan Tagihan",
   billingSubLabel: "Dari Tagihan yang sudah terbit",
   statusHeading: "Status Proyek & Putaran",
