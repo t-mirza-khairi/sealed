@@ -1190,15 +1190,18 @@ export function DashboardShell({
             )}
 
             {visibleBriefs.length > 0 ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="dashboard-brief-grid">
                 {visibleBriefs.map((b) => (
-                  <article key={b.id} className="dashboard-paper-card flex flex-col">
+                  <article key={b.id} className="dashboard-paper-card dashboard-brief-card">
                     <div className="dashboard-brief-head">
-                      <p className="text-xs font-medium text-[#48484d]">
-                        {CATEGORY_LABELS[b.category] ?? b.category} · {b.city} · {b.deadlineLabel}
+                      <p
+                        className="dashboard-brief-card-meta text-xs font-medium text-[#48484d]"
+                        title={`${CATEGORY_LABELS[b.category] ?? b.category} · ${b.city} · ${b.deadlineLabel}`}
+                      >
+                        {CATEGORY_LABELS[b.category] ?? b.category} · {b.city}
                       </p>
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
                           b.status === "open"
                             ? "border border-[#3b6d11]/30 bg-[#eef6e7] text-[#27500a]"
                             : "border border-[#d2d2d7] bg-[#f5f5f7] text-[#48484d]"
@@ -1207,34 +1210,37 @@ export function DashboardShell({
                         {b.status === "open" ? "Terbuka" : "Tertutup"}
                       </span>
                     </div>
-                    <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
-                      <div>
+                    <div className="dashboard-brief-card-body">
+                      <div className="min-w-0">
                         <Link
                           href={`/briefs/${b.id}`}
-                          className="text-[16px] font-semibold leading-[1.3] text-[#1d1d1f] hover:text-[#11786c] hover:underline"
+                          className="dashboard-brief-card-title text-[15px] font-semibold leading-[1.35] hover:underline"
                         >
                           {b.title}
                         </Link>
-                        <p className="mt-2 text-[20px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums text-[#1d1d1f]">
+                        <p className="dashboard-brief-card-price mt-2 text-[19px] font-bold leading-[1.15] tracking-[-0.02em] tabular-nums">
                           {formatRupiah(b.budget)}
                         </p>
-                        <p className="mt-0.5 text-xs tabular-nums text-[#6e6e73]">
-                          Anggaran · Oleh {b.clientName} · {b.offerCount} {STAGE_ACCENTS.offer.label}
+                        <p className="dashboard-brief-card-sub mt-1 truncate text-xs tabular-nums">
+                          {b.deadlineLabel} · {b.offerCount} {STAGE_ACCENTS.offer.label}
+                        </p>
+                        <p className="dashboard-brief-card-sub mt-0.5 truncate text-xs">
+                          Oleh {b.clientName}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <Link
-                          href={`/briefs/${b.id}`}
-                          className="dashboard-ctrl inline-flex items-center gap-1.5 rounded-lg bg-[#19514b] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                        >
+                      <Link
+                        href={`/briefs/${b.id}`}
+                        className="dashboard-ctrl dashboard-brief-card-cta inline-flex items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors"
+                      >
+                        <span className="truncate">
                           {isFreelancer
-                            ? "Lihat detail & ajukan penawaran"
+                            ? "Ajukan Penawaran"
                             : b.offerCount > 0 && b.status === "open"
                             ? "Bandingkan Penawaran"
                             : "Lihat detail"}
-                          <ChevronRight size={14} aria-hidden />
-                        </Link>
-                      </div>
+                        </span>
+                        <ChevronRight size={14} className="shrink-0" aria-hidden />
+                      </Link>
                     </div>
                   </article>
                 ))}

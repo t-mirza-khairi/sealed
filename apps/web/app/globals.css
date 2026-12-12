@@ -806,13 +806,12 @@
 
 .dashboard-brief-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 20px;
-  background: #fbfbfd;
-  border-bottom: 1px solid #e5e5ea;
+  padding: 10px 16px;
+  background: var(--stage-brief-tint);
+  border-bottom: 1px solid var(--stage-offer-border);
 }
 
 .dashboard-ctrl {
@@ -1029,4 +1028,89 @@
   font-size: 14px;
   line-height: 1.65;
   color: #1d1d1f;
+}
+
+.dashboard-brief-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .dashboard-brief-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-brief-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard-brief-grid {
+    gap: 16px;
+  }
+}
+
+.dashboard-brief-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-color: var(--stage-offer-border);
+}
+
+.dashboard-brief-card-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief-card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: #ffffff;
+}
+
+.dashboard-brief-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--page-ink);
+}
+
+.dashboard-brief-card-title:hover {
+  color: var(--stage-preview-accent);
+}
+
+.dashboard-brief-card-price {
+  color: var(--page-ink);
+}
+
+.dashboard-brief-card-sub {
+  color: #6e6e73;
+}
+
+.dashboard-brief-card-cta {
+  width: 100%;
+  justify-content: space-between;
+  background-color: color-mix(in oklab, var(--page-ink) 65%, var(--stage-brief-accent) 35%);
+  color: #ffffff;
+}
+
+.dashboard-brief-card-cta:hover {
+  background-color: color-mix(in oklab, var(--page-ink) 78%, var(--stage-brief-accent) 22%);
+}
+
+.dashboard-brief-card-cta:focus-visible {
+  outline: 2px solid var(--page-ink);
+  outline-offset: 2px;
 }
