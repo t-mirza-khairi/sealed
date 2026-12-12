@@ -1194,7 +1194,7 @@ export function DashboardShell({
               <div className="dashboard-brief-grid">
                 {briefs.map((b) => (
                   <article key={b.id} className="dashboard-paper-card dashboard-brief-card">
-                    {b.thumbnailUrl && <BriefCardThumbnail url={b.thumbnailUrl} title={b.title} href={`/briefs/${b.id}`} />}
+                    {b.thumbnailUrl && <BriefCardThumbnail url={b.thumbnailUrl} href={`/briefs/${b.id}`} />}
                     <div className="dashboard-brief-head">
                       <p
                         className="dashboard-brief-card-meta text-xs font-medium text-[#48484d]"
@@ -1994,13 +1994,13 @@ export function DashboardShell({
 }
 
 /** Thumbnail Gambar referensi; bila URL kedaluwarsa atau gagal dimuat, kartu kembali ke tampilan kategori. */
-function BriefCardThumbnail({ url, title, href }: { url: string; title: string; href: string }) {
+function BriefCardThumbnail({ url, href }: { url: string; href: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
     <Link href={href} tabIndex={-1} aria-hidden className="dashboard-brief-thumb">
       {/* eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage */}
-      <img src={url} alt={`Gambar referensi ${title}`} loading="lazy" onError={() => setFailed(true)} />
+      <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
     </Link>
   );
 }

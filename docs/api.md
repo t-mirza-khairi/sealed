@@ -323,7 +323,7 @@ Aturan Peran: satu akun punya satu Peran, dipilih sekali lewat `POST /api/auth/r
 
 ### `POST /api/briefs/images?name={nama file}`
 
-Hanya Klien (Freelancer dibalas `403`). Body adalah byte file mentah. Mengunggah satu gambar referensi yang belum menempel ke Brief; kirim `id`-nya di `image_ids` saat `POST /api/briefs`. Pemeriksaannya sama dengan gambar portofolio: nama wajib, maks 20 MB → 413, kosong → 400, hanya PNG atau JPG (lainnya 415), dan isi harus gambar PNG/JPG valid → 400. Server menyimpan file asli dan membuat thumbnail JPG (sisi terpanjang 600px) untuk kartu Papan Brief. Gambar tidak diperiksa AI; form menampilkan catatan agar Klien tidak mengunggah data pribadi karena Papan Brief dilihat semua Freelancer.
+Hanya Klien (Freelancer dibalas `403`). Body adalah byte file mentah. Mengunggah satu gambar referensi yang belum menempel ke Brief; kirim `id`-nya di `image_ids` saat `POST /api/briefs`. Pemeriksaan: nama wajib, maks 20 MB → 413, kosong → 400, ekstensi nama hanya PNG atau JPG (lainnya 415), dan isi file diperiksa dari byte awalnya sendiri: harus gambar PNG/JPG valid dengan sisi maks 12.000px → 400. File disimpan dengan ekstensi sesuai isinya, bukan sesuai nama. Server menyimpan file asli dan membuat thumbnail JPG (sisi terpanjang 600px) untuk kartu Papan Brief. Gambar tidak diperiksa AI; form menampilkan catatan agar Klien tidak mengunggah data pribadi karena Papan Brief dilihat semua Freelancer.
 
 Sukses `201`: `BriefImage`.
 

@@ -57,6 +57,8 @@ export function CreateBriefModal({
   const [uploadingImages, setUploadingImages] = useState(0);
   const [imageError, setImageError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  // Slot terpakai (gambar terpasang + sedang diunggah), dibaca langsung agar pilihan file beruntun tidak melewati batas.
+  const imageSlotsRef = useRef(0);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [missingItems, setMissingItems] = useState<ScopeMissingItemKey[]>([]);
@@ -101,6 +103,7 @@ export function CreateBriefModal({
     setDeadline("");
     setCity("");
     setImages([]);
+    imageSlotsRef.current = 0;
     setImageError(null);
     setDraftId(null);
     setMissingItems([]);
@@ -111,15 +114,14 @@ export function CreateBriefModal({
 
   async function uploadReferenceImages(files: File[]) {
     setImageError(null);
-    let attached = images.length;
     for (const file of files) {
-      const problem = checkReferenceImageFile(file, attached + uploadingImages);
+      const problem = checkReferenceImageFile(file, imageSlotsRef.current);
       if (problem) {
         setImageError(`${file.name}: ${problem}`);
-        if (attached + uploadingImages >= MAX_REFERENCE_IMAGES) break;
+        if (imageSlotsRef.current >= MAX_REFERENCE_IMAGES) break;
         continue;
       }
-      attached += 1;
+      imageSlotsRef.current += 1;
       setUploadingImages((n) => n + 1);
       try {
         const res = await fetch(`/api/briefs/images?name=${encodeURIComponent(file.name)}`, {
@@ -136,13 +138,13 @@ export function CreateBriefModal({
           | { message?: string }
           | null;
         if (!res.ok || !body || !("id" in body)) {
-          attached -= 1;
+          imageSlotsRef.current -= 1;
           setImageError(`${file.name}: ${extractApiErrorMessage(body, "Gagal, coba lagi.")}`);
           continue;
         }
         setImages((prev) => [...prev, body]);
       } catch {
-        attached -= 1;
+        imageSlotsRef.current -= 1;
         setImageError(`${file.name}: Gagal, coba lagi.`);
       } finally {
         setUploadingImages((n) => n - 1);
@@ -152,6 +154,7 @@ export function CreateBriefModal({
 
   function removeReferenceImage(id: number) {
     setImages((prev) => prev.filter((img) => img.id !== id));
+    imageSlotsRef.current = Math.max(0, imageSlotsRef.current - 1);
     setImageError(null);
   }
 

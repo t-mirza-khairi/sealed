@@ -25,6 +25,8 @@ use crate::{
 
 /// Batas gambar referensi per Brief.
 pub const MAX_IMAGES_PER_BRIEF: usize = 3;
+// Pesan galat di `validate_ids` menulis angka 3; ubah keduanya bersamaan.
+const _: () = assert!(MAX_IMAGES_PER_BRIEF == 3);
 
 /// Sisi terpanjang thumbnail untuk kartu Papan Brief.
 const THUMBNAIL_MAX: u32 = 600;
