@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,9 +16,9 @@ import {
   formatRupiah,
 } from "../dashboard/dashboardModel";
 import type { CurrentUser } from "../dashboard/types";
-import { STAGE_ACCENTS } from "../stageAccent";
 import {
   MISSING_ITEM_META,
+  briefAuthorLine,
   formatBriefDeadlineLabel,
   isImagePortfolioUrl,
   validateOfferInput,
@@ -111,6 +111,19 @@ export function BriefDetailWorkspace({
       // Abaikan kegagalan muat ulang sementara
     }
   }
+
+  // Klien pemilik melihat Penawaran baru tanpa tombol muat ulang: ambil ulang saat tab kembali aktif.
+  const reloadRef = useRef(reloadBriefDetail);
+  reloadRef.current = reloadBriefDetail;
+  const watchOffers = brief.is_owner && brief.status === "open";
+  useEffect(() => {
+    if (!watchOffers) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reloadRef.current();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [watchOffers]);
 
   async function handleSubmitOffer(e: React.FormEvent) {
     e.preventDefault();
@@ -239,9 +252,13 @@ export function BriefDetailWorkspace({
           ))}
         </ul>
       </div>
-      <p className="brief-missing-body">
-        Butir yang belum tertulis di Brief ({brief.missing_items.map((k) => MISSING_ITEM_META[k]?.label ?? k).join(", ")}) dapat diperjelas lewat Penawaran dan draft Kontrak.
-      </p>
+      {(brief.is_owner || isFreelancer) && (
+        <p className="brief-missing-body">
+          {brief.is_owner
+            ? "Freelancer bisa menanyakan butir ini lewat Penawaran; semuanya dikunci di draft Kontrak sebelum kamu setujui."
+            : "Perjelas butir ini di Penawaranmu; semuanya dikunci di draft Kontrak."}
+        </p>
+      )}
     </div>
   );
 
@@ -252,7 +269,7 @@ export function BriefDetailWorkspace({
           <h2 id="freelancer-offer-h" className="text-base font-semibold text-[#1d1d1f]">
             Penawaran Freelancer
           </h2>
-          <p className="mt-0.5 text-xs text-[#6e6e73]">
+          <p className="mt-0.5 text-sm text-[#6e6e73]">
             {brief.my_offer
               ? "Penawaranmu sudah dikirim dan hanya dapat dilihat oleh pemilik Brief."
               : brief.status === "open"
@@ -393,7 +410,7 @@ export function BriefDetailWorkspace({
           <h2 id="owner-offers-h" className="text-base font-semibold text-[#1d1d1f]">
             Perbandingan Penawaran ({brief.offers.length})
           </h2>
-          <p className="text-xs text-[#6e6e73]">
+          <p className="mt-0.5 text-sm text-[#6e6e73]">
             {brief.status === "open"
               ? "Pilih satu Penawaran untuk menutup Brief dan membentuk draft Kontrak proyek."
               : "Penawaran terpilih ditandai di bawah."}
@@ -402,10 +419,10 @@ export function BriefDetailWorkspace({
         <button
           type="button"
           onClick={() => void reloadBriefDetail()}
-          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+          className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#11786c] hover:bg-[#eefaf8] focus-visible:outline-2 focus-visible:outline-[#158477]"
         >
-          <RefreshCw size={13} aria-hidden />
-          Muat ulang
+          <RefreshCw size={14} aria-hidden />
+          Perbarui
         </button>
       </div>
 
@@ -465,15 +482,17 @@ export function BriefDetailWorkspace({
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-8 text-center">
-          <p className="text-sm font-semibold text-[#1d1d1f]">Belum ada Penawaran masuk.</p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-[#6e6e73]">Freelancer yang melihat Brief ini di Papan Brief dapat mengajukan Penawaran di sini.</p>
+          <p className="text-base font-semibold text-[#1d1d1f]">Belum ada Penawaran masuk</p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-[#6e6e73]">
+            Brief ini sudah tampil di Papan Brief. Begitu Freelancer menawar, harga, durasi, dan Kuota Putaran tiap Penawaran muncul di sini untuk kamu bandingkan.
+          </p>
         </div>
       )}
     </section>
   );
 
   const nonOwnerNote = !isFreelancer && !brief.is_owner && (
-    <section className="rounded-2xl border border-[#e5e5ea] bg-white p-6 text-xs text-[#6e6e73]">
+    <section className="rounded-2xl border border-[#e5e5ea] bg-white p-6 text-sm text-[#6e6e73]">
       Hanya Klien pemilik Brief yang dapat melihat dan memilih Penawaran untuk Brief ini.
     </section>
   );
@@ -483,17 +502,16 @@ export function BriefDetailWorkspace({
       <article className="brief-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e5ea] bg-stage-brief-tint px-6 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.brief.badgeClass}`}>{STAGE_ACCENTS.brief.label}</span>
-            <span className="text-xs font-medium text-[#48484d]">{categoryLabel}</span>
+            <span className="text-sm font-medium text-[#48484d]">{categoryLabel}</span>
           </div>
           {statusPill}
         </div>
         <div className="brief-dossier-root">
           <div className="brief-dossier-head">
             <h1 className="brief-dossier-title">{brief.title}</h1>
-            <p className="brief-dossier-author">Diposting oleh {brief.client_name}</p>
+            <p className="brief-dossier-author">{briefAuthorLine(brief.is_owner, brief.client_name, brief.created_at)}</p>
           </div>
-          <dl className="brief-dossier-spec">
+          <dl className={`brief-dossier-spec ${brief.is_owner ? "brief-dossier-spec-3" : ""}`}>
             <div className="brief-dossier-cell">
               <dt className="brief-dossier-dt">Anggaran</dt>
               <dd className="brief-dossier-dd brief-dossier-dd-hero">{formatRupiah(brief.budget)}</dd>
@@ -506,10 +524,12 @@ export function BriefDetailWorkspace({
               <dt className="brief-dossier-dt">Tenggat</dt>
               <dd className="brief-dossier-dd">{deadlineLabel}</dd>
             </div>
-            <div className="brief-dossier-cell">
-              <dt className="brief-dossier-dt">Penawaran</dt>
-              <dd className="brief-dossier-dd">{brief.offer_count}</dd>
-            </div>
+            {!brief.is_owner && (
+              <div className="brief-dossier-cell">
+                <dt className="brief-dossier-dt">Penawaran</dt>
+                <dd className="brief-dossier-dd">{brief.offer_count}</dd>
+              </div>
+            )}
           </dl>
           <div className="brief-dossier-desc">
             <h2 className="brief-dossier-desc-label">Deskripsi kebutuhan</h2>

@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
+  briefAuthorLine,
+  briefBackLink,
   briefDeadlineChip,
   buildBriefsBoardUrl,
   checkReferenceImageFile,
@@ -371,4 +373,15 @@ test("loadBriefsBoard reports a network failure", async () => {
     throw new TypeError("fetch failed");
   });
   assert.deepEqual(result, { kind: "error", message: "Gagal terhubung ke server API." });
+});
+
+test("briefAuthorLine addresses the owner directly and names the Klien for others", () => {
+  assert.equal(briefAuthorLine(true, "Rina", "2026-12-12T03:00:00.123456Z"), "Kamu posting · 12 Des 2026");
+  assert.equal(briefAuthorLine(false, "Rina", "2026-12-12T03:00:00Z"), "Diposting oleh Rina · 12 Des 2026");
+  assert.equal(briefAuthorLine(false, "Rina", "bukan-tanggal"), "Diposting oleh Rina");
+});
+
+test("briefBackLink names the dashboard tab each role actually sees", () => {
+  assert.deepEqual(briefBackLink("client"), { label: "Brief Saya", href: "/dashboard?tab=briefs" });
+  assert.deepEqual(briefBackLink("freelancer"), { label: "Papan Brief", href: "/dashboard?tab=briefs" });
 });

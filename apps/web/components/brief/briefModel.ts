@@ -562,3 +562,22 @@ export function validateOfferInput(input: OfferFormInput):
     },
   };
 }
+
+/** Baris penulis di detail Brief: pemilik disapa langsung, pengguna lain melihat nama Klien. Tanggal dalam WIB. */
+export function briefAuthorLine(isOwner: boolean, clientName: string, createdAtIso: string): string {
+  const who = isOwner ? "Kamu posting" : `Diposting oleh ${clientName}`;
+  const created = new Date(createdAtIso);
+  if (Number.isNaN(created.getTime())) return who;
+  const date = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(created);
+  return `${who} · ${date}`;
+}
+
+/** Tombol kembali dari detail Brief memakai nama tab yang dilihat Peran itu di dashboard. */
+export function briefBackLink(role: "client" | "freelancer"): { label: string; href: string } {
+  return { label: role === "client" ? "Brief Saya" : "Papan Brief", href: "/dashboard?tab=briefs" };
+}
