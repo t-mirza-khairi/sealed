@@ -28,7 +28,7 @@ Penilaian: fungsionalitas 30%, video demo 20%. Karena itu semua yang ada di alur
 - Filter anggaran di Papan Brief.
 - AI yang menulis ulang brief (AI hanya menandai yang kurang).
 - Revisi video, cek harga pasar, notifikasi real-time.
-- Kategori di luar MVP: edit video, copywriting, UI/UX/web.
+- Moderasi Kategori: Kategori baru dibuat Klien tanpa peninjauan; penonaktifan lewat SQL operator (lihat ADR 0008).
 - Sub-akun pembayaran per freelancer (hanya dijelaskan sebagai rencana produksi).
 - Integrasi PSrE/e-Meterai.
 
@@ -91,7 +91,7 @@ Library Rust yang disarankan (keputusan akhir di tangan builder): `axum`, `sqlx`
 
 ### Fase A — Papan Brief (tipis)
 
-1. **Posting brief:** kategori (hanya **Desain grafis, Ilustrasi, Edit foto produk**), judul, deskripsi, anggaran (angka), tenggat (tanggal), dan kota. Klien boleh melampirkan 0–3 **Gambar referensi** PNG/JPG (logo lama, moodboard, foto produk) dengan catatan agar tidak mengunggah data pribadi, karena Papan Brief dilihat semua Freelancer. Server membuat thumbnail ±600px untuk kartu Papan; detail Brief menampilkan galerinya. Gambar tidak ikut pemeriksaan AI (pemeriksaan hanya membaca teks). Presigned URL gambar berumur 1 jam dan dibuat ulang setiap daftar atau detail dimuat (issue #154).
+1. **Posting brief:** kategori (tiga awal: **Desain grafis, Ilustrasi, Edit foto produk**; Klien bisa menambah Kategori baru lewat "Kategori lain…", lihat ADR 0008), judul, deskripsi, anggaran (angka), tenggat (tanggal), dan kota. Klien boleh melampirkan 0–3 **Gambar referensi** PNG/JPG (logo lama, moodboard, foto produk) dengan catatan agar tidak mengunggah data pribadi, karena Papan Brief dilihat semua Freelancer. Server membuat thumbnail ±600px untuk kartu Papan; detail Brief menampilkan galerinya. Gambar tidak ikut pemeriksaan AI (pemeriksaan hanya membaca teks). Presigned URL gambar berumur 1 jam dan dibuat ulang setiap daftar atau detail dimuat (issue #154).
 2. **Pemeriksaan brief (satu panggilan AI saat submit):**
    - **Filter joki:** daftar kata dicek *dulu* tanpa AI (skripsi, tugas kuliah, makalah, push rank, joki, followers, dst.). Jika cocok, brief ditolak dengan pesan alasan. AI juga diminta menandai indikasi joki yang tidak tertangkap daftar kata; jika AI menandainya, brief juga ditolak dengan alasan dari AI, tanpa override.
    - **Butir yang kurang:** AI memetakan isi brief ke 8 butir template scope (bagian 8) dan mengembalikan daftar butir yang kosong. Klien melihatnya sebagai checklist ("Belum disebut: format file, kuota revisi"), bisa melengkapi, atau tetap memposting.
