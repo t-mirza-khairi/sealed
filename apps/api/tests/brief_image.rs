@@ -166,13 +166,12 @@ async fn posted_brief_shows_thumbnail_on_board_and_gallery_on_detail() {
     assert_eq!(plain.status, 201, "{}", plain.body);
     assert_eq!(plain.body["images"], json!([]));
 
-    let board = app
-        .send("GET", "/api/briefs", None, Some(&freelancer))
-        .await;
+    // Daftar milik Klien hanya berisi Brief-nya sendiri, jadi tidak tergeser Brief tes lain
+    // ke halaman berikutnya.
+    let board = app.send("GET", "/api/briefs", None, Some(&client)).await;
     assert_eq!(board.status, 200);
     let find = |t: &str| {
-        board
-            .body
+        board.body["items"]
             .as_array()
             .unwrap()
             .iter()

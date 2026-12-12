@@ -247,6 +247,13 @@ type BriefListItem = {
   thumbnail_url: string | null; // thumbnail gambar referensi pertama; null bila Brief tanpa gambar
 };
 
+type BriefPage = {
+  items: BriefListItem[];
+  total: number; // jumlah Brief setelah filter, untuk semua halaman
+  page: number;
+  per_page: number; // selalu 12
+};
+
 type OfferView = {
   id: number;
   brief_id: number;
@@ -344,11 +351,12 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 - Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
 - Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
 
-### `GET /api/briefs?category=&city=`
+### `GET /api/briefs?category=&city=&page=`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open` (`BriefListItem[]`). Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
 - `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
 - `city`: filter kota (pencarian substring case-insensitive).
+- `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
 
 ### `GET /api/briefs/{id}`
 

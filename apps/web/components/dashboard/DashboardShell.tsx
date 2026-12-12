@@ -28,10 +28,10 @@ import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
 import { FreelancerProfileEditor } from "@/components/profile/FreelancerProfileEditor";
 import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
+  briefPageNumbers,
   buildBriefsBoardUrl,
-  filterBriefsClientSide,
-  normalizeBriefApiToItem,
-  type BriefApiResponse,
+  parseBriefPage,
+  type BriefPage,
 } from "@/components/brief/briefModel";
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import { AnimatedRupiah } from "./AnimatedRupiah";
@@ -58,7 +58,6 @@ import type {
   CreateProjectField,
   CurrentUser,
   DashboardApiAvailability,
-  DashboardBriefItem,
   DashboardProjectItem,
   DashboardStatusFilter,
   ProjectApiResponse,
@@ -70,7 +69,7 @@ type NavTab = "overview" | "projects" | "briefs" | "profile";
 type DashboardShellProps = {
   user: CurrentUser & { role: Role };
   initialProjects: DashboardProjectItem[];
-  initialBriefs: DashboardBriefItem[];
+  initialBriefPage: BriefPage;
   apiAvailability: DashboardApiAvailability;
   initialProfile: FreelancerProfile | null;
   initialTab?: string;
@@ -136,7 +135,7 @@ function actionItemAppearance(kind: ActionQueueItem["kind"]): {
 export function DashboardShell({
   user,
   initialProjects,
-  initialBriefs,
+  initialBriefPage,
   apiAvailability,
   initialProfile,
   initialTab,
@@ -147,7 +146,8 @@ export function DashboardShell({
   const storageKey = `sealed.dashboard.projectIds.${user.id}`;
 
   const [projects, setProjects] = useState<DashboardProjectItem[]>(initialProjects);
-  const [briefs, setBriefs] = useState<DashboardBriefItem[]>(initialBriefs);
+  const [briefPage, setBriefPage] = useState<BriefPage>(initialBriefPage);
+  const briefs = briefPage.briefs;
   const [briefCategory, setBriefCategory] = useState<Category | "all">("all");
   const [briefCity, setBriefCity] = useState("");
   const [loadingBriefs, setLoadingBriefs] = useState(false);
@@ -308,7 +308,7 @@ export function DashboardShell({
     query,
     role: user.role,
   });
-  const actionItems = deriveActionQueue(projects, briefs, user.role);
+  const actionItems = deriveActionQueue(projects, briefPage.total, user.role);
   const aiFeaturedProject = isFreelancer
     ? projects.find((p) => p.aiSuggestion && p.aiSuggestion.outOfScopeCount > 0) ?? null
     : null;
@@ -346,30 +346,34 @@ export function DashboardShell({
   }
 
   const refreshBriefsBoard = useCallback(
-    async (nextCategory: Category | "all", nextCity: string) => {
+    async (nextCategory: Category | "all", nextCity: string, page = 1) => {
       if (!apiAvailability.briefsList) return;
       setLoadingBriefs(true);
       setBriefFilterError(null);
       try {
         const res = await fetch(
-          buildBriefsBoardUrl({ category: nextCategory, city: nextCity }),
+          buildBriefsBoardUrl({ category: nextCategory, city: nextCity, page }),
           { cache: "no-store" },
         );
         if (res.status === 401) {
           router.replace("/login");
           return;
         }
-        const body = (await res.json().catch(() => null)) as
-          | BriefApiResponse[]
-          | { message?: string }
-          | null;
-        if (!res.ok || !Array.isArray(body)) {
+        const body: unknown = await res.json().catch(() => null);
+        const parsed = res.ok ? parseBriefPage(body) : null;
+        if (!parsed) {
           setBriefFilterError(
             extractApiErrorMessage(body, "Gagal memuat Papan Brief."),
           );
           return;
         }
-        setBriefs(body.map(normalizeBriefApiToItem));
+        setBriefPage(parsed);
+        // replaceState (terintegrasi dengan router Next) agar URL berubah tanpa render ulang server.
+        window.history.replaceState(
+          null,
+          "",
+          parsed.page > 1 ? `/dashboard?tab=briefs&page=${parsed.page}` : "/dashboard?tab=briefs",
+        );
       } catch {
         setBriefFilterError("Gagal terhubung ke server API.");
       } finally {
@@ -447,7 +451,7 @@ export function DashboardShell({
       key: "briefs",
       label: isFreelancer ? "Papan Brief" : "Brief Saya",
       icon: Briefcase,
-      badge: briefs.length,
+      badge: briefPage.total,
       show: true,
     },
     { key: "profile", label: "Profil Freelancer", icon: User, show: isFreelancer },
@@ -1066,11 +1070,8 @@ export function DashboardShell({
 
   function renderBriefsTab() {
     if (resolvedTab !== "briefs") return null;
-    const visibleBriefs = filterBriefsClientSide(briefs, {
-      category: briefCategory,
-      city: briefCity,
-      onlyOpen: isFreelancer,
-    });
+    const goToBriefPage = (page: number) =>
+      void refreshBriefsBoard(briefCategory, briefCity, page);
     const hasBriefFilter = briefCategory !== "all" || briefCity.trim().length > 0;
 
     return (
@@ -1189,9 +1190,9 @@ export function DashboardShell({
               </p>
             )}
 
-            {visibleBriefs.length > 0 ? (
+            {briefs.length > 0 ? (
               <div className="dashboard-brief-grid">
-                {visibleBriefs.map((b) => (
+                {briefs.map((b) => (
                   <article key={b.id} className="dashboard-paper-card dashboard-brief-card">
                     {b.thumbnailUrl && <BriefCardThumbnail url={b.thumbnailUrl} title={b.title} href={`/briefs/${b.id}`} />}
                     <div className="dashboard-brief-head">
@@ -1246,7 +1247,58 @@ export function DashboardShell({
                   </article>
                 ))}
               </div>
-            ) : (
+            ) : null}
+
+            {briefPage.pageCount > 1 && (
+              <nav
+                aria-label="Halaman Papan Brief"
+                className="flex flex-wrap items-center justify-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  disabled={loadingBriefs || briefPage.page <= 1}
+                  onClick={() => goToBriefPage(briefPage.page - 1)}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight size={14} className="rotate-180" aria-hidden />
+                  Sebelumnya
+                </button>
+                {briefPageNumbers(briefPage.page, briefPage.pageCount).map((n, i) =>
+                  n === "gap" ? (
+                    <span key={`gap-${i}`} aria-hidden className="px-1 text-xs text-[#6e6e73]">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={loadingBriefs}
+                      aria-current={n === briefPage.page ? "page" : undefined}
+                      aria-label={`Halaman ${n}`}
+                      onClick={() => n !== briefPage.page && goToBriefPage(n)}
+                      className={`inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-xs font-semibold tabular-nums disabled:cursor-not-allowed ${
+                        n === briefPage.page
+                          ? "bg-[#158477] text-white"
+                          : "border border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  disabled={loadingBriefs || briefPage.page >= briefPage.pageCount}
+                  onClick={() => goToBriefPage(briefPage.page + 1)}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Berikutnya
+                  <ChevronRight size={14} aria-hidden />
+                </button>
+              </nav>
+            )}
+
+            {briefPage.total === 0 && (
               <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
                 <p className="text-base font-semibold text-[#1d1d1f]">
                   {apiAvailability.briefsList
@@ -1929,9 +1981,9 @@ export function DashboardShell({
           open={briefModalOpen}
           onClose={() => setBriefModalOpen(false)}
           onCreated={(item) => {
-            setBriefs((prev) => [item, ...prev.filter((b) => b.id !== item.id)]);
             setBriefCategory("all");
             setBriefCity("");
+            void refreshBriefsBoard("all", "");
             setBriefBanner(`Brief "${item.title}" berhasil diposting ke Papan Brief.`);
             setActiveTab("briefs");
           }}
