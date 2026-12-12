@@ -19,7 +19,7 @@ import {
 test("validateBriefInput rejects invalid fields and normalizes valid brief", () => {
   const today = new Date(2026, 11, 11);
   const invalid = validateBriefInput({
-    category: "video",
+    category: "  ",
     title: "   ",
     description: "",
     budget: "0",

@@ -19,7 +19,6 @@ import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
 import {
   BILLING_COPY,
-  CATEGORY_LABELS,
   CONTRACT_APPROVAL_COPY,
   MAX_CONTRACT_APPROVAL_NAME_CHARS,
   MILESTONE_STATUS_LABELS,
@@ -36,6 +35,8 @@ import {
 } from "./billingModel";
 import { approveClientContractAndReload } from "./clientContractApi";
 import type { ClientProjectView, ContractScope } from "./types";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type ClientProjectShellProps = {
   token: string;
@@ -71,6 +72,7 @@ export function ClientProjectShell({
   initialProject,
   initialTab,
 }: ClientProjectShellProps) {
+  const [categories] = useCategories();
   const router = useRouter();
   const [project, setProject] = useState<ClientProjectView>(initialProject);
   const [activeTab, setActiveTab] = useState<string>(() =>
@@ -123,7 +125,7 @@ export function ClientProjectShell({
   const summary = summarizeProjectBilling(project);
   const progressPercent = Math.round((summary.completedSteps / summary.totalSteps) * 100);
   const monogram = deriveProjectMonogram(project.name);
-  const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const categoryLabel = labelOf(categories, project.category);
   const timeline = deriveEvidenceTimeline(project);
 
   const totalInvoicesCount = project.milestones.reduce((acc, m) => acc + m.invoices.length, 0);

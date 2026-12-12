@@ -1,7 +1,5 @@
-export type ProjectCategory =
-  | "graphic_design"
-  | "illustration"
-  | "product_photo_editing";
+// Slug Kategori dari GET /api/categories; slug nonaktif pada data lama tetap mungkin muncul.
+export type ProjectCategory = string;
 
 export type ContractStatus = "draft" | "sent" | "approved";
 export type MilestoneStatus = "in_progress" | "submitted" | "approved";
@@ -115,7 +113,7 @@ export type ClientMilestoneView = {
 export type ClientProjectView = {
   id: number;
   name: string;
-  category: ProjectCategory | string;
+  category: ProjectCategory;
   client_name: string;
   client_whatsapp: string | null;
   remaining_revision_quota: number;

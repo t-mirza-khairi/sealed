@@ -19,7 +19,6 @@ import {
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   BILLING_COPY,
-  CATEGORY_LABELS,
   SANDBOX_NOTICE,
   deriveEvidenceTimeline,
   extractApiErrorMessage,
@@ -32,6 +31,8 @@ import {
   summarizeProjectBilling,
 } from "./billingModel";
 import type { ClientMilestoneView, ClientProjectView, FileView, PaymentView } from "./types";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type BillingWorkspaceProps = {
   token: string;
@@ -112,6 +113,7 @@ export function BillingWorkspace({
   onProjectUpdate,
   onNavigateTab,
 }: BillingWorkspaceProps) {
+  const [categories] = useCategories();
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<number | null>(() =>
     pickInitialMilestoneId(project.milestones),
   );
@@ -257,7 +259,7 @@ export function BillingWorkspace({
     }
   }
 
-  const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const categoryLabel = labelOf(categories, project.category);
   const hasAnyInvoices = project.milestones.some((m) => m.invoices.length > 0);
   const projectBillingTone = getBillingStageTone(
     !hasAnyInvoices
