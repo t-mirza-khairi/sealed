@@ -171,7 +171,7 @@ Data seed menyediakan akun klien, tiga freelancer berportofolio, dan brief conto
 
 ## 10. Data inti
 
-`users`, `freelancer_profiles`, `briefs`, `offers`, `projects` (+ `client_token_hash`), `contract_items` (atau kolom kontrak di `projects`), `milestones`, `files` (original_key, preview_key, sha256), `revision_rounds`, `revision_pins`, `scope_items` (label AI, label final, harga usulan/final, status), `addendums`, `invoices` (milestone_id atau addendum_id, gateway_order_id, status), `evidence_logs` (prev_hash, hash). Builder bebas menormalisasi detailnya.
+`users`, `categories` (slug, label, isi default butir scope, `is_active`), `freelancer_profiles`, `briefs`, `offers`, `projects` (+ `client_token_hash`), `contract_items` (atau kolom kontrak di `projects`), `milestones`, `files` (original_key, preview_key, sha256), `revision_rounds`, `revision_pins`, `scope_items` (label AI, label final, harga usulan/final, status), `addendums`, `invoices` (milestone_id atau addendum_id, gateway_order_id, status), `evidence_logs` (prev_hash, hash). Builder bebas menormalisasi detailnya.
 
 ## 11. AI
 

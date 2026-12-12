@@ -39,8 +39,12 @@ type Role = "freelancer" | "client";
 
 type CurrentUser = { id: number; full_name: string; email: string; phone: string; role: Role | null };
 
-type Category = "graphic_design" | "illustration" | "product_photo_editing";
-// Label UI: "Desain grafis", "Ilustrasi", "Edit foto produk".
+// Slug Kategori dari tabel `categories` (lihat `GET /api/categories`). Tiga awal: "graphic_design",
+// "illustration", "product_photo_editing". Slug yang tidak ada di daftar aktif (Kategori nonaktif
+// pada data lama) tetap bisa muncul di respons; tampilkan slug itu apa adanya.
+type Category = string;
+
+type CategoryView = { slug: Category; label: string };
 
 type Scope = {
   deliverable: string;
@@ -312,6 +316,25 @@ Aturan Google OAuth2: memakai Authorization Code + PKCE (`S256`) dan cookie `oau
 
 Aturan Peran: satu akun punya satu Peran, dipilih sekali lewat `POST /api/auth/role` dan tidak bisa diganti. Akun tanpa Peran ditolak 403 di semua aksi khusus Freelancer atau Klien.
 
+## Kategori
+
+| Endpoint | Body | Sukses |
+|---|---|---|
+| `GET /api/categories` | - | 200 `CategoryView[]`: Kategori aktif, urut label. Publik, tanpa sesi. |
+| `POST /api/categories` | `{ label: string }` | 201 `CategoryView` baru; 200 `CategoryView` yang sudah ada bila namanya sama |
+
+Aturan `POST /api/categories`: hanya Klien (Freelancer dan akun tanpa Peran 403, tanpa sesi 401). `label` dipangkas dan spasinya dirapikan, lalu harus 3–40 karakter (bila tidak, 400). Nama dibandingkan tanpa beda huruf besar-kecil dan spasi ganda: "  desain   web " sama dengan "Desain Web" dan mendapat 200 dengan Kategori yang sudah ada. Bila nama yang sama sudah dinonaktifkan operator, dibalas 409. Slug dibuat server dari label (huruf kecil, selain huruf dan angka ASCII jadi `_`); bila bentrok dengan Kategori lain, diberi akhiran `_2`, `_3`, dan seterusnya. Kategori baru memakai isi default butir scope generik, yang disesuaikan Freelancer di Kontrak. Freelancer hanya memilih Kategori aktif dan tidak membuat Kategori.
+
+### Catatan operator: menonaktifkan Kategori
+
+Kategori tidak bisa dihapus dan tidak ada endpoint untuk menonaktifkannya. Operator menjalankan SQL di Postgres produksi:
+
+```sql
+UPDATE categories SET is_active = false WHERE slug = 'slug_kategori';
+```
+
+Setelah itu Kategori hilang dari `GET /api/categories`, ditolak 400 untuk Brief, profil, dan Proyek jalur pintas yang baru, dan `POST /api/categories` dengan nama yang sama dibalas 409. Brief, Proyek, dan Paket Bukti lama tetap terbaca, dan Brief terbuka dengan Kategori itu tetap bisa menjadi Proyek. Untuk menghidupkan lagi, set `is_active = true`.
+
 ## Papan Brief
 
 ### `POST /api/briefs`
@@ -332,6 +355,7 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 ```
 
 - `brief_id` dan `confirm` opsional (`confirm` bawaan `false`).
+- `category` harus slug Kategori aktif; bila tidak, `400`. Aturan yang sama berlaku untuk `PUT /api/profile` dan `POST /api/projects`.
 - Jika mengandung kata joki atau ditandai joki oleh AI, langsung ditolak `400` dengan alasan (tanpa override walau `confirm: true`).
 - Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
 - Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
@@ -339,7 +363,7 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 ### `GET /api/briefs?category=&city=&page=`
 
 Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Query opsional:
-- `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
+- `category`: filter slug Kategori persis.
 - `city`: filter kota (pencarian substring case-insensitive).
 - `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
 

@@ -285,15 +285,6 @@ struct DraftRow {
     last_check_fallback: bool,
 }
 
-fn category_label(category: &str) -> Option<&'static str> {
-    match category {
-        "graphic_design" => Some("Desain grafis"),
-        "illustration" => Some("Ilustrasi"),
-        "product_photo_editing" => Some("Edit foto produk"),
-        _ => None,
-    }
-}
-
 fn is_valid_date(raw: &str) -> bool {
     let bytes = raw.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -324,11 +315,6 @@ fn is_valid_date(raw: &str) -> bool {
 
 fn validate_fields(body: PostBriefBody) -> Result<ValidatedFields, ApiError> {
     let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
-    if category_label(&body.category).is_none() {
-        return Err(bad(
-            "Kategori Brief harus Desain grafis, Ilustrasi, atau Edit foto produk.",
-        ));
-    }
     let title = trim_required(&body.title, 150)
         .ok_or_else(|| bad("Judul Brief wajib diisi (maksimal 150 karakter)."))?;
     let description = trim_required(&body.description, 5000)
@@ -487,6 +473,7 @@ async fn post_brief(
     let brief_id = body.brief_id;
     let confirm = body.confirm;
     let fields = validate_fields(body)?;
+    let category_label = crate::category::require_active(&s.db, &fields.category).await?;
     if let Some(matched) = detect_ghostwriting_keyword(&fields) {
         return Err(BriefError(
             StatusCode::BAD_REQUEST,
@@ -538,9 +525,8 @@ async fn post_brief(
         if current_calls >= MAX_AI_CALLS_PER_BRIEF {
             (fallback_missing_items(&fields), true, current_calls)
         } else {
-            let cat_label = category_label(&fields.category).unwrap_or("Desain grafis");
             let prompt_input = json!({
-                "category": cat_label,
+                "category": category_label,
                 "title": fields.title,
                 "description": fields.description,
                 "budget": fields.budget,
@@ -1079,7 +1065,9 @@ async fn select_offer(
     .fetch_one(&mut *tx)
     .await?;
 
-    let mut scope = project::defaults::scope(&brief.category).ok_or_else(ApiError::internal)?;
+    let mut scope = project::defaults::scope(&mut *tx, &brief.category)
+        .await?
+        .ok_or_else(ApiError::internal)?;
     scope.deliverable = cap_chars(
         &format!(
             "{} — {}\n\nCatatan Penawaran: {}",
