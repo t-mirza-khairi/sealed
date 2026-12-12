@@ -500,6 +500,51 @@ export function classifyRevisionQuota(
   return { status: "ok", remaining, label: null };
 }
 
+export type ProjectCardView = {
+  primaryHref: string;
+  primaryLabel: string;
+  canCopyClientLink: boolean;
+  counterpart: string;
+  hint: string;
+  hintTone: "ai" | "attention" | "muted";
+  revisionLabel: string | null;
+  unpaidLabel: string | null;
+  progress: number;
+};
+
+/** Aturan tampilan kartu Proyek per Peran; Klien membuka client_link (ADR-0004). */
+export function deriveProjectCardView(
+  project: DashboardProjectItem,
+  role: Role,
+): ProjectCardView {
+  const isFreelancer = role === "freelancer";
+  const needsAttention = isFreelancer
+    ? project.needsFreelancerAction
+    : project.needsClientAction;
+  return {
+    primaryHref: isFreelancer ? `/projects/${project.id}` : project.clientLink,
+    primaryLabel: isFreelancer ? "Buka proyek" : "Buka link proyek",
+    canCopyClientLink: isFreelancer && Boolean(project.clientLink),
+    counterpart: isFreelancer ? project.clientName : `Oleh ${project.freelancerName}`,
+    hint: isFreelancer ? project.actionHintFreelancer : project.actionHintClient,
+    hintTone:
+      isFreelancer && project.aiSuggestion ? "ai" : needsAttention ? "attention" : "muted",
+    revisionLabel: classifyRevisionQuota(
+      project.revisionsUsed,
+      project.revisionQuota,
+      project.isUnlocked,
+    ).label,
+    unpaidLabel:
+      project.unpaidAmount > 0
+        ? `Tagihan belum lunas · ${formatRupiah(project.unpaidAmount)}`
+        : null,
+    progress:
+      project.totalMilestones > 0
+        ? Math.round((project.completedMilestones / project.totalMilestones) * 100)
+        : 0,
+  };
+}
+
 export function deriveActionQueue(
   projects: DashboardProjectItem[],
   briefTotal: number,

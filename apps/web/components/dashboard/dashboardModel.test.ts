@@ -6,8 +6,10 @@ import {
   classifyRevisionQuota,
   createProject,
   deriveActionQueue,
+  deriveProjectCardView,
   filterDashboardProjects,
   formatPercentId,
+  formatRupiah,
   getInitials,
   normalizeProjectToItem,
   summarizeDashboard,
@@ -476,4 +478,78 @@ test("CONTRACT_STATUS_META.sent uses pending-amber tokens with text label", () =
   assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-bg/);
   assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-text/);
   assert.match(CONTRACT_STATUS_META.sent.toneClass, /pending-amber-border/);
+});
+
+test("deriveProjectCardView sends Freelancer to /projects/{id} and allows copying the Klien link", () => {
+  const item = normalizeProjectToItem(makeApiProject());
+  const view = deriveProjectCardView(item, "freelancer");
+  assert.equal(view.primaryHref, "/projects/42");
+  assert.equal(view.primaryLabel, "Buka proyek");
+  assert.equal(view.canCopyClientLink, true);
+  assert.equal(view.counterpart, item.clientName);
+  assert.equal(view.hint, item.actionHintFreelancer);
+});
+
+test("deriveProjectCardView always sends Klien to client_link and never allows copying", () => {
+  const item = normalizeProjectToItem(makeApiProject());
+  const view = deriveProjectCardView(item, "client");
+  assert.equal(view.primaryHref, "/p/demo-kopi-senja-9f2a");
+  assert.equal(view.primaryLabel, "Buka link proyek");
+  assert.equal(view.canCopyClientLink, false);
+  assert.equal(view.counterpart, `Oleh ${item.freelancerName}`);
+  assert.equal(view.hint, item.actionHintClient);
+});
+
+test("deriveProjectCardView hides copy for Freelancer without client_link", () => {
+  const item = { ...normalizeProjectToItem(makeApiProject()), clientLink: "" };
+  assert.equal(deriveProjectCardView(item, "freelancer").canCopyClientLink, false);
+});
+
+test("deriveProjectCardView progress is 0 without Milestones and rounded otherwise", () => {
+  const base = normalizeProjectToItem(makeApiProject());
+  assert.equal(
+    deriveProjectCardView({ ...base, totalMilestones: 0, completedMilestones: 0 }, "client").progress,
+    0,
+  );
+  assert.equal(
+    deriveProjectCardView({ ...base, totalMilestones: 3, completedMilestones: 1 }, "client").progress,
+    33,
+  );
+});
+
+test("deriveProjectCardView uses the ai hint tone only for Freelancer with an AI suggestion", () => {
+  const base = normalizeProjectToItem(makeApiProject());
+  const withAi = {
+    ...base,
+    aiSuggestion: { outOfScopeCount: 1 } as NonNullable<typeof base.aiSuggestion>,
+    needsFreelancerAction: true,
+    needsClientAction: true,
+  };
+  assert.equal(deriveProjectCardView(withAi, "freelancer").hintTone, "ai");
+  assert.equal(deriveProjectCardView(withAi, "client").hintTone, "attention");
+  assert.equal(
+    deriveProjectCardView(
+      { ...base, aiSuggestion: null, needsFreelancerAction: false },
+      "freelancer",
+    ).hintTone,
+    "muted",
+  );
+});
+
+test("deriveProjectCardView Putaran badge follows classifyRevisionQuota", () => {
+  const base = normalizeProjectToItem(makeApiProject());
+  const view = deriveProjectCardView(
+    { ...base, revisionsUsed: 2, revisionQuota: 2, isUnlocked: false },
+    "freelancer",
+  );
+  assert.equal(view.revisionLabel, "Putaran habis");
+});
+
+test("deriveProjectCardView shows the unpaid Tagihan badge only when something is unpaid", () => {
+  const base = normalizeProjectToItem(makeApiProject());
+  assert.equal(deriveProjectCardView({ ...base, unpaidAmount: 0 }, "client").unpaidLabel, null);
+  assert.equal(
+    deriveProjectCardView({ ...base, unpaidAmount: 900000 }, "client").unpaidLabel,
+    `Tagihan belum lunas · ${formatRupiah(900000)}`,
+  );
 });

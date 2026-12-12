@@ -1,14 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Briefcase,
-  Check,
   ChevronRight,
-  Copy,
-  ExternalLink,
   FileCheck,
   FileText,
   FolderKanban,
@@ -32,10 +29,9 @@ import type { BriefPage } from "@/components/brief/briefModel";
 import { getBillingStageTone } from "@/components/stageAccent";
 import { AnimatedRupiah } from "./AnimatedRupiah";
 import { DashboardAnalyticsCharts } from "./DashboardAnalyticsCharts";
+import { ProjectCard } from "./ProjectCard";
 import {
-  CONTRACT_STATUS_META,
   DASHBOARD_COPY,
-  classifyRevisionQuota,
   createProject,
   deriveActionQueue,
   filterDashboardProjects,
@@ -55,7 +51,6 @@ import type {
   DashboardStatusFilter,
   Role,
 } from "./types";
-import { categoryLabel } from "../category/categoryModel";
 import { useCategories } from "../category/useCategories";
 import { CategoryCombobox } from "../category/CategoryCombobox";
 
@@ -125,8 +120,6 @@ export function DashboardShell({
   const [activeTab, setActiveTab] = useState<NavTab>(resolvedInitialTab);
   const [filter, setFilter] = useState<DashboardStatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [origin, setOrigin] = useState("");
-  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   // State modal Proyek Baru
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -145,10 +138,6 @@ export function DashboardShell({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setOrigin(window.location.origin);
-  }, []);
 
   // Shortcut ⌘K / Ctrl+K untuk pencarian proyek
   useEffect(() => {
@@ -190,25 +179,6 @@ export function DashboardShell({
   const aiFeaturedProject = isFreelancer
     ? projects.find((p) => p.aiSuggestion && p.aiSuggestion.outOfScopeCount > 0) ?? null
     : null;
-
-  const copyClientLink = useCallback(
-    async (projectId: number, clientLink: string) => {
-      const fullUrl =
-        origin && clientLink.startsWith("/") ? `${origin}${clientLink}` : clientLink;
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        try {
-          await navigator.clipboard.writeText(fullUrl);
-        } catch {
-          // Abaikan bila clipboard ditolak browser
-        }
-      }
-      setCopiedId(projectId);
-      window.setTimeout(() => {
-        setCopiedId((cur) => (cur === projectId ? null : cur));
-      }, 1800);
-    },
-    [origin],
-  );
 
   function openCreateModal() {
     setFormError(null);
@@ -480,138 +450,15 @@ export function DashboardShell({
             projectsError
           ) : visibleProjects.length > 0 ? (
             <div className="mt-3.5 divide-y divide-[#f0f0f3] border-t border-[#f0f0f3]">
-              {visibleProjects.map((project: DashboardProjectItem) => {
-                const meta = CONTRACT_STATUS_META[project.contractStatus];
-                const progress =
-                  project.totalMilestones > 0
-                    ? Math.round(
-                        (project.completedMilestones / project.totalMilestones) * 100,
-                      )
-                    : 0;
-                const hint = isFreelancer
-                  ? project.actionHintFreelancer
-                  : project.actionHintClient;
-                const needsAttention = isFreelancer
-                  ? project.needsFreelancerAction
-                  : project.needsClientAction;
-                const revisionState = classifyRevisionQuota(
-                  project.revisionsUsed,
-                  project.revisionQuota,
-                  project.isUnlocked,
-                );
-
-                return (
-                  <article key={project.id} className="py-4 last:pb-1.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs text-[#6e6e73]">
-                          {categoryLabel(categories, project.category)} ·{" "}
-                          {isFreelancer
-                            ? project.clientName
-                            : `Oleh ${project.freelancerName}`}
-                        </p>
-                        <h3 className="mt-0.5 text-sm font-semibold text-[#1d1d1f]">
-                          {project.name}
-                        </h3>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${meta.toneClass}`}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
-
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-                      <div className="flex flex-wrap items-center gap-2 text-[#6e6e73]">
-                        <span>{project.activeMilestoneLabel}</span>
-                        <span aria-hidden>·</span>
-                        <span>
-                          Putaran {project.revisionsUsed}/{project.revisionQuota}
-                        </span>
-                        {revisionState.label && (
-                          <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                            {revisionState.label}
-                          </span>
-                        )}
-                        {project.unpaidAmount > 0 && (
-                          <>
-                            <span aria-hidden>·</span>
-                            <span className="rounded-[4px] border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                              Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <span className="font-semibold text-[#1d1d1f]">
-                        {formatRupiah(project.price)}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-[2px] bg-[#d9e3e4]">
-                      <div
-                        className="h-full bg-[#158477]"
-                        style={{ width: `${progress}%` }}
-                      />
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                      <p
-                        className={`text-xs font-medium ${
-                          isFreelancer && project.aiSuggestion
-                            ? "text-[#11786c]"
-                            : needsAttention
-                            ? "text-pending-amber-text"
-                            : "text-[#6e6e73]"
-                        }`}
-                      >
-                        {hint}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isFreelancer ? (
-                          <Link
-                            href={`/projects/${project.id}`}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                          >
-                            <ExternalLink size={13} aria-hidden />
-                            Buka
-                          </Link>
-                        ) : (
-                          <Link
-                            href={project.clientLink}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#19514b] px-[13px] text-xs font-semibold text-white transition-colors hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                          >
-                            <ExternalLink size={13} aria-hidden />
-                            Buka link
-                          </Link>
-                        )}
-
-                        {isFreelancer && project.clientLink && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyClientLink(project.id, project.clientLink)
-                            }
-                            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
-                          >
-                            {copiedId === project.id ? (
-                              <>
-                                <Check size={13} className="text-[#3b6d11]" aria-hidden />
-                                Tersalin
-                              </>
-                            ) : (
-                              <>
-                                <Copy size={13} aria-hidden />
-                                Salin link
-                              </>
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {visibleProjects.map((project: DashboardProjectItem) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  role={user.role}
+                  categories={categories}
+                  variant="row"
+                />
+              ))}
             </div>
           ) : (
             <div className="mt-4 rounded-xl border border-dashed border-[#d2d2d7] bg-[#fbfbfd] p-8 text-center">
@@ -1188,140 +1035,15 @@ export function DashboardShell({
                     projectsError
                   ) : visibleProjects.length > 0 ? (
                     <div className="grid gap-4 md:grid-cols-2">
-                      {visibleProjects.map((project: DashboardProjectItem) => {
-                        const meta = CONTRACT_STATUS_META[project.contractStatus];
-                        const progress =
-                          project.totalMilestones > 0
-                            ? Math.round(
-                                (project.completedMilestones / project.totalMilestones) * 100,
-                              )
-                            : 0;
-                        const hint = isFreelancer
-                          ? project.actionHintFreelancer
-                          : project.actionHintClient;
-                        const needsAttention = isFreelancer
-                          ? project.needsFreelancerAction
-                          : project.needsClientAction;
-                        const revisionState = classifyRevisionQuota(
-                          project.revisionsUsed,
-                          project.revisionQuota,
-                          project.isUnlocked,
-                        );
-
-                        return (
-                          <article
-                            key={project.id}
-                            className="dashboard-projects-card flex flex-col justify-between rounded-2xl border border-[#e5e5ea] bg-white"
-                          >
-                            <div className="dashboard-projects-card-top">
-                              <div className="flex items-start justify-between gap-3">
-                                <div>
-                                  <p className="text-xs text-[#6e6e73]">
-                                    {categoryLabel(categories, project.category)} ·{" "}
-                                    {isFreelancer
-                                      ? project.clientName
-                                      : `Oleh ${project.freelancerName}`}
-                                  </p>
-                                  <h2 className="mt-1 text-base font-semibold text-[#1d1d1f]">
-                                    {project.name}
-                                  </h2>
-                                </div>
-                                <span
-                                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
-                                >
-                                  {meta.label}
-                                </span>
-                              </div>
-
-                              <div className="mt-4 space-y-1.5">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="text-[#6e6e73]">
-                                    {project.activeMilestoneLabel} · Putaran {project.revisionsUsed}/
-                                    {project.revisionQuota}
-                                  </span>
-                                  <span className="font-semibold tabular-nums text-[#1d1d1f]">
-                                    {formatRupiah(project.price)}
-                                  </span>
-                                </div>
-                                {(revisionState.label || project.unpaidAmount > 0) && (
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {revisionState.label && (
-                                      <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text">
-                                        {revisionState.label}
-                                      </span>
-                                    )}
-                                    {project.unpaidAmount > 0 && (
-                                      <span className="rounded-full border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text tabular-nums">
-                                        Tagihan belum lunas · {formatRupiah(project.unpaidAmount)}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                                <div className="dashboard-projects-progress-track h-[3px] w-full overflow-hidden rounded-full">
-                                  <div
-                                    className="dashboard-projects-progress-fill h-full rounded-full"
-                                    style={{ width: `${progress}%` }}
-                                  />
-                                </div>
-                              </div>
-
-                              <p
-                                className={`mt-3 text-xs font-medium ${
-                                  isFreelancer && project.aiSuggestion
-                                    ? "text-[#11786c]"
-                                    : needsAttention
-                                    ? "text-pending-amber-text"
-                                    : "text-[#6e6e73]"
-                                }`}
-                              >
-                                {hint}
-                              </p>
-                            </div>
-
-                            <div className="dashboard-projects-card-foot flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f3]">
-                              {isFreelancer ? (
-                                <Link
-                                  href={`/projects/${project.id}`}
-                                  className="dashboard-projects-btn-primary inline-flex h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
-                                >
-                                  <ExternalLink size={13} aria-hidden />
-                                  Buka proyek
-                                </Link>
-                              ) : (
-                                <Link
-                                  href={project.clientLink}
-                                  className="dashboard-projects-btn-primary inline-flex h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
-                                >
-                                  <ExternalLink size={13} aria-hidden />
-                                  Buka link proyek
-                                </Link>
-                              )}
-
-                              {isFreelancer && project.clientLink && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void copyClientLink(project.id, project.clientLink)
-                                  }
-                                  className="dashboard-projects-btn-secondary inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium transition-colors"
-                                >
-                                  {copiedId === project.id ? (
-                                    <>
-                                      <Check size={13} className="text-[#3b6d11]" aria-hidden />
-                                      Tersalin
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy size={13} aria-hidden />
-                                      Salin link Klien
-                                    </>
-                                  )}
-                                </button>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
+                      {visibleProjects.map((project: DashboardProjectItem) => (
+                        <ProjectCard
+                          key={project.id}
+                          project={project}
+                          role={user.role}
+                          categories={categories}
+                          variant="card"
+                        />
+                      ))}
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center">
