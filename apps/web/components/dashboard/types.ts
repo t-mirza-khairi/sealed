@@ -152,6 +152,8 @@ export type DashboardBriefItem = {
   category: Category;
   city: string;
   budget: number;
+  /** Tenggat ISO (YYYY-MM-DD) untuk chip sisa waktu di kartu. */
+  deadline: string;
   deadlineLabel: string;
   offerCount: number;
   clientName: string;

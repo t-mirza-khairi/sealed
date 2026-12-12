@@ -311,6 +311,19 @@ export function formatDeadlineDistance(deadlineIso: string, today: Date): string
   return "Tanggal sudah lewat";
 }
 
+export type BriefDeadlineChip = { label: string; tone: "normal" | "soon" | "past" };
+
+/** Sisa waktu menuju Tenggat untuk chip kartu Papan Brief; tiga hari terakhir ditandai `soon`. */
+export function briefDeadlineChip(deadlineIso: string, today: Date): BriefDeadlineChip | null {
+  if (!isValidIsoDate(deadlineIso)) return null;
+  const days = daysUntil(deadlineIso, today);
+  if (days < 0) return { label: "Tenggat lewat", tone: "past" };
+  if (days === 0) return { label: "Hari ini", tone: "soon" };
+  if (days === 1) return { label: "Besok", tone: "soon" };
+  const label = days >= 14 ? `${Math.floor(days / 7)} minggu lagi` : `${days} hari lagi`;
+  return { label, tone: days <= 3 ? "soon" : "normal" };
+}
+
 export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefItem {
   if (raw.status === "draft") {
     throw new Error("Brief berstatus draft tidak boleh ditampilkan di Papan Brief.");
@@ -321,6 +334,7 @@ export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefIt
     category: raw.category,
     city: raw.city,
     budget: raw.budget,
+    deadline: raw.deadline,
     deadlineLabel: formatBriefDeadlineLabel(raw.deadline),
     offerCount: typeof raw.offer_count === "number" ? raw.offer_count : 0,
     clientName: raw.client_name,

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
+  briefDeadlineChip,
   buildBriefsBoardUrl,
   checkReferenceImageFile,
   parseBriefPage,
@@ -298,4 +299,23 @@ test("checkReferenceImageFile accepts PNG/JPG up to 20 MB and at most 3 images",
     checkReferenceImageFile({ name: "besar.png", size: 20 * 1024 * 1024 + 1 }, 0) ?? "",
     /20 MB/,
   );
+});
+
+test("briefDeadlineChip shows remaining time and flags close or past deadlines", () => {
+  const today = new Date(2026, 11, 12);
+  assert.deepEqual(briefDeadlineChip("2026-12-26", today), { label: "2 minggu lagi", tone: "normal" });
+  assert.deepEqual(briefDeadlineChip("2026-12-20", today), { label: "8 hari lagi", tone: "normal" });
+  assert.deepEqual(briefDeadlineChip("2026-12-15", today), { label: "3 hari lagi", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-13", today), { label: "Besok", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-12", today), { label: "Hari ini", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-01", today), { label: "Tenggat lewat", tone: "past" });
+  assert.equal(briefDeadlineChip("bukan-tanggal", today), null);
+});
+
+test("normalizeBriefApiToItem keeps the raw deadline for the card chip", () => {
+  const item = normalizeBriefApiToItem({
+    id: 1, title: "Logo", category: "graphic_design", city: "Malang", budget: 1, deadline: "2026-12-26",
+    status: "open", client_name: "Rina",
+  } as Parameters<typeof normalizeBriefApiToItem>[0]);
+  assert.equal(item.deadline, "2026-12-26");
 });
