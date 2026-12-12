@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE briefs SET deleted_at = now(), updated_at = now()\n         WHERE id = $1 AND client_id = $2 AND status = 'open' AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bbe70eb8794c64e4b67f05d2a553a89f7f23a342f3e5cbe61d8f010a3c876189"
+}

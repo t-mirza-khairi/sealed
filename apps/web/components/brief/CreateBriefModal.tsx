@@ -18,6 +18,7 @@ import {
   normalizeBriefApiToItem,
   validateBriefInput,
   type BriefApiResponse,
+  type BriefDetailApiResponse,
   type BriefFormField,
   type BriefImageApi,
   type ScopeMissingItemKey,
@@ -27,7 +28,10 @@ import { CategoryCombobox } from "../category/CategoryCombobox";
 type CreateBriefModalProps = {
   open: boolean;
   onClose: () => void;
-  onCreated: (item: DashboardBriefItem) => void;
+  onCreated?: (item: DashboardBriefItem) => void;
+  /** Mode ubah: form terisi dari Brief `open` ini dan disimpan lewat PATCH. */
+  editing?: BriefDetailApiResponse;
+  onUpdated?: () => void;
 };
 
 const LABEL_CLASS = "block text-[13px] font-medium text-[#1d1d1f]";
@@ -42,33 +46,35 @@ export function CreateBriefModal({
   open,
   onClose,
   onCreated,
+  editing,
+  onUpdated,
 }: CreateBriefModalProps) {
   const router = useRouter();
   const titleInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
   const [categories, addCategory] = useCategories();
-  const [category, setCategory] = useState<Category>("");
+  const [category, setCategory] = useState<Category>(editing?.category ?? "");
   // Panel "Tambah Kategori": input nama Kategori baru, hanya untuk Klien.
   const [otherOpen, setOtherOpen] = useState(false);
   const [newCategoryLabel, setNewCategoryLabel] = useState("");
   const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const selectedCategory = otherOpen ? "" : category || categories[0]?.slug || "";
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [budget, setBudget] = useState("1500000");
-  const [deadline, setDeadline] = useState("");
-  const [city, setCity] = useState("");
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [budget, setBudget] = useState(editing ? String(editing.budget) : "1500000");
+  const [deadline, setDeadline] = useState(editing?.deadline ?? "");
+  const [city, setCity] = useState(editing?.city ?? "");
   // Re-read on focus so the Tenggat readout does not go stale while the form stays open.
   const [now, setNow] = useState(() => new Date());
 
-  const [images, setImages] = useState<BriefImageApi[]>([]);
+  const [images, setImages] = useState<BriefImageApi[]>(editing?.images ?? []);
   const [uploadingImages, setUploadingImages] = useState(0);
   const [imageError, setImageError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   // Slot terpakai (gambar terpasang + sedang diunggah), dibaca langsung agar pilihan file beruntun tidak melewati batas.
-  const imageSlotsRef = useRef(0);
+  const imageSlotsRef = useRef(editing?.images?.length ?? 0);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [missingItems, setMissingItems] = useState<ScopeMissingItemKey[]>([]);
@@ -207,15 +213,19 @@ export function CreateBriefModal({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/briefs", {
-        method: "POST",
+      const image_ids = images.map((img) => img.id);
+      const payload = editing
+        ? { ...validation.payload, image_ids }
+        : {
+            ...(draftId !== null ? { brief_id: draftId } : {}),
+            ...validation.payload,
+            image_ids,
+            confirm,
+          };
+      const res = await fetch(editing ? `/api/briefs/${editing.id}` : "/api/briefs", {
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(draftId !== null ? { brief_id: draftId } : {}),
-          ...validation.payload,
-          image_ids: images.map((img) => img.id),
-          confirm,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.status === 401) {
@@ -238,6 +248,12 @@ export function CreateBriefModal({
         return;
       }
 
+      if (editing) {
+        onUpdated?.();
+        onClose();
+        return;
+      }
+
       if (res.status === 200 && body.status === "draft") {
         setDraftId(body.id);
         setMissingItems(body.missing_items ?? []);
@@ -245,7 +261,7 @@ export function CreateBriefModal({
         return;
       }
 
-      onCreated(normalizeBriefApiToItem(body));
+      onCreated?.(normalizeBriefApiToItem(body));
       resetForm();
       onClose();
     } catch {
@@ -281,10 +297,12 @@ export function CreateBriefModal({
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#d5bca3] bg-[#fcf9f5] px-6 py-5">
           <div className="min-w-0">
             <h2 id="brief-create-title" className="text-xl font-semibold tracking-tight text-[#1d1d1f]">
-              Posting Brief
+              {editing ? "Ubah Brief" : "Posting Brief"}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-[#48484d]">
-              Brief diperiksa otomatis dari indikasi joki dan kelengkapan butir Kontrak.
+              {editing
+                ? "Isi baru diperiksa ulang dari indikasi joki dan kelengkapan butir Kontrak. Penawaran yang sudah masuk tetap tersimpan."
+                : "Brief diperiksa otomatis dari indikasi joki dan kelengkapan butir Kontrak."}
             </p>
           </div>
           <button
@@ -632,6 +650,8 @@ export function CreateBriefModal({
             >
               {submitting
                 ? "Memeriksa Brief..."
+                : editing
+                ? "Periksa & simpan"
                 : hasChecklist
                 ? "Periksa ulang & posting"
                 : "Periksa & posting"}

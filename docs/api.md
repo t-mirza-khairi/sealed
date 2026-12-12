@@ -377,18 +377,43 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 
 ### `GET /api/briefs?category=&city=&page=`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Brief yang sudah dihapus tidak pernah muncul. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
 - `category`: filter slug Kategori persis.
 - `city`: filter kota (pencarian substring case-insensitive).
 - `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
 
 ### `GET /api/briefs/{id}`
 
-Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft` dibalas `404`.
+Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft` atau yang sudah dihapus dibalas `404`.
 - `offers` hanya berisi daftar seluruh Penawaran bila pengguna adalah Klien pemilik Brief; bagi pengguna lain `offers` selalu kosong (`[]`).
 - Bagi Freelancer, `my_offer` berisi Penawarannya sendiri bila sudah mengajukan.
 - `client_link` hanya terisi bagi pemilik Brief setelah proyek terbentuk.
 - `images` berisi semua gambar referensi Brief untuk siapa pun yang membuka detail.
+
+### `PATCH /api/briefs/{id}`
+
+Hanya Klien pemilik Brief (Freelancer `403`, Klien lain atau Brief terhapus `404`). Mengganti isi Brief berstatus `open`; Brief `draft` (lengkapi lewat `POST /api/briefs` dengan `brief_id`) dan `closed` dibalas `409`. Body sama seperti `POST /api/briefs` tanpa `brief_id` dan `confirm`; semua isian wajib dikirim.
+
+```json
+{
+  "category": "graphic_design",
+  "title": "Logo baru Kopi Senja",
+  "description": "Logo kedai kopi dengan unsur biji kopi, format PNG dan SVG.",
+  "budget": 1500000,
+  "deadline": "2026-12-20",
+  "city": "Malang",
+  "image_ids": [31]
+}
+```
+
+- Isi baru melewati pemeriksaan yang sama dengan posting: filter kata joki tanpa AI, lalu `LlmClient` dengan jalur cadangan. Batas 5 panggilan AI dihitung bersama posting; setelah habis, pemeriksaan memakai jalur cadangan (`fallback: true`).
+- Kata joki atau joki menurut AI dibalas `400` dengan alasan, dan isi Brief tidak berubah.
+- Berhasil: `200` `BriefView`. Status tetap `open` walau `missing_items` tidak kosong (checklist tampil di detail Brief). Penawaran yang sudah masuk tetap tersimpan.
+- `image_ids` mengikuti aturan posting: tidak dikirim = gambar dipertahankan, `[]` = semua gambar dilepas.
+
+### `DELETE /api/briefs/{id}`
+
+Hanya Klien pemilik Brief (Freelancer `403`, Klien lain `404`). Soft delete: mengisi `deleted_at` dan membalas `204` tanpa body. Baris Brief, Penawaran, dan gambar referensinya tetap tersimpan, dan tidak ada endpoint untuk memulihkannya. Setelah dihapus, Brief hilang dari `GET /api/briefs`, dan `GET /api/briefs/{id}`, `PATCH`, `DELETE`, buat Penawaran, serta pilih Penawaran dibalas `404`. Hanya Brief `open` yang bisa dihapus; `draft` dan `closed` dibalas `409`.
 
 ### `POST /api/briefs/{id}/offers`
 

@@ -7,10 +7,13 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  Pencil,
   RefreshCw,
   Send,
   Sparkles,
+  Trash2,
 } from "lucide-react";
+import { CreateBriefModal } from "./CreateBriefModal";
 import {
   extractApiErrorMessage,
   formatRupiah,
@@ -94,6 +97,13 @@ export function BriefDetailWorkspace({
 
   const [selectingOfferId, setSelectingOfferId] = useState<number | null>(null);
   const [selectError, setSelectError] = useState<string | null>(null);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
+  const canManage = !isFreelancer && brief.is_owner && brief.status === "open";
 
   async function reloadBriefDetail() {
     try {
@@ -218,6 +228,32 @@ export function BriefDetailWorkspace({
       setSelectError("Gagal terhubung ke server API.");
     } finally {
       setSelectingOfferId(null);
+    }
+  }
+
+  async function handleDeleteBrief() {
+    if (deleting) return;
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/briefs/${brief.id}`, { method: "DELETE" });
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      // 404: Brief sudah terhapus (misalnya dari tab lain), jadi tetap kembali ke Papan Brief.
+      if (!res.ok && res.status !== 404) {
+        const body = await res.json().catch(() => null);
+        if (res.status === 409) await reloadBriefDetail();
+        setDeleteError(extractApiErrorMessage(body, "Gagal menghapus Brief."));
+        return;
+      }
+      router.push("/dashboard?tab=briefs");
+      router.refresh();
+    } catch {
+      setDeleteError("Gagal terhubung ke server API.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -504,8 +540,41 @@ export function BriefDetailWorkspace({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium text-[#48484d]">{categoryLabel}</span>
           </div>
-          {statusPill}
+          <div className="flex flex-wrap items-center gap-2">
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditNotice(null);
+                    setEditOpen(true);
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d2d2d7] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                >
+                  <Pencil size={13} aria-hidden />
+                  Ubah Brief
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteError(null);
+                    setConfirmDelete(true);
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#b91c1c]/30 bg-white px-3 text-xs font-medium text-[#b91c1c] hover:bg-[#fef2f2] focus-visible:outline-2 focus-visible:outline-[#b91c1c]"
+                >
+                  <Trash2 size={13} aria-hidden />
+                  Hapus Brief
+                </button>
+              </>
+            )}
+            {statusPill}
+          </div>
         </div>
+        {editNotice && (
+          <p role="status" className="border-b border-[#e5e5ea] bg-[#eef6e7] px-6 py-2 text-xs font-medium text-[#27500a]">
+            {editNotice}
+          </p>
+        )}
         <div className="brief-dossier-root">
           <div className="brief-dossier-head">
             <h1 className="brief-dossier-title">{brief.title}</h1>
@@ -558,6 +627,69 @@ export function BriefDetailWorkspace({
       {freelancerSection}
       {ownerOffersSection}
       {nonOwnerNote}
+      {editOpen && (
+        <CreateBriefModal
+          open
+          editing={brief}
+          onClose={() => setEditOpen(false)}
+          onUpdated={() => {
+            setEditNotice("Brief berhasil diubah.");
+            void reloadBriefDetail();
+          }}
+        />
+      )}
+      {confirmDelete && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="brief-delete-title"
+          aria-describedby="brief-delete-body"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1d1f]/65 p-4 backdrop-blur-xs"
+          onClick={() => !deleting && setConfirmDelete(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !deleting) setConfirmDelete(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#d2d2d7] bg-white p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="brief-delete-title" className="text-lg font-semibold text-[#1d1d1f]">
+              Hapus Brief ini?
+            </h2>
+            <p id="brief-delete-body" className="mt-2 text-sm leading-relaxed text-[#48484d]">
+              Brief &ldquo;{brief.title}&rdquo; hilang dari Papan Brief dan tidak bisa menerima atau dipilih Penawarannya lagi.
+              {brief.offer_count > 0 && ` ${brief.offer_count} Penawaran yang sudah masuk ikut tidak bisa dipilih.`}
+            </p>
+            {deleteError && (
+              <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-[#b91c1c]/30 bg-[#fef2f2] px-3 py-2 text-xs font-medium text-[#b91c1c]">
+                <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden />
+                <span>{deleteError}</span>
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+                className="inline-flex h-11 cursor-pointer items-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDeleteBrief()}
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#b91c1c] px-5 text-sm font-semibold text-white hover:bg-[#991b1b] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Trash2 size={15} aria-hidden />
+                {deleting ? "Menghapus..." : "Hapus Brief"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
