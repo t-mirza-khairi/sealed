@@ -13,7 +13,9 @@ import {
   Receipt,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import type { CurrentUser } from "@/components/dashboard/types";
 import { EvidenceWorkspace } from "@/components/evidence/EvidenceWorkspace";
 import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
@@ -42,6 +44,7 @@ type ClientProjectShellProps = {
   token: string;
   initialProject: ClientProjectView;
   initialTab?: string;
+  sessionUser?: CurrentUser | null;
 };
 
 const SCOPE_LABELS: Array<{ key: keyof ContractScope; label: string }> = [
@@ -71,7 +74,9 @@ export function ClientProjectShell({
   token,
   initialProject,
   initialTab,
+  sessionUser,
 }: ClientProjectShellProps) {
+  const accessBadge = sessionUser ? "Akun Klien" : "Tanpa Login";
   const [categories] = useCategories();
   const router = useRouter();
   const [project, setProject] = useState<ClientProjectView>(initialProject);
@@ -215,7 +220,7 @@ export function ClientProjectShell({
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Logo className="text-base text-[#1d1d1f]" />
           <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
-            Tanpa Login
+            {accessBadge}
           </span>
         </div>
 
@@ -268,7 +273,7 @@ export function ClientProjectShell({
           <div className="flex items-center justify-between gap-2">
             <Logo className="text-lg text-[#1d1d1f]" />
             <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
-              Tanpa Login
+              {accessBadge}
             </span>
           </div>
 
@@ -355,7 +360,16 @@ export function ClientProjectShell({
             <Link2 size={14} className="shrink-0 text-[#6e6e73]" aria-hidden />
             <span className="truncate">Link proyek privat · {project.client_name}</span>
           </p>
-          <p className="text-xs text-[#6e6e73]">{BILLING_COPY.privateLinkFooter}</p>
+          {sessionUser ? (
+            <Link
+              href="/dashboard"
+              className="text-xs text-[#11786c] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+            >
+              Masuk sebagai {sessionUser.full_name || sessionUser.email} · Kembali ke dashboard
+            </Link>
+          ) : (
+            <p className="text-xs text-[#6e6e73]">{BILLING_COPY.privateLinkFooter}</p>
+          )}
         </div>
       </aside>
 
