@@ -219,7 +219,8 @@ export function ClientProjectShell({
       <header className="border-b border-[#e5e5ea] bg-white lg:hidden print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <Logo className="text-base text-[#1d1d1f]" />
-          <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#11786c]">
+            {sessionUser ? <ShieldCheck size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}
             {accessBadge}
           </span>
         </div>
@@ -272,7 +273,8 @@ export function ClientProjectShell({
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <Logo className="text-lg text-[#1d1d1f]" />
-            <span className="rounded-full border border-[#4ad0be] bg-white px-2.5 py-0.5 text-xs font-medium text-[#11786c]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#11786c]">
+              {sessionUser ? <ShieldCheck size={14} aria-hidden /> : <Link2 size={14} aria-hidden />}
               {accessBadge}
             </span>
           </div>
@@ -417,16 +419,10 @@ export function ClientProjectShell({
                   </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                    project.contract.status === "approved"
-                      ? "bg-verified-green-bg text-verified-green-text"
-                      : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 text-sm font-semibold ${project.contract.status === "approved" ? "text-verified-green-text" : "text-pending-amber-text"}`}
                 >
-                  {project.contract.status === "approved" && <Lock size={12} aria-hidden />}
-                  {project.contract.status === "approved"
-                    ? CONTRACT_APPROVAL_COPY.lockedBadge
-                    : "Menunggu persetujuan"}
+                  {project.contract.status === "approved" ? <Lock size={14} aria-hidden /> : <PenLine size={14} aria-hidden />}
+                  {project.contract.status === "approved" ? CONTRACT_APPROVAL_COPY.lockedBadge : "Menunggu persetujuan"}
                 </span>
               </div>
 
@@ -524,15 +520,16 @@ export function ClientProjectShell({
                 {project.contract.status === "sent" && (
                   <form
                     onSubmit={handleApproveContract}
-                    className="rounded-xl lg:col-start-2 border border-[#4ad0be] bg-[#f6fcfb] p-5"
+                    className="rounded-xl lg:col-start-2 border border-[#5485bb] bg-[#eff5fc] p-5"
                   >
                     <label
                       htmlFor="client-contract-approve-name"
-                      className="block text-sm font-semibold text-[#1d1d1f]"
+                      className="flex items-center gap-2 text-sm font-semibold text-[#0051a8]"
                     >
+                      <ShieldCheck size={16} aria-hidden className="shrink-0" />
                       {CONTRACT_APPROVAL_COPY.fieldLabel}
                     </label>
-                    <p className="mt-1 text-xs leading-relaxed text-[#6e6e73]">
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#3d4a5c]">
                       {CONTRACT_APPROVAL_COPY.lockNotice}
                     </p>
 
@@ -549,12 +546,12 @@ export function ClientProjectShell({
                           if (contractError) setContractError(null);
                         }}
                         placeholder={`Contoh: ${project.client_name}`}
-                        className="h-11 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                        className="h-11 flex-1 rounded-lg border border-[#8cb1d8] bg-white px-3.5 text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none focus-visible:border-[#0051a8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0051a8]"
                       />
                       <button
                         type="submit"
                         disabled={!approvalName.trim() || approving}
-                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#0051a8] bg-[#0051a8] px-5 text-sm font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#00448d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:border-[#8cb1d8] disabled:bg-white disabled:text-[#0051a8]"
                       >
                         <ShieldCheck size={16} aria-hidden />
                         {approving
