@@ -389,15 +389,15 @@ export function ClientProjectShell({
 
           {activeTab === "kontrak" && (
             <section
-              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.contract.accentBorderClass}`}
+              className="overflow-hidden rounded-2xl border border-[#c4cfe2] bg-white"
             >
               <div
-                className={`flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] px-6 py-4 ${STAGE_ACCENTS.contract.headerTintClass}`}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e5ea] bg-white px-6 py-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STAGE_ACCENTS.contract.badgeClass}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#0051a8] px-2.5 py-0.5 text-[11px] font-medium text-white"
                     >
                       <PenLine size={12} aria-hidden />
                       {STAGE_ACCENTS.contract.label}
@@ -453,20 +453,20 @@ export function ClientProjectShell({
                 )}
 
                 {/* Ringkasan Harga, Kuota Putaran, Putaran Tambahan */}
-                <div className="grid gap-3 sm:grid-cols-3 lg:col-start-2 lg:grid-cols-1 lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-[#e5e5ea] lg:bg-[#fbfbfd]">
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                <div className="grid gap-3 sm:grid-cols-3 lg:col-start-2 lg:grid-cols-1 lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-[#e5e5ea] lg:bg-[#f6f9fe]">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Kontrak</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f] lg:mt-0 lg:text-[15px]">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#0051a8] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.price)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Kuota Putaran</p>
-                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f] lg:mt-0 lg:text-[15px]">
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#11786c] lg:mt-0 lg:text-[15px]">
                       {project.contract.revision_quota} Putaran
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Putaran tambahan</p>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.extra_revision_price)}
@@ -489,7 +489,7 @@ export function ClientProjectShell({
                         <span className="font-medium text-[#1d1d1f]">
                           {idx + 1}. {plan.title}
                         </span>
-                        <span className="font-mono tabular-nums text-[#48484d]">
+                        <span className="font-mono tabular-nums text-[#0051a8]">
                           {plan.percent}%
                         </span>
                       </li>
@@ -505,8 +505,16 @@ export function ClientProjectShell({
                       className="space-y-1 rounded-xl border border-[#e5e5ea] bg-white p-4"
                     >
                       <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
-                      <dd className="whitespace-pre-line text-sm leading-relaxed text-[#1d1d1f]">
-                        {project.contract.scope[item.key]}
+                      <dd className="max-w-[68ch] space-y-[0.85em] whitespace-pre-line text-[15px] leading-[1.7] text-[#1d1d1f]">
+                        {(project.contract.scope[item.key] ?? "").split(/\n{2,}/).map((para, i) => {
+                          // Paragraf "Label: isi" ditebalkan labelnya agar teks panjang mudah dipindai.
+                          const m = para.match(/^([^:\n]{2,40}):\s*([\s\S]*)$/);
+                          return (
+                            <p key={i}>
+                              {m ? (<><strong className="font-semibold">{m[1]}:</strong> {m[2]}</>) : para}
+                            </p>
+                          );
+                        })}
                       </dd>
                     </div>
                   ))}
@@ -516,7 +524,7 @@ export function ClientProjectShell({
                 {project.contract.status === "sent" && (
                   <form
                     onSubmit={handleApproveContract}
-                    className="rounded-xl lg:col-start-2 border border-[#4ad0be] bg-[#fbfbfd] p-5"
+                    className="rounded-xl lg:col-start-2 border border-[#4ad0be] bg-[#f6fcfb] p-5"
                   >
                     <label
                       htmlFor="client-contract-approve-name"
