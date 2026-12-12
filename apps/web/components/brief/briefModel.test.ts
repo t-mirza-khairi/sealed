@@ -4,6 +4,7 @@ import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
   buildBriefsBoardUrl,
+  checkReferenceImageFile,
   parseBriefPage,
   briefPageNumbers,
   formatBudgetPreview,
@@ -258,4 +259,43 @@ test("validateBriefInput rejects a Tenggat before today but accepts today", () =
   assert.equal(past.ok, false);
   if (!past.ok) assert.equal(past.fieldErrors.deadline, "Tenggat tidak boleh sebelum hari ini.");
   assert.equal(validateBriefInput({ ...base, deadline: "2026-12-11" }, today).ok, true);
+});
+
+test("normalizeBriefApiToItem carries the reference thumbnail, or null without images", () => {
+  const base = {
+    id: 7,
+    category: "graphic_design" as const,
+    title: "Logo",
+    description: "x",
+    budget: 1,
+    deadline: "2026-12-20",
+    city: "Malang",
+    status: "open" as const,
+    missing_items: [],
+    client_name: "Rina",
+  };
+  assert.equal(normalizeBriefApiToItem(base).thumbnailUrl, null);
+  assert.equal(
+    normalizeBriefApiToItem({ ...base, thumbnail_url: "https://s3/thumb.jpg" }).thumbnailUrl,
+    "https://s3/thumb.jpg",
+  );
+  assert.equal(
+    normalizeBriefApiToItem({
+      ...base,
+      images: [{ id: 1, url: "https://s3/a.png", thumbnail_url: "https://s3/a-thumb.jpg" }],
+    }).thumbnailUrl,
+    "https://s3/a-thumb.jpg",
+  );
+});
+
+test("checkReferenceImageFile accepts PNG/JPG up to 20 MB and at most 3 images", () => {
+  assert.equal(checkReferenceImageFile({ name: "logo-lama.PNG", size: 10 }, 0), null);
+  assert.equal(checkReferenceImageFile({ name: "foto.jpeg", size: 10 }, 2), null);
+  assert.match(checkReferenceImageFile({ name: "foto.jpg", size: 10 }, 3) ?? "", /paling banyak 3/);
+  assert.match(checkReferenceImageFile({ name: "moodboard.pdf", size: 10 }, 0) ?? "", /PNG atau JPG/);
+  assert.match(checkReferenceImageFile({ name: "kosong.png", size: 0 }, 0) ?? "", /kosong/);
+  assert.match(
+    checkReferenceImageFile({ name: "besar.png", size: 20 * 1024 * 1024 + 1 }, 0) ?? "",
+    /20 MB/,
+  );
 });

@@ -513,6 +513,23 @@ export function BriefDetailWorkspace({
             <h2 className="brief-dossier-desc-label">Deskripsi kebutuhan</h2>
             <p className="brief-dossier-desc-body">{brief.description}</p>
           </div>
+          {brief.images && brief.images.length > 0 && (
+            <div className="brief-dossier-desc">
+              <h2 className="brief-dossier-desc-label">Gambar referensi ({brief.images.length})</h2>
+              <div className="brief-gallery">
+                {brief.images.map((img, idx) => (
+                  <a key={img.id} href={img.url} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage */}
+                    <img
+                      src={img.thumbnail_url}
+                      alt={`Gambar referensi ${idx + 1} untuk ${brief.title}`}
+                      loading="lazy"
+                    />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           {missingChecklist}
         </div>
       </article>

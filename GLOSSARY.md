@@ -22,6 +22,10 @@ _Avoid_: role, tipe akun, mode
 Kebutuhan pekerjaan yang diposting Klien di Papan agar Freelancer bisa menawar. Brief tertutup begitu Klien memilih satu Penawaran.
 _Avoid_: lowongan, job, request
 
+**Gambar referensi**:
+Gambar contoh (logo lama, moodboard, foto produk) yang dilampirkan Klien pada Brief, paling banyak 3. Terlihat oleh semua Freelancer di Papan Brief dan tidak diperiksa AI.
+_Avoid_: lampiran, attachment, foto Brief
+
 **Kategori**:
 Jenis pekerjaan kreatif yang dipilih di Brief, profil Freelancer, dan Proyek, dan menentukan isi default butir scope Kontrak. Kategori bisa ditambah pengguna dan hanya dinonaktifkan, tidak dihapus.
 _Avoid_: jenis jasa, tag, layanan
