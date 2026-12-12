@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, client_id, category, title, description, deadline, status\n         FROM briefs\n         WHERE id = $1 AND status <> 'draft'\n         FOR UPDATE",
+  "query": "SELECT id, client_id, category, title, description, deadline, status\n         FROM briefs\n         WHERE id = $1 AND status <> 'draft' AND deleted_at IS NULL\n         FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -54,5 +54,5 @@
       false
     ]
   },
-  "hash": "dc4f102a1e85671eed6a5df3a8fe22db5cc72965f521843d1c901d3633aa560c"
+  "hash": "134e4c12b1e9fe6ff0fa179f3279e881f30a963877bad39e250ce32b48090896"
 }

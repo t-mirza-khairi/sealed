@@ -331,6 +331,45 @@ paths:
               schema: { $ref: "#/components/schemas/BriefDetailView" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Papan Brief]
+      summary: Ubah Brief `open` milik Klien (diperiksa ulang seperti posting)
+      description: >-
+        Isi baru melewati filter kata joki dan pemeriksaan AI (dengan jalur cadangan; batas 5 panggilan
+        per Brief dihitung bersama posting). Ditolak `400` tanpa mengubah isi Brief. Status tetap `open`
+        dan Penawaran yang sudah masuk tetap tersimpan. Brief `draft` atau `closed` dibalas `409`;
+        Brief milik Klien lain atau yang sudah dihapus dibalas `404`.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateBriefBody" }
+      responses:
+        "200":
+          description: Brief diubah
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BriefView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Papan Brief]
+      summary: Hapus Brief `open` milik Klien (soft delete)
+      description: >-
+        Mengisi `deleted_at`; baris Brief dan Penawarannya tetap tersimpan. Setelahnya Brief hilang dari
+        daftar dan dibalas `404` di detail, ubah, hapus, buat Penawaran, dan pilih Penawaran. Brief `draft`
+        atau `closed` dibalas `409`.
+      security: [{ session: [] }]
+      responses:
+        "204": { description: Brief terhapus }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api/briefs/{id}/offers:
     parameters:
@@ -1651,6 +1690,24 @@ components:
           description: >-
             Id gambar referensi dari `POST /api/briefs/images`, urutan = urutan tampil. Tidak dikirim:
             gambar draft yang sudah ada dipertahankan; `[]` melepas semuanya.
+          items: { type: integer, format: int64 }
+
+    UpdateBriefBody:
+      type: object
+      additionalProperties: false
+      required: [category, title, description, budget, deadline, city]
+      properties:
+        category: { $ref: "#/components/schemas/Category" }
+        title: { type: string, minLength: 1, maxLength: 150 }
+        description: { type: string, minLength: 1, maxLength: 5000 }
+        budget: { $ref: "#/components/schemas/Price" }
+        deadline: { type: string, format: date }
+        city: { type: string, minLength: 1, maxLength: 100 }
+        image_ids:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          description: Sama seperti `PostBriefBody.image_ids`; tidak dikirim = gambar dipertahankan.
           items: { type: integer, format: int64 }
 
     BriefImage:

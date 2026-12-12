@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.client_id, b.category, b.title, b.description, b.budget, b.deadline, b.city,\n                  b.status, b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  b.selected_offer_id, b.project_id, u.full_name AS client_name,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE b.id = $1 AND b.status <> 'draft'",
+  "query": "SELECT b.id, b.client_id, b.category, b.title, b.description, b.budget, b.deadline, b.city,\n                  b.status, b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  b.selected_offer_id, b.project_id, u.full_name AS client_name,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -96,5 +96,5 @@
       null
     ]
   },
-  "hash": "f93f42c5939d7431c7fff07ff0f6e8fa9a49bd41158265a1c6937a03b7fe41e8"
+  "hash": "1a21e3336505408fb9ab0a00a6d770d3ca2ee401dd4a6351cbb2d98bf7c0fa35"
 }
