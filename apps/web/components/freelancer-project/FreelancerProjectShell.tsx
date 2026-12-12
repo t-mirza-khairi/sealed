@@ -301,11 +301,11 @@ export function FreelancerProjectShell({
         <div className="mx-auto grid max-w-[1320px] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 px-4 py-3.5 [grid-template-areas:'nav_nav'_'id_actions'] sm:px-6 lg:grid-cols-[1fr_minmax(0,auto)_1fr] lg:[grid-template-areas:'nav_id_actions']">
           <div className="flex [grid-area:nav] items-center gap-3">
             <Link
-              href="/dashboard"
+              href="/dashboard?tab=projects"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e5e5ea] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
             >
               <ArrowLeft size={14} aria-hidden />
-              Dashboard
+              Proyek saya
             </Link>
             <Logo className="text-base text-[#1d1d1f]" />
           </div>
