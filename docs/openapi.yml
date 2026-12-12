@@ -200,14 +200,18 @@ paths:
           required: false
           description: Filter substring kota (case-insensitive)
           schema: { type: string }
+        - name: page
+          in: query
+          required: false
+          description: Nomor halaman (12 Brief per halaman). Bukan bilangan bulat, < 1, atau > 1000000 dibalas 400; di luar jangkauan dibalas items kosong.
+          schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 }
       responses:
         "200":
-          description: Daftar Brief non-draft
+          description: Satu halaman Brief non-draft
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/BriefListItem" }
+              schema: { $ref: "#/components/schemas/BriefPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     post:
       tags: [Papan Brief]
@@ -1568,6 +1572,17 @@ components:
           items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
         fallback: { type: boolean }
         client_name: { type: string }
+
+    BriefPage:
+      type: object
+      required: [items, total, page, per_page]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BriefListItem" }
+        total: { type: integer, description: Jumlah Brief setelah filter untuk semua halaman }
+        page: { type: integer, minimum: 1 }
+        per_page: { type: integer, enum: [12] }
 
     BriefListItem:
       type: object

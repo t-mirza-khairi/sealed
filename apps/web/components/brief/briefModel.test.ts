@@ -4,7 +4,8 @@ import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
   buildBriefsBoardUrl,
-  filterBriefsClientSide,
+  parseBriefPage,
+  briefPageNumbers,
   formatBudgetPreview,
   formatDeadlineDistance,
   formatMissingChecklistSummary,
@@ -116,7 +117,7 @@ test("normalizeBriefApiToItem maps API BriefListItem/BriefView to DashboardBrief
   assert.ok(item.deadlineLabel.includes("2026") || item.deadlineLabel.includes("Des"));
 });
 
-test("buildBriefsBoardUrl constructs query string from category and city filters", () => {
+test("buildBriefsBoardUrl constructs query string from filters and page, omitting page 1", () => {
   assert.equal(buildBriefsBoardUrl({ category: "all", city: "   " }), "/api/briefs");
   assert.equal(
     buildBriefsBoardUrl({ category: "graphic_design", city: "" }),
@@ -130,64 +131,60 @@ test("buildBriefsBoardUrl constructs query string from category and city filters
     buildBriefsBoardUrl({ category: "illustration", city: "Kota Batu" }),
     "/api/briefs?category=illustration&city=Kota+Batu",
   );
+  assert.equal(
+    buildBriefsBoardUrl({ category: "all", city: "", page: 1 }),
+    "/api/briefs",
+  );
+  assert.equal(
+    buildBriefsBoardUrl({ category: "illustration", city: "Batu", page: 3 }),
+    "/api/briefs?category=illustration&city=Batu&page=3",
+  );
 });
 
-test("filterBriefsClientSide enforces open status when requested and filters category/city", () => {
-  const sample = [
-    normalizeBriefApiToItem({
-      id: 1,
-      category: "graphic_design",
-      title: "Logo A",
-      description: "Desc",
-      budget: 1_000_000,
-      deadline: "2026-12-20",
-      city: "Malang",
-      status: "open",
-      missing_items: [],
-      client_name: "Rina",
-      offer_count: 2,
-    }),
-    normalizeBriefApiToItem({
-      id: 2,
-      category: "graphic_design",
-      title: "Logo B",
-      description: "Desc",
-      budget: 1_000_000,
-      deadline: "2026-12-20",
-      city: "Malang",
-      status: "closed",
-      missing_items: [],
-      client_name: "Rina",
-      offer_count: 3,
-      selected_offer_id: 9,
-      project_id: 77,
-    }),
-    normalizeBriefApiToItem({
-      id: 3,
-      category: "illustration",
-      title: "Ilustrasi C",
-      description: "Desc",
-      budget: 2_000_000,
-      deadline: "2026-12-22",
-      city: "Surabaya",
-      status: "open",
-      missing_items: [],
-      client_name: "Budi",
-      offer_count: 1,
-    }),
-  ];
-
-  const openMalang = filterBriefsClientSide(sample, {
-    category: "graphic_design",
-    city: "mal",
-    onlyOpen: true,
+test("parseBriefPage reads the paginated board response and rejects other shapes", () => {
+  const page = parseBriefPage({
+    items: [
+      {
+        id: 2,
+        category: "graphic_design",
+        title: "Logo B",
+        description: "Desc",
+        budget: 1_000_000,
+        deadline: "2026-12-20",
+        city: "Malang",
+        status: "closed",
+        missing_items: [],
+        client_name: "Rina",
+        offer_count: 3,
+        selected_offer_id: 9,
+        project_id: 77,
+      },
+    ],
+    total: 13,
+    page: 2,
+    per_page: 12,
   });
+  assert.ok(page);
+  assert.equal(page.total, 13);
+  assert.equal(page.page, 2);
+  assert.equal(page.pageCount, 2);
   assert.deepEqual(
-    openMalang.map((b) => b.id),
-    [1],
+    page.briefs.map((b) => [b.id, b.selectedOfferId, b.projectId]),
+    [[2, 9, 77]],
   );
-  assert.equal(sample[1].selectedOfferId, 9);
-  assert.equal(sample[1].projectId, 77);
+
+  assert.equal(parseBriefPage([]), null);
+  assert.equal(parseBriefPage({ message: "Gagal" }), null);
+  assert.equal(parseBriefPage(null), null);
+});
+
+test("briefPageNumbers shows every page up to 7 and collapses the rest around the current page", () => {
+  assert.deepEqual(briefPageNumbers(1, 1), [1]);
+  assert.deepEqual(briefPageNumbers(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(briefPageNumbers(5, 10), [1, "gap", 4, 5, 6, "gap", 10]);
+  assert.deepEqual(briefPageNumbers(1, 10), [1, 2, "gap", 10]);
+  assert.deepEqual(briefPageNumbers(10, 10), [1, "gap", 9, 10]);
+  assert.deepEqual(briefPageNumbers(3, 10), [1, 2, 3, 4, "gap", 10]);
 });
 
 test("validateOfferInput validates offer fields and rejects unsafe portfolio URLs", () => {

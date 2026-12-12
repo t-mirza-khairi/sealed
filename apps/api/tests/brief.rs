@@ -399,9 +399,11 @@ async fn ai_calls_are_capped_per_brief_and_list_excludes_drafts() {
     let missing_fixture = include_str!("../fixtures/llm/brief-check/response-missing-items.json");
     app.llm.set(Some(missing_fixture.to_owned()));
 
+    let city = format!("Batu-{}", common::unique_email());
     let mut brief_id = None;
     for i in 1..=6 {
         let mut payload = coffee_brief();
+        payload["city"] = json!(city);
         payload["description"] = json!(format!(
             "Butuh logo kedai kopi Malang versi {i}. Mau lihat beberapa konsep dulu."
         ));
@@ -425,8 +427,7 @@ async fn ai_calls_are_capped_per_brief_and_list_excludes_drafts() {
     let list_before = app.send("GET", "/api/briefs", None, Some(&client)).await;
     assert_eq!(list_before.status, 200, "{}", list_before.body);
     let id = brief_id.unwrap();
-    assert!(!list_before
-        .body
+    assert!(!list_before.body["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -434,6 +435,7 @@ async fn ai_calls_are_capped_per_brief_and_list_excludes_drafts() {
 
     // Konfirmasi posting -> status jadi open dan muncul di GET /api/briefs untuk Klien maupun Freelancer
     let mut final_payload = coffee_brief();
+    final_payload["city"] = json!(city);
     final_payload["brief_id"] = json!(id);
     final_payload["description"] =
         json!("Butuh logo kedai kopi Malang versi 6. Mau lihat beberapa konsep dulu.");
@@ -445,10 +447,16 @@ async fn ai_calls_are_capped_per_brief_and_list_excludes_drafts() {
     assert_eq!(app.llm.calls(), 5);
 
     for cookie in [&client, &freelancer] {
-        let list_after = app.send("GET", "/api/briefs", None, Some(cookie)).await;
+        let list_after = app
+            .send(
+                "GET",
+                &format!("/api/briefs?city={city}"),
+                None,
+                Some(cookie),
+            )
+            .await;
         assert_eq!(list_after.status, 200, "{}", list_after.body);
-        assert!(list_after
-            .body
+        assert!(list_after.body["items"]
             .as_array()
             .unwrap()
             .iter()
@@ -462,18 +470,21 @@ async fn board_lists_only_open_briefs_and_filters_by_category_and_city() {
     let client = register(&app, "client").await;
     let freelancer = register(&app, "freelancer").await;
 
+    let tag = common::unique_email();
+
     // 1) Draft (belum confirm) tidak boleh muncul di Papan Freelancer
     app.llm.set(Some(
         include_str!("../fixtures/llm/brief-check/response-missing-items.json").to_owned(),
     ));
+    let mut draft_payload = coffee_brief();
+    draft_payload["city"] = json!(format!("Malang-{tag}"));
     let draft = app
-        .send("POST", "/api/briefs", Some(coffee_brief()), Some(&client))
+        .send("POST", "/api/briefs", Some(draft_payload), Some(&client))
         .await;
     assert_eq!(draft.status, 200);
     let draft_id = draft.body["id"].as_i64().unwrap();
 
-    // 2) Tiga Brief open pada kategori & kota berbeda (pakai tag unik agar terisolasi dari test lain)
-    let tag = common::unique_email();
+    // 2) Tiga Brief open pada kategori & kota berbeda (tag unik agar terisolasi dari test lain)
     let malang_city = format!("Malang-{tag}");
     let surabaya_city = format!("Surabaya-{tag}");
     app.llm.set(Some(
@@ -522,9 +533,12 @@ async fn board_lists_only_open_briefs_and_filters_by_category_and_city() {
     let id_illus_surabaya = b_illus_surabaya.body["id"].as_i64().unwrap();
 
     // Tanpa filter: Freelancer melihat semua open dan tidak melihat draft
-    let all = app.send("GET", "/api/briefs", None, Some(&freelancer)).await;
+    // Disaring ke tag agar pemeriksaan tidak bergantung pada isi halaman 1 global
+    let all = app
+        .send("GET", &format!("/api/briefs?city={tag}"), None, Some(&freelancer))
+        .await;
     assert_eq!(all.status, 200, "{}", all.body);
-    let all_arr = all.body.as_array().unwrap();
+    let all_arr = all.body["items"].as_array().unwrap();
     assert!(!all_arr.iter().any(|b| b["id"] == draft_id));
     assert!(all_arr.iter().all(|b| b["status"] == "open"));
     let found_malang = all_arr.iter().find(|b| b["id"] == id_logo_malang).unwrap();
@@ -540,8 +554,7 @@ async fn board_lists_only_open_briefs_and_filters_by_category_and_city() {
         )
         .await;
     assert_eq!(filtered_gd.status, 200);
-    let gd_ids: Vec<i64> = filtered_gd
-        .body
+    let gd_ids: Vec<i64> = filtered_gd.body["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -558,8 +571,7 @@ async fn board_lists_only_open_briefs_and_filters_by_category_and_city() {
         )
         .await;
     assert_eq!(filtered_illus.status, 200);
-    let illus_ids: Vec<i64> = filtered_illus
-        .body
+    let illus_ids: Vec<i64> = filtered_illus.body["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -576,7 +588,7 @@ async fn board_lists_only_open_briefs_and_filters_by_category_and_city() {
         )
         .await;
     assert_eq!(mismatch.status, 200);
-    assert!(mismatch.body.as_array().unwrap().is_empty());
+    assert!(mismatch.body["items"].as_array().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -957,16 +969,14 @@ async fn owner_selects_offer_closes_brief_creates_project_with_filled_contract_a
     // Brief tertutup: hilang dari Papan Freelancer, tampil closed di daftar Klien pemilik
     let fl_board = app.send("GET", "/api/briefs", None, Some(&freelancer_3)).await;
     assert_eq!(fl_board.status, 200);
-    assert!(!fl_board
-        .body
+    assert!(!fl_board.body["items"]
         .as_array()
         .unwrap()
         .iter()
         .any(|b| b["id"] == brief_id));
 
     let owner_list = app.send("GET", "/api/briefs", None, Some(&client_owner)).await;
-    let closed_row = owner_list
-        .body
+    let closed_row = owner_list.body["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -1059,4 +1069,140 @@ async fn owner_selects_offer_closes_brief_creates_project_with_filled_contract_a
         .await;
     assert_eq!(approved.status, 200, "{}", approved.body);
     assert_eq!(approved.body["contract"]["status"], "approved");
+}
+
+#[tokio::test]
+async fn board_is_paginated_twelve_per_page_with_total_after_filters() {
+    let app = common::app().await;
+    let client = register(&app, "client").await;
+    let other_client = register(&app, "client").await;
+    let freelancer = register(&app, "freelancer").await;
+    app.llm.set(Some(
+        json!({ "is_ghostwriting": false, "ghostwriting_reason": null, "missing_items": [] })
+            .to_string(),
+    ));
+
+    // Kota unik agar total terisolasi dari Brief tes lain
+    let city = format!("Kediri-{}", common::unique_email());
+    let mut ids = Vec::new();
+    for i in 1..=13 {
+        let mut payload = coffee_brief();
+        payload["city"] = json!(city);
+        payload["title"] = json!(format!("Logo kedai nomor {i}"));
+        if i == 13 {
+            payload["category"] = json!("illustration");
+        }
+        let res = app
+            .send("POST", "/api/briefs", Some(payload), Some(&client))
+            .await;
+        assert_eq!(res.status, 201, "{}", res.body);
+        ids.push(res.body["id"].as_i64().unwrap());
+    }
+    // Brief milik Klien lain pada kota yang sama
+    let mut other = coffee_brief();
+    other["city"] = json!(city);
+    let other_res = app
+        .send("POST", "/api/briefs", Some(other), Some(&other_client))
+        .await;
+    assert_eq!(other_res.status, 201);
+    let other_id = other_res.body["id"].as_i64().unwrap();
+
+    let page_ids = |body: &serde_json::Value| -> Vec<i64> {
+        body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| b["id"].as_i64().unwrap())
+            .collect()
+    };
+
+    // Klien: hanya Brief miliknya, terbaru dulu, 12 per halaman
+    let p1 = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}"),
+            None,
+            Some(&client),
+        )
+        .await;
+    assert_eq!(p1.status, 200, "{}", p1.body);
+    assert_eq!(p1.body["total"], 13);
+    assert_eq!(p1.body["page"], 1);
+    assert_eq!(p1.body["per_page"], 12);
+    let newest_first: Vec<i64> = ids.iter().rev().copied().collect();
+    assert_eq!(page_ids(&p1.body), newest_first[..12].to_vec());
+
+    let p2 = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}&page=2"),
+            None,
+            Some(&client),
+        )
+        .await;
+    assert_eq!(p2.status, 200);
+    assert_eq!(p2.body["page"], 2);
+    assert_eq!(p2.body["total"], 13);
+    assert_eq!(page_ids(&p2.body), vec![ids[0]]);
+
+    // Halaman di luar jangkauan: kosong, total tetap
+    let p9 = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}&page=9"),
+            None,
+            Some(&client),
+        )
+        .await;
+    assert_eq!(p9.status, 200);
+    assert_eq!(p9.body["total"], 13);
+    assert!(page_ids(&p9.body).is_empty());
+
+    // Freelancer: semua Brief open di kota itu, termasuk milik Klien lain
+    let fl = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}&page=2"),
+            None,
+            Some(&freelancer),
+        )
+        .await;
+    assert_eq!(fl.status, 200);
+    assert_eq!(fl.body["total"], 14);
+    assert_eq!(page_ids(&fl.body), vec![ids[1], ids[0]]);
+    let fl1 = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}"),
+            None,
+            Some(&freelancer),
+        )
+        .await;
+    assert_eq!(page_ids(&fl1.body)[0], other_id);
+
+    // Filter kategori digabung page: total mengikuti filter
+    let illus = app
+        .send(
+            "GET",
+            &format!("/api/briefs?city={city}&category=illustration&page=1"),
+            None,
+            Some(&freelancer),
+        )
+        .await;
+    assert_eq!(illus.body["total"], 1);
+    assert_eq!(page_ids(&illus.body), vec![ids[12]]);
+
+    // page tidak valid -> 400 dengan format error biasa
+    for bad in ["0", "abc", "-1", "1.5"] {
+        let res = app
+            .send(
+                "GET",
+                &format!("/api/briefs?page={bad}"),
+                None,
+                Some(&freelancer),
+            )
+            .await;
+        assert_eq!(res.status, 400, "page={bad}: {}", res.body);
+        assert!(res.body["message"].is_string(), "page={bad}: {}", res.body);
+    }
 }

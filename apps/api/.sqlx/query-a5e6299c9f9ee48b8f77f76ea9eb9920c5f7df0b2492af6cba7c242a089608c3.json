@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,\n                  b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  u.full_name AS client_name,\n                  (SELECT count(*) FROM offers o WHERE o.brief_id = b.id) AS \"offer_count!\",\n                  b.selected_offer_id,\n                  b.project_id,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE (\n                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))\n              OR (NOT $1 AND b.status = 'open')\n           )\n             AND ($3::text IS NULL OR b.category = $3)\n             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)\n           ORDER BY b.created_at DESC, b.id DESC",
+  "query": "SELECT b.id, b.category, b.title, b.description, b.budget, b.deadline, b.city, b.status,\n                  b.missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  u.full_name AS client_name,\n                  (SELECT count(*) FROM offers o WHERE o.brief_id = b.id) AS \"offer_count!\",\n                  b.selected_offer_id,\n                  b.project_id,\n                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS \"created_at!\"\n           FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE (\n                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))\n              OR (NOT $1 AND b.status = 'open')\n           )\n             AND ($3::text IS NULL OR b.category = $3)\n             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)\n           ORDER BY b.created_at DESC, b.id DESC\n           LIMIT $5 OFFSET $6",
   "describe": {
     "columns": [
       {
@@ -79,7 +79,9 @@
         "Bool",
         "Int8",
         "Text",
-        "Text"
+        "Text",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -99,5 +101,5 @@
       null
     ]
   },
-  "hash": "b25be6398d45344c05de253b134ec51dd64a473b9f5c4761ca4dc79533cad2a6"
+  "hash": "a5e6299c9f9ee48b8f77f76ea9eb9920c5f7df0b2492af6cba7c242a089608c3"
 }

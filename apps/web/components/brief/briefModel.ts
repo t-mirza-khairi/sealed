@@ -319,6 +319,7 @@ export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefIt
 export function buildBriefsBoardUrl(filters: {
   category: Category | "all";
   city: string;
+  page?: number;
 }): string {
   const params = new URLSearchParams();
   if (filters.category !== "all" && VALID_CATEGORIES.has(filters.category)) {
@@ -328,21 +329,52 @@ export function buildBriefsBoardUrl(filters: {
   if (city.length > 0) {
     params.set("city", city);
   }
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
   const qs = params.toString();
   return qs.length > 0 ? `/api/briefs?${qs}` : "/api/briefs";
 }
 
-export function filterBriefsClientSide(
-  briefs: DashboardBriefItem[],
-  filters: { category: Category | "all"; city: string; onlyOpen?: boolean },
-): DashboardBriefItem[] {
-  const cityNeedle = filters.city.trim().toLowerCase();
-  return briefs.filter((b) => {
-    if (filters.onlyOpen && b.status !== "open") return false;
-    if (filters.category !== "all" && b.category !== filters.category) return false;
-    if (cityNeedle.length > 0 && !b.city.toLowerCase().includes(cityNeedle)) return false;
-    return true;
-  });
+export type BriefPage = {
+  briefs: DashboardBriefItem[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+/** Membaca respons `GET /api/briefs` ({ items, total, page, per_page }); null bila bentuknya lain. */
+export function parseBriefPage(body: unknown): BriefPage | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const { items, total, page, per_page } = body as Record<string, unknown>;
+  if (
+    !Array.isArray(items) ||
+    typeof total !== "number" ||
+    typeof page !== "number" ||
+    typeof per_page !== "number" ||
+    per_page < 1
+  ) {
+    return null;
+  }
+  return {
+    briefs: (items as BriefApiResponse[]).map(normalizeBriefApiToItem),
+    total,
+    page,
+    pageCount: Math.max(1, Math.ceil(total / per_page)),
+  };
+}
+
+/** Nomor halaman untuk kontrol Papan Brief: semua bila ≤ 7, selain itu halaman pertama, terakhir, dan tetangga halaman aktif. */
+export function briefPageNumbers(page: number, pageCount: number): Array<number | "gap"> {
+  const out: Array<number | "gap"> = [];
+  for (let n = 1; n <= pageCount; n++) {
+    if (pageCount <= 7 || n === 1 || n === pageCount || Math.abs(n - page) <= 1) {
+      out.push(n);
+    } else if (out[out.length - 1] !== "gap") {
+      out.push("gap");
+    }
+  }
+  return out;
 }
 
 function isSafePortfolioUrl(raw: string): boolean {
