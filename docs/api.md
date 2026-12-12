@@ -210,6 +210,10 @@ type ScopeMissingItemKey =
   | "exclusions"
   | "usage_rights";
 
+// Gambar referensi Brief: `url` file asli, `thumbnail_url` JPG sisi terpanjang 600px.
+// Keduanya presigned URL berumur 1 jam yang dibuat ulang setiap respons; muat ulang data bila kedaluwarsa.
+type BriefImage = { id: number; url: string; thumbnail_url: string };
+
 type BriefView = {
   id: number;
   category: Category;
@@ -222,6 +226,7 @@ type BriefView = {
   missing_items: ScopeMissingItemKey[];
   fallback: boolean;
   client_name: string;
+  images: BriefImage[]; // urutan = urutan tampil
 };
 
 type BriefListItem = {
@@ -239,6 +244,7 @@ type BriefListItem = {
   selected_offer_id: number | null;
   project_id: number | null;
   created_at: string; // ISO 8601 UTC
+  thumbnail_url: string | null; // thumbnail gambar referensi pertama; null bila Brief tanpa gambar
 };
 
 type BriefPage = {
@@ -281,6 +287,7 @@ type BriefDetailView = {
   offers: OfferView[]; // hanya terisi untuk Klien pemilik Brief
   my_offer: OfferView | null; // Penawaran milik Freelancer yang sedang login
   created_at: string; // ISO 8601 UTC
+  images: BriefImage[]; // galeri gambar referensi, urutan = urutan tampil
 };
 
 type SelectOfferResponse = {
@@ -314,6 +321,12 @@ Aturan Peran: satu akun punya satu Peran, dipilih sekali lewat `POST /api/auth/r
 
 ## Papan Brief
 
+### `POST /api/briefs/images?name={nama file}`
+
+Hanya Klien (Freelancer dibalas `403`). Body adalah byte file mentah. Mengunggah satu gambar referensi yang belum menempel ke Brief; kirim `id`-nya di `image_ids` saat `POST /api/briefs`. Pemeriksaan: nama wajib, maks 20 MB → 413, kosong → 400, ekstensi nama hanya PNG atau JPG (lainnya 415), dan isi file diperiksa dari byte awalnya sendiri: harus gambar PNG/JPG valid dengan sisi maks 12.000px → 400. File disimpan dengan ekstensi sesuai isinya, bukan sesuai nama. Server menyimpan file asli dan membuat thumbnail JPG (sisi terpanjang 600px) untuk kartu Papan Brief. Gambar tidak diperiksa AI; form menampilkan catatan agar Klien tidak mengunggah data pribadi karena Papan Brief dilihat semua Freelancer.
+
+Sukses `201`: `BriefImage`.
+
 ### `POST /api/briefs`
 
 Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa AI → satu panggilan `LlmClient` untuk deteksi joki + daftar butir scope kosong, atau jalur cadangan saat AI gagal/timeout/batas 5 panggilan per Brief tercapai).
@@ -327,18 +340,20 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
   "budget": 1500000,
   "deadline": "2026-12-20",
   "city": "Malang",
-  "confirm": false
+  "confirm": false,
+  "image_ids": [31, 32]
 }
 ```
 
 - `brief_id` dan `confirm` opsional (`confirm` bawaan `false`).
+- `image_ids` opsional: 0–3 id dari `POST /api/briefs/images` milik Klien ini, urutan = urutan tampil. Id yang lebih dari 3, ganda, milik Klien lain, tidak ada, atau sudah menempel ke Brief lain dibalas `400` sebelum pemeriksaan AI (kuota AI tidak terpakai). Bila tidak dikirim, gambar draft yang sudah ada dipertahankan; `[]` melepas semua gambar. Gambar yang dilepas bisa dipakai lagi.
 - Jika mengandung kata joki atau ditandai joki oleh AI, langsung ditolak `400` dengan alasan (tanpa override walau `confirm: true`).
 - Jika `missing_items` tidak kosong dan `confirm` `false`: mengembalikan `200` `BriefView` berstatus `draft` agar Klien bisa melengkapi Brief dari checklist (`brief_id` dikirim ulang) atau menekan "Tetap posting" (`confirm: true`).
 - Jika `missing_items` kosong atau `confirm` `true`: menyimpan Brief berstatus `open` dan mengembalikan `201` `BriefView`.
 
 ### `GET /api/briefs?category=&city=&page=`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Query opsional:
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
 - `category`: filter kategori persis (`graphic_design` | `illustration` | `product_photo_editing`).
 - `city`: filter kota (pencarian substring case-insensitive).
 - `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
@@ -349,6 +364,7 @@ Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatu
 - `offers` hanya berisi daftar seluruh Penawaran bila pengguna adalah Klien pemilik Brief; bagi pengguna lain `offers` selalu kosong (`[]`).
 - Bagi Freelancer, `my_offer` berisi Penawarannya sendiri bila sudah mengajukan.
 - `client_link` hanya terisi bagi pemilik Brief setelah proyek terbentuk.
+- `images` berisi semua gambar referensi Brief untuk siapa pun yang membuka detail.
 
 ### `POST /api/briefs/{id}/offers`
 

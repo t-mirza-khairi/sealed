@@ -160,6 +160,8 @@ export type DashboardBriefItem = {
   status: "open" | "closed";
   selectedOfferId?: number | null;
   projectId?: number | null;
+  /** Thumbnail Gambar referensi pertama; kosong berarti kartu memakai tampilan kategori. */
+  thumbnailUrl?: string | null;
 };
 
 export type CreateProjectPayload = {

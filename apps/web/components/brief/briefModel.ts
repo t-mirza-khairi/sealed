@@ -22,8 +22,19 @@ export type BriefFormInput = {
 
 export type BriefFormField = keyof BriefFormInput;
 
+/** Gambar referensi Brief; `url` dan `thumbnail_url` presigned URL berumur 1 jam. */
+export type BriefImageApi = {
+  id: number;
+  url: string;
+  thumbnail_url: string;
+};
+
+export const MAX_REFERENCE_IMAGES = 3;
+export const MAX_REFERENCE_IMAGE_BYTES = 20 * 1024 * 1024;
+
 export type PostBriefPayload = {
   brief_id?: number;
+  image_ids?: number[];
   category: Category;
   title: string;
   description: string;
@@ -48,6 +59,8 @@ export type BriefApiResponse = {
   offer_count?: number;
   selected_offer_id?: number | null;
   project_id?: number | null;
+  thumbnail_url?: string | null;
+  images?: BriefImageApi[];
 };
 
 export type OfferApiResponse = {
@@ -83,6 +96,7 @@ export type BriefDetailApiResponse = {
   offers: OfferApiResponse[];
   my_offer: OfferApiResponse | null;
   created_at: string;
+  images?: BriefImageApi[];
 };
 
 export type SelectOfferApiResponse = {
@@ -313,7 +327,28 @@ export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefIt
     status: raw.status === "closed" ? "closed" : "open",
     selectedOfferId: raw.selected_offer_id ?? null,
     projectId: raw.project_id ?? null,
+    thumbnailUrl: raw.thumbnail_url ?? raw.images?.[0]?.thumbnail_url ?? null,
   };
+}
+
+/**
+ * Pemeriksaan awal sebelum unggah agar Klien cepat tahu file mana yang ditolak.
+ * Server tetap memeriksa ulang tipe dan isi file.
+ */
+export function checkReferenceImageFile(
+  file: { name: string; size: number },
+  alreadyAttached: number,
+): string | null {
+  if (alreadyAttached >= MAX_REFERENCE_IMAGES) {
+    return "Gambar referensi paling banyak 3 per Brief.";
+  }
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!["png", "jpg", "jpeg"].includes(ext)) {
+    return "Gambar referensi harus PNG atau JPG.";
+  }
+  if (file.size === 0) return "File kosong.";
+  if (file.size > MAX_REFERENCE_IMAGE_BYTES) return "Ukuran file paling besar 20 MB.";
+  return null;
 }
 
 export function buildBriefsBoardUrl(filters: {

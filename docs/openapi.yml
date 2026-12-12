@@ -239,6 +239,45 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/briefs/images:
+    post:
+      tags: [Papan Brief]
+      summary: Klien mengunggah gambar referensi Brief
+      description: >-
+        Body adalah byte file mentah. Pemeriksaan sama dengan gambar portofolio (hanya PNG/JPG).
+        Server menyimpan file asli dan thumbnail JPG sisi terpanjang 600px. Gambar belum menempel
+        ke Brief sampai id-nya dikirim di `image_ids` pada `POST /api/briefs`; gambar tidak diperiksa AI.
+      security: [{ session: [] }]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string, maxLength: 200, example: logo-lama.png }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary, maxLength: 20971520 }
+      responses:
+        "201":
+          description: Gambar tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BriefImage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: File lebih dari 20 MB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Bukan PNG atau JPG
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/briefs/{id}:
     parameters:
       - $ref: "#/components/parameters/BriefId"
@@ -1554,10 +1593,26 @@ components:
         deadline: { type: string, format: date }
         city: { type: string, minLength: 1, maxLength: 100 }
         confirm: { type: boolean, default: false }
+        image_ids:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          description: >-
+            Id gambar referensi dari `POST /api/briefs/images`, urutan = urutan tampil. Tidak dikirim:
+            gambar draft yang sudah ada dipertahankan; `[]` melepas semuanya.
+          items: { type: integer, format: int64 }
+
+    BriefImage:
+      type: object
+      required: [id, url, thumbnail_url]
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string, description: Presigned URL file asli (1 jam). }
+        thumbnail_url: { type: string, description: Presigned URL thumbnail JPG sisi terpanjang 600px (1 jam). }
 
     BriefView:
       type: object
-      required: [id, category, title, description, budget, deadline, city, status, missing_items, fallback, client_name]
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, fallback, client_name, images]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: "#/components/schemas/Category" }
@@ -1572,6 +1627,9 @@ components:
           items: { $ref: "#/components/schemas/ScopeMissingItemKey" }
         fallback: { type: boolean }
         client_name: { type: string }
+        images:
+          type: array
+          items: { $ref: "#/components/schemas/BriefImage" }
 
     BriefPage:
       type: object
@@ -1586,7 +1644,7 @@ components:
 
     BriefListItem:
       type: object
-      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, offer_count, selected_offer_id, project_id, created_at]
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, offer_count, selected_offer_id, project_id, created_at, thumbnail_url]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: "#/components/schemas/Category" }
@@ -1604,6 +1662,9 @@ components:
         selected_offer_id: { type: [integer, "null"], format: int64 }
         project_id: { type: [integer, "null"], format: int64 }
         created_at: { type: string, format: date-time }
+        thumbnail_url:
+          type: [string, "null"]
+          description: Presigned URL thumbnail gambar referensi pertama (1 jam); null bila Brief tanpa gambar.
 
     OfferView:
       type: object
@@ -1623,7 +1684,7 @@ components:
 
     BriefDetailView:
       type: object
-      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, is_owner, offer_count, selected_offer_id, project_id, client_link, offers, my_offer, created_at]
+      required: [id, category, title, description, budget, deadline, city, status, missing_items, client_name, is_owner, offer_count, selected_offer_id, project_id, client_link, offers, my_offer, created_at, images]
       properties:
         id: { type: integer, format: int64 }
         category: { $ref: "#/components/schemas/Category" }
@@ -1650,6 +1711,9 @@ components:
             - $ref: "#/components/schemas/OfferView"
             - type: "null"
         created_at: { type: string, format: date-time }
+        images:
+          type: array
+          items: { $ref: "#/components/schemas/BriefImage" }
 
     CreateOfferBody:
       type: object
