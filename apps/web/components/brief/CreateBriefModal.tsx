@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, ImagePlus, Plus, Sparkles, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ImagePlus, Plus, X } from "lucide-react";
 import { extractApiErrorMessage } from "../dashboard/dashboardModel";
 import { createCategory } from "../category/categoryModel";
 import { useCategories } from "../category/useCategories";
@@ -568,7 +568,6 @@ export function CreateBriefModal({
                 className="space-y-3 rounded-xl border border-stage-brief-accent/60 bg-stage-brief-tint p-4"
               >
                 <div className="flex items-start gap-2.5">
-                  <Sparkles size={16} className="mt-0.5 shrink-0 text-[#8a5b24]" aria-hidden />
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-[#1d1d1f]">
                       {formatMissingChecklistSummary(missingItems)}

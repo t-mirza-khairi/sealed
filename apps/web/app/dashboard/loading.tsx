@@ -19,7 +19,7 @@ export default function DashboardLoading() {
       </div>
 
       {/* Sidebar Skeleton Desktop */}
-      <aside className="hidden lg:flex lg:h-svh lg:flex-col lg:justify-between lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:w-[264px] lg:flex lg:h-svh lg:flex-col lg:justify-between lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
         <div className="space-y-5">
           <div className="flex items-center justify-between">
             <div className="h-7 w-24 animate-pulse rounded-md bg-[#e5e5ea] motion-reduce:animate-none" />
@@ -39,7 +39,7 @@ export default function DashboardLoading() {
       </aside>
 
       {/* Main Content Skeleton */}
-      <main className="px-4 py-6 sm:px-8 lg:py-8">
+      <main className="lg:col-start-2 px-4 py-6 sm:px-8 lg:py-8">
         <div className="mx-auto max-w-[1220px] space-y-6">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-2">

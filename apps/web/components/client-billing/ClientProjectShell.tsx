@@ -263,7 +263,7 @@ export function ClientProjectShell({
       </header>
 
       {/* Sidebar Desktop (280px, sesuai Figma v4 tanpa avatar profil) */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5 print:hidden">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-[280px] lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5 print:hidden">
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-2">
             <Logo className="text-lg text-[#1d1d1f]" />
@@ -360,7 +360,7 @@ export function ClientProjectShell({
       </aside>
 
       {/* Kanvas Utama */}
-      <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-8 print:p-0">
+      <main className="min-w-0 lg:col-start-2 px-4 py-6 sm:px-8 lg:px-12 lg:py-8 print:p-0">
         <div className="mx-auto max-w-[920px] print:max-w-none">
           {activeTab === "tagihan" && (
             <BillingWorkspace

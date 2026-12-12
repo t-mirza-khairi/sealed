@@ -10,7 +10,6 @@ import {
   Pencil,
   RefreshCw,
   Send,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { CreateBriefModal } from "./CreateBriefModal";
@@ -276,7 +275,6 @@ export function BriefDetailWorkspace({
     <div className="brief-missing-box">
       <div className="brief-missing-head">
         <p className="brief-missing-title">
-          <Sparkles size={14} className="shrink-0 text-[#0051a8]" aria-hidden />
           Belum disebut di Brief ({brief.missing_items.length} butir)
         </p>
         <ul className="brief-missing-grid">
