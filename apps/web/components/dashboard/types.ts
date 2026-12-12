@@ -1,9 +1,9 @@
 export type Role = "freelancer" | "client";
 
-export type Category =
-  | "graphic_design"
-  | "illustration"
-  | "product_photo_editing";
+export type NavTab = "overview" | "projects" | "briefs" | "profile";
+
+// Slug Kategori dari GET /api/categories; slug nonaktif pada data lama tetap mungkin muncul.
+export type Category = string;
 
 export type ContractStatus = "draft" | "sent" | "approved";
 
@@ -35,8 +35,19 @@ export type MilestonePlan = {
 
 export type InvoiceView = {
   id: number;
+  addendum_id?: number;
   amount: number;
   status: "unpaid" | "paid";
+};
+
+export type PaymentView = {
+  id: number;
+  order_id: string;
+  amount: number;
+  qr_url: string;
+  status: "pending" | "paid";
+  invoice_ids: number[];
+  paid_at: string | null;
 };
 
 export type FileView = {
@@ -55,6 +66,7 @@ export type MilestoneView = {
   files: FileView[];
   selected_file_id: number | null;
   invoices: InvoiceView[];
+  payments?: PaymentView[];
 };
 
 export type ContractView = {
@@ -81,6 +93,7 @@ export type ProjectApiResponse = {
   category: Category;
   client_name: string;
   client_whatsapp: string | null;
+  remaining_revision_quota?: number;
   contract: ContractView;
   client_link?: string;
   milestones?: MilestoneView[];
@@ -95,6 +108,14 @@ export type DashboardAiSuggestion = {
   outOfScopeCount: number;
   summary: string;
   suggestedPrice: number;
+};
+
+export type DashboardPaidPayment = {
+  id: number;
+  amount: number;
+  paidAt: string;
+  milestoneTitle: string;
+  projectName: string;
 };
 
 export type DashboardProjectItem = {
@@ -114,6 +135,7 @@ export type DashboardProjectItem = {
   paidAmount: number;
   paidInvoiceCount: number;
   unpaidInvoiceCount: number;
+  paidPayments: DashboardPaidPayment[];
   revisionsUsed: number;
   revisionQuota: number;
   clientLink: string;
@@ -132,12 +154,16 @@ export type DashboardBriefItem = {
   category: Category;
   city: string;
   budget: number;
+  /** Tenggat ISO (YYYY-MM-DD) untuk chip sisa waktu di kartu. */
+  deadline: string;
   deadlineLabel: string;
   offerCount: number;
   clientName: string;
   status: "open" | "closed";
   selectedOfferId?: number | null;
   projectId?: number | null;
+  /** Thumbnail Gambar referensi pertama; kosong berarti kartu memakai tampilan kategori. */
+  thumbnailUrl?: string | null;
 };
 
 export type CreateProjectPayload = {

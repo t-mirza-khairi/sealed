@@ -1,4 +1,4 @@
-/* Layar memilih Peran: meja bernuansa teal segel dengan kartu kertas putih. */
+/* Layar memilih Peran: meja studio split Kraft & Slate dengan kartu kertas putih dan bay ilustrasi berwarna. */
 .root {
   position: relative;
   isolation: isolate;
@@ -10,7 +10,7 @@
   padding: 48px 16px;
   color: #1d1d1f;
   color-scheme: light;
-  background: color-mix(in srgb, #4ad0be 11.2%, #f5f5f7);
+  background: #f5f5f7;
 }
 
 .bg {
@@ -19,9 +19,9 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60% 50% at 50% 0%, rgb(255 255 255 / 0.8), transparent 70%),
-    radial-gradient(45% 45% at 85% 90%, rgb(74 208 190 / 0.28), transparent 70%),
-    radial-gradient(130% 95% at 50% 45%, transparent 60%, rgb(17 120 108 / 0.1));
+    radial-gradient(62% 55% at 18% 20%, color-mix(in srgb, #dcc49c 37.7%, transparent), transparent 70%),
+    radial-gradient(62% 55% at 84% 80%, color-mix(in srgb, #bccde3 46.8%, transparent), transparent 72%),
+    radial-gradient(45% 40% at 50% 0%, rgb(255 255 255 / 0.8), transparent 70%);
 }
 
 .wrap {
@@ -56,7 +56,7 @@
   bottom: -0.2em;
   width: 108%;
   height: 0.42em;
-  color: #4ad0be;
+  color: color-mix(in srgb, #158477 65%, #8e8e93);
   pointer-events: none;
 }
 
@@ -77,35 +77,38 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 26px 26px 0;
+  padding: 0;
   overflow: hidden;
   text-align: left;
   border-radius: 18px;
-  border: 1px solid color-mix(in srgb, #4ad0be 55%, #d2d2d7);
+  border: 1px solid #d2d2d7;
   background: #ffffff;
   box-shadow:
-    0 2px 4px rgb(29 29 31 / 0.05),
-    0 22px 40px -22px rgb(29 29 31 / 0.3);
+    0 2px 6px rgb(29 29 31 / 0.06),
+    0 24px 44px -22px rgb(29 29 31 / 0.28);
   transition:
     transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.25s ease;
   cursor: pointer;
 }
 
 .card[data-role="client"] {
   transform: rotate(-1.5deg);
+  border-color: color-mix(in srgb, #c4935c 45.5%, #d2d2d7);
 }
 
 .card[data-role="freelancer"] {
   transform: rotate(1.5deg);
+  border-color: color-mix(in srgb, #0051a8 39%, #d2d2d7);
 }
 
 .card:hover:not(:disabled) {
   transform: translateY(-4px) rotate(0deg);
-  border-color: #11786c;
+  border-color: #158477;
   box-shadow:
-    0 4px 8px rgb(17 120 108 / 0.1),
-    0 30px 50px -24px rgb(17 120 108 / 0.38);
+    0 6px 12px rgb(17 120 108 / 0.14),
+    0 30px 52px -24px rgb(17 120 108 / 0.34);
 }
 
 .card:focus-visible {
@@ -118,35 +121,75 @@
   cursor: progress;
 }
 
+.cardBody {
+  padding: 24px 26px 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.pill {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+.card[data-role="client"] .pill {
+  background: color-mix(in srgb, #f8f3eb 65%, #f5f5f7);
+  border: 1px solid color-mix(in srgb, #dcc49c 65%, #d2d2d7);
+  color: color-mix(in srgb, #7a4f21 65%, #48484d);
+}
+
+.card[data-role="freelancer"] .pill {
+  background: color-mix(in srgb, #eef4fc 65%, #f5f5f7);
+  border: 1px solid color-mix(in srgb, #bccde3 65%, #d2d2d7);
+  color: color-mix(in srgb, #0051a8 65%, #48484d);
+}
+
 .name {
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  color: #1d1d1f;
 }
 
 .desc {
   margin-top: 8px;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: #0e6359;
+  color: #48484d;
   text-wrap: pretty;
 }
 
-.art {
-  margin: 18px -14px -6px;
+.artBay {
+  margin-top: auto;
+  padding: 16px 14px 0;
   display: flex;
   justify-content: center;
+  border-top: 1px solid #e5e5ea;
 }
 
-.art svg {
+.card[data-role="client"] .artBay {
+  background: color-mix(in srgb, #f8f3eb 65%, #fbfbfd);
+}
+
+.card[data-role="freelancer"] .artBay {
+  background: color-mix(in srgb, #eef4fc 65%, #fbfbfd);
+}
+
+.artBay svg {
   width: 100%;
-  max-width: 300px;
+  max-width: 288px;
   height: auto;
+  margin-bottom: -4px;
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.card:hover:not(:disabled) .art svg {
+.card:hover:not(:disabled) .artBay svg {
   transform: translateY(-6px);
 }
 
@@ -154,7 +197,7 @@
   margin-top: 28px;
   text-align: center;
   font-size: 0.8125rem;
-  color: #0e6359;
+  color: color-mix(in srgb, #0e6359 65%, #6e6e73);
 }
 
 .error {
@@ -223,7 +266,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .art svg {
+  .artBay svg {
     transition: none;
   }
 }

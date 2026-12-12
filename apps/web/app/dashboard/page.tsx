@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { normalizeBriefApiToItem, type BriefApiResponse } from "@/components/brief/briefModel";
+import { buildBriefsBoardUrl, parseBriefPage, type BriefPage } from "@/components/brief/briefModel";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import type { FreelancerProfile } from "@/components/profile/profileModel";
 import {
@@ -13,7 +13,6 @@ import {
 import type {
   CurrentUser,
   DashboardApiAvailability,
-  DashboardBriefItem,
   DashboardProjectItem,
   ProjectApiResponse,
 } from "@/components/dashboard/types";
@@ -66,40 +65,30 @@ async function fetchMe(cookie: string): Promise<MeFetchResult> {
   }
 }
 
-async function fetchProjectsIfSupported(
+async function fetchProjects(
   cookie: string,
   user: CurrentUser,
-): Promise<{ available: boolean; projects: DashboardProjectItem[] }> {
+): Promise<{ available: boolean; unauthenticated?: true; projects: DashboardProjectItem[] }> {
   try {
     const res = await fetch(`${API}/api/projects`, {
       cache: "no-store",
       headers: { cookie },
     });
+    if (res.status === 401) {
+      return { available: false, unauthenticated: true, projects: [] };
+    }
     if (!res.ok) {
       return { available: false, projects: [] };
     }
-    const body = (await res.json().catch(() => null)) as
-      | ProjectApiResponse[]
-      | { items?: ProjectApiResponse[]; projects?: ProjectApiResponse[] }
-      | null;
-    if (!body) {
-      return { available: false, projects: [] };
-    }
-    const list = Array.isArray(body)
-      ? body
-      : Array.isArray(body.projects)
-      ? body.projects
-      : Array.isArray(body.items)
-      ? body.items
-      : null;
-    if (!list) {
+    const list: unknown = await res.json().catch(() => null);
+    if (!Array.isArray(list)) {
       return { available: false, projects: [] };
     }
     const freelancerFallbackName =
       user.role === "freelancer" ? user.full_name?.trim() || user.email : undefined;
     return {
       available: true,
-      projects: list.map((raw) =>
+      projects: (list as ProjectApiResponse[]).map((raw) =>
         normalizeProjectToItem({
           ...raw,
           freelancer_name: raw.freelancer_name ?? freelancerFallbackName,
@@ -113,35 +102,21 @@ async function fetchProjectsIfSupported(
 
 async function fetchBriefsIfSupported(
   cookie: string,
-): Promise<{ available: boolean; briefs: DashboardBriefItem[] }> {
+  page: number,
+): Promise<{ available: boolean; page: BriefPage }> {
+  const empty: BriefPage = { briefs: [], total: 0, page: 1, pageCount: 1 };
   try {
-    const res = await fetch(`${API}/api/briefs`, {
+    const res = await fetch(`${API}${buildBriefsBoardUrl({ category: "all", city: "", page })}`, {
       cache: "no-store",
       headers: { cookie },
     });
     if (!res.ok) {
-      return { available: false, briefs: [] };
+      return { available: false, page: empty };
     }
-    const body = (await res.json().catch(() => null)) as
-      | BriefApiResponse[]
-      | { items?: BriefApiResponse[]; briefs?: BriefApiResponse[] }
-      | null;
-    if (!body) {
-      return { available: false, briefs: [] };
-    }
-    const list = Array.isArray(body)
-      ? body
-      : Array.isArray(body.briefs)
-      ? body.briefs
-      : Array.isArray(body.items)
-      ? body.items
-      : null;
-    if (!list) {
-      return { available: false, briefs: [] };
-    }
-    return { available: true, briefs: list.map(normalizeBriefApiToItem) };
+    const parsed = parseBriefPage(await res.json().catch(() => null));
+    return parsed ? { available: true, page: parsed } : { available: false, page: empty };
   } catch {
-    return { available: false, briefs: [] };
+    return { available: false, page: empty };
   }
 }
 
@@ -157,9 +132,11 @@ async function fetchOwnProfile(cookie: string): Promise<FreelancerProfile | null
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string }>;
 }) {
-  const { tab } = await searchParams;
+  const { tab, page } = await searchParams;
+  // Nomor halaman tidak valid jatuh ke halaman 1 alih-alih error 400 dari API.
+  const briefPage = /^[1-9]\d{0,5}$/.test(page ?? "") ? Number(page) : 1;
   const cookie = (await cookies()).toString();
   const meResult = await fetchMe(cookie);
 
@@ -212,10 +189,13 @@ export default async function DashboardPage({
   }
   const user = { ...meResult.user, role };
   const [projectsResult, briefsResult, profile] = await Promise.all([
-    fetchProjectsIfSupported(cookie, user),
-    fetchBriefsIfSupported(cookie),
+    fetchProjects(cookie, user),
+    fetchBriefsIfSupported(cookie, briefPage),
     user.role === "freelancer" ? fetchOwnProfile(cookie) : Promise.resolve(null),
   ]);
+  if (projectsResult.unauthenticated) {
+    redirect("/login");
+  }
 
   const apiAvailability: DashboardApiAvailability = {
     projectsList: projectsResult.available,
@@ -227,10 +207,11 @@ export default async function DashboardPage({
     <DashboardShell
       user={user}
       initialProjects={projectsResult.projects}
-      initialBriefs={briefsResult.briefs}
+      initialBriefPage={briefsResult.page}
       apiAvailability={apiAvailability}
       initialProfile={profile}
       initialTab={tab}
+      referenceDateIso={new Date().toISOString()}
     />
   );
 }

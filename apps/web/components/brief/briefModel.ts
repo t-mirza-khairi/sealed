@@ -1,4 +1,9 @@
-import { MAX_PROJECT_PRICE, VALID_CATEGORIES, formatRupiah } from "../dashboard/dashboardModel.ts";
+import {
+  MAX_PROJECT_PRICE,
+  extractApiErrorMessage,
+  formatRupiah,
+  type FetchLike,
+} from "../dashboard/dashboardModel.ts";
 import type { Category, DashboardBriefItem } from "../dashboard/types.ts";
 
 export type ScopeMissingItemKey =
@@ -12,7 +17,7 @@ export type ScopeMissingItemKey =
   | "usage_rights";
 
 export type BriefFormInput = {
-  category: Category | string;
+  category: Category;
   title: string;
   description: string;
   budget: string;
@@ -22,8 +27,19 @@ export type BriefFormInput = {
 
 export type BriefFormField = keyof BriefFormInput;
 
+/** Gambar referensi Brief; `url` dan `thumbnail_url` presigned URL berumur 1 jam. */
+export type BriefImageApi = {
+  id: number;
+  url: string;
+  thumbnail_url: string;
+};
+
+export const MAX_REFERENCE_IMAGES = 3;
+export const MAX_REFERENCE_IMAGE_BYTES = 20 * 1024 * 1024;
+
 export type PostBriefPayload = {
   brief_id?: number;
+  image_ids?: number[];
   category: Category;
   title: string;
   description: string;
@@ -48,6 +64,8 @@ export type BriefApiResponse = {
   offer_count?: number;
   selected_offer_id?: number | null;
   project_id?: number | null;
+  thumbnail_url?: string | null;
+  images?: BriefImageApi[];
 };
 
 export type OfferApiResponse = {
@@ -83,6 +101,7 @@ export type BriefDetailApiResponse = {
   offers: OfferApiResponse[];
   my_offer: OfferApiResponse | null;
   created_at: string;
+  images?: BriefImageApi[];
 };
 
 export type SelectOfferApiResponse = {
@@ -193,9 +212,9 @@ export function validateBriefInput(input: BriefFormInput, today: Date):
   const budgetRaw = input.budget.trim();
   const budget = Number(budgetRaw);
 
-  if (!VALID_CATEGORIES.has(input.category as Category)) {
-    fieldErrors.category =
-      "Pilih kategori Desain grafis, Ilustrasi, atau Edit foto produk.";
+  // Keabsahan slug diputuskan API.
+  if (input.category.trim().length === 0) {
+    fieldErrors.category = "Pilih Kategori.";
   }
   if (title.length === 0) {
     fieldErrors.title = "Judul Brief wajib diisi.";
@@ -231,7 +250,7 @@ export function validateBriefInput(input: BriefFormInput, today: Date):
   return {
     ok: true,
     payload: {
-      category: input.category as Category,
+      category: input.category,
       title,
       description,
       budget,
@@ -297,6 +316,19 @@ export function formatDeadlineDistance(deadlineIso: string, today: Date): string
   return "Tanggal sudah lewat";
 }
 
+export type BriefDeadlineChip = { label: string; tone: "normal" | "soon" | "past" };
+
+/** Sisa waktu menuju Tenggat untuk chip kartu Papan Brief; tiga hari terakhir ditandai `soon`. */
+export function briefDeadlineChip(deadlineIso: string, today: Date): BriefDeadlineChip | null {
+  if (!isValidIsoDate(deadlineIso)) return null;
+  const days = daysUntil(deadlineIso, today);
+  if (days < 0) return { label: "Tenggat lewat", tone: "past" };
+  if (days === 0) return { label: "Hari ini", tone: "soon" };
+  if (days === 1) return { label: "Besok", tone: "soon" };
+  const label = days >= 14 ? `${Math.floor(days / 7)} minggu lagi` : `${days} hari lagi`;
+  return { label, tone: days <= 3 ? "soon" : "normal" };
+}
+
 export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefItem {
   if (raw.status === "draft") {
     throw new Error("Brief berstatus draft tidak boleh ditampilkan di Papan Brief.");
@@ -307,42 +339,124 @@ export function normalizeBriefApiToItem(raw: BriefApiResponse): DashboardBriefIt
     category: raw.category,
     city: raw.city,
     budget: raw.budget,
+    deadline: raw.deadline,
     deadlineLabel: formatBriefDeadlineLabel(raw.deadline),
     offerCount: typeof raw.offer_count === "number" ? raw.offer_count : 0,
     clientName: raw.client_name,
     status: raw.status === "closed" ? "closed" : "open",
     selectedOfferId: raw.selected_offer_id ?? null,
     projectId: raw.project_id ?? null,
+    thumbnailUrl: raw.thumbnail_url ?? raw.images?.[0]?.thumbnail_url ?? null,
   };
+}
+
+/**
+ * Pemeriksaan awal sebelum unggah agar Klien cepat tahu file mana yang ditolak.
+ * Server tetap memeriksa ulang tipe dan isi file.
+ */
+export function checkReferenceImageFile(
+  file: { name: string; size: number },
+  alreadyAttached: number,
+): string | null {
+  if (alreadyAttached >= MAX_REFERENCE_IMAGES) {
+    return "Gambar referensi paling banyak 3 per Brief.";
+  }
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!["png", "jpg", "jpeg"].includes(ext)) {
+    return "Gambar referensi harus PNG atau JPG.";
+  }
+  if (file.size === 0) return "File kosong.";
+  if (file.size > MAX_REFERENCE_IMAGE_BYTES) return "Ukuran file paling besar 20 MB.";
+  return null;
 }
 
 export function buildBriefsBoardUrl(filters: {
   category: Category | "all";
   city: string;
+  page?: number;
 }): string {
   const params = new URLSearchParams();
-  if (filters.category !== "all" && VALID_CATEGORIES.has(filters.category)) {
+  if (filters.category !== "all" && filters.category.length > 0) {
     params.set("category", filters.category);
   }
   const city = filters.city.trim();
   if (city.length > 0) {
     params.set("city", city);
   }
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
   const qs = params.toString();
   return qs.length > 0 ? `/api/briefs?${qs}` : "/api/briefs";
 }
 
-export function filterBriefsClientSide(
-  briefs: DashboardBriefItem[],
-  filters: { category: Category | "all"; city: string; onlyOpen?: boolean },
-): DashboardBriefItem[] {
-  const cityNeedle = filters.city.trim().toLowerCase();
-  return briefs.filter((b) => {
-    if (filters.onlyOpen && b.status !== "open") return false;
-    if (filters.category !== "all" && b.category !== filters.category) return false;
-    if (cityNeedle.length > 0 && !b.city.toLowerCase().includes(cityNeedle)) return false;
-    return true;
-  });
+export type BriefPage = {
+  briefs: DashboardBriefItem[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+/** Membaca respons `GET /api/briefs` ({ items, total, page, per_page }); null bila bentuknya lain. */
+export function parseBriefPage(body: unknown): BriefPage | null {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const { items, total, page, per_page } = body as Record<string, unknown>;
+  if (
+    !Array.isArray(items) ||
+    typeof total !== "number" ||
+    typeof page !== "number" ||
+    typeof per_page !== "number" ||
+    per_page < 1
+  ) {
+    return null;
+  }
+  return {
+    briefs: (items as BriefApiResponse[]).map(normalizeBriefApiToItem),
+    total,
+    page,
+    pageCount: Math.max(1, Math.ceil(total / per_page)),
+  };
+}
+
+export type BriefsBoardFilters = { category: Category | "all"; city: string; page?: number };
+
+export type LoadBriefsBoardResult =
+  | { kind: "ok"; page: BriefPage; dashboardPath: string }
+  | { kind: "unauthenticated" }
+  | { kind: "error"; message: string };
+
+/** Memuat satu halaman Papan Brief beserta path `/dashboard` yang mencerminkan halamannya. */
+export async function loadBriefsBoard(
+  filters: BriefsBoardFilters,
+  fetchFn: FetchLike = fetch,
+): Promise<LoadBriefsBoardResult> {
+  try {
+    const res = await fetchFn(buildBriefsBoardUrl(filters), { cache: "no-store" });
+    if (res.status === 401) return { kind: "unauthenticated" };
+    const body: unknown = await res.json().catch(() => null);
+    const page = res.ok ? parseBriefPage(body) : null;
+    if (!page) {
+      return { kind: "error", message: extractApiErrorMessage(body, "Gagal memuat Papan Brief.") };
+    }
+    const dashboardPath =
+      page.page > 1 ? `/dashboard?tab=briefs&page=${page.page}` : "/dashboard?tab=briefs";
+    return { kind: "ok", page, dashboardPath };
+  } catch {
+    return { kind: "error", message: "Gagal terhubung ke server API." };
+  }
+}
+
+/** Nomor halaman untuk kontrol Papan Brief: semua bila ≤ 7, selain itu halaman pertama, terakhir, dan tetangga halaman aktif. */
+export function briefPageNumbers(page: number, pageCount: number): Array<number | "gap"> {
+  const out: Array<number | "gap"> = [];
+  for (let n = 1; n <= pageCount; n++) {
+    if (pageCount <= 7 || n === 1 || n === pageCount || Math.abs(n - page) <= 1) {
+      out.push(n);
+    } else if (out[out.length - 1] !== "gap") {
+      out.push("gap");
+    }
+  }
+  return out;
 }
 
 function isSafePortfolioUrl(raw: string): boolean {
@@ -447,4 +561,23 @@ export function validateOfferInput(input: OfferFormInput):
       portfolio_url: portfolioUrl,
     },
   };
+}
+
+/** Baris penulis di detail Brief: pemilik disapa langsung, pengguna lain melihat nama Klien. Tanggal dalam WIB. */
+export function briefAuthorLine(isOwner: boolean, clientName: string, createdAtIso: string): string {
+  const who = isOwner ? "Kamu posting" : `Diposting oleh ${clientName}`;
+  const created = new Date(createdAtIso);
+  if (Number.isNaN(created.getTime())) return who;
+  const date = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(created);
+  return `${who} · ${date}`;
+}
+
+/** Tombol kembali dari detail Brief memakai nama tab yang dilihat Peran itu di dashboard. */
+export function briefBackLink(role: "client" | "freelancer"): { label: string; href: string } {
+  return { label: role === "client" ? "Brief Saya" : "Papan Brief", href: "/dashboard?tab=briefs" };
 }

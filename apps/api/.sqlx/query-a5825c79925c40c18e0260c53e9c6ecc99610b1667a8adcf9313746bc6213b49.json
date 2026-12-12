@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\" FROM briefs b\n           WHERE (\n                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))\n              OR (NOT $1 AND b.status = 'open')\n           )\n             AND ($3::text IS NULL OR b.category = $3)\n             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a5825c79925c40c18e0260c53e9c6ecc99610b1667a8adcf9313746bc6213b49"
+}

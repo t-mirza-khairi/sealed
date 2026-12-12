@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
+  CheckCircle2,
   FileText,
-  FolderOpen,
   Layers,
   Link2,
   Lock,
@@ -17,19 +19,24 @@ import { STAGE_ACCENTS, type BillingToneState } from "@/components/stageAccent";
 import { BillingWorkspace } from "./BillingWorkspace";
 import {
   BILLING_COPY,
-  CATEGORY_LABELS,
+  CONTRACT_APPROVAL_COPY,
+  MAX_CONTRACT_APPROVAL_NAME_CHARS,
   MILESTONE_STATUS_LABELS,
   classifyRevisionQuota,
   deriveEvidenceTimeline,
   deriveProjectMonogram,
   formatRevisionRoundStatusLabel,
   formatRupiah,
+  formatWibTimestamp,
   isRevisionRoundPending,
   resolveClientTabStage,
   summarizeProjectBilling,
   type ClientTabKey,
 } from "./billingModel";
+import { approveClientContractAndReload } from "./clientContractApi";
 import type { ClientProjectView, ContractScope } from "./types";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type ClientProjectShellProps = {
   token: string;
@@ -65,15 +72,60 @@ export function ClientProjectShell({
   initialProject,
   initialTab,
 }: ClientProjectShellProps) {
+  const [categories] = useCategories();
+  const router = useRouter();
   const [project, setProject] = useState<ClientProjectView>(initialProject);
   const [activeTab, setActiveTab] = useState<string>(() =>
     resolveDefaultTab(initialProject, initialTab),
   );
+  const [approvalName, setApprovalName] = useState("");
+  const [approving, setApproving] = useState(false);
+  const [contractError, setContractError] = useState<string | null>(null);
+  const [contractNotice, setContractNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setProject(initialProject);
+  }, [initialProject]);
+
+  async function handleApproveContract(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (approving || project.contract.status !== "sent") return;
+
+    setApproving(true);
+    setContractError(null);
+    setContractNotice(null);
+    try {
+      const result = await approveClientContractAndReload(token, approvalName);
+      if (result.kind === "validation_error" || result.kind === "error") {
+        setContractError(result.message);
+        return;
+      }
+      if (result.kind === "not_found") {
+        setContractError(result.message);
+        router.refresh();
+        return;
+      }
+      if (result.kind === "conflict") {
+        setContractError(result.message);
+        if (result.project) {
+          setProject(result.project);
+        }
+        router.refresh();
+        return;
+      }
+      setProject(result.project);
+      setApprovalName("");
+      setContractNotice("Kontrak berhasil disetujui dan sekarang terkunci.");
+      router.refresh();
+    } finally {
+      setApproving(false);
+    }
+  }
 
   const summary = summarizeProjectBilling(project);
   const progressPercent = Math.round((summary.completedSteps / summary.totalSteps) * 100);
   const monogram = deriveProjectMonogram(project.name);
-  const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const categoryLabel = labelOf(categories, project.category);
   const timeline = deriveEvidenceTimeline(project);
 
   const totalInvoicesCount = project.milestones.reduce((acc, m) => acc + m.invoices.length, 0);
@@ -349,25 +401,168 @@ export function ClientProjectShell({
                   </div>
                 </div>
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                     project.contract.status === "approved"
                       ? "bg-verified-green-bg text-verified-green-text"
                       : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
                   }`}
                 >
-                  {project.contract.status === "approved" ? "Terkunci" : "Menunggu persetujuan"}
+                  {project.contract.status === "approved" && <Lock size={12} aria-hidden />}
+                  {project.contract.status === "approved"
+                    ? CONTRACT_APPROVAL_COPY.lockedBadge
+                    : "Menunggu persetujuan"}
                 </span>
               </div>
-              <dl className="grid gap-3 p-6 sm:grid-cols-2">
-                {SCOPE_LABELS.map((item) => (
-                  <div key={item.key} className="space-y-1">
-                    <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
-                    <dd className="text-sm text-[#1d1d1f]">
-                      {project.contract.scope[item.key]}
-                    </dd>
+
+              <div className="space-y-6 p-6">
+                {contractError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-xs text-[#991b1b]"
+                  >
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
+                    <p className="font-medium leading-relaxed">{contractError}</p>
                   </div>
-                ))}
-              </dl>
+                )}
+
+                {contractNotice && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-xs text-verified-green-text"
+                  >
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden />
+                    <p className="font-medium leading-relaxed">{contractNotice}</p>
+                  </div>
+                )}
+
+                {/* Ringkasan Harga, Kuota Putaran, Putaran Tambahan */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                    <p className="text-xs text-[#6e6e73]">Harga Kontrak</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                      {formatRupiah(project.contract.price)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                    <p className="text-xs text-[#6e6e73]">Kuota Putaran</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                      {project.contract.revision_quota} Putaran
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                    <p className="text-xs text-[#6e6e73]">Harga Putaran tambahan</p>
+                    <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f]">
+                      {formatRupiah(project.contract.extra_revision_price)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Rencana Milestone */}
+                <div className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#6e6e73]">
+                    <span className="font-semibold text-[#1d1d1f]">Rencana Milestone</span>
+                    <span className="font-mono tabular-nums">Total 100%</span>
+                  </div>
+                  <ol className="mt-3 space-y-2">
+                    {project.contract.milestones.map((plan, idx) => (
+                      <li
+                        key={`${plan.title}-${idx}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e5ea] bg-white px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-[#1d1d1f]">
+                          {idx + 1}. {plan.title}
+                        </span>
+                        <span className="font-mono tabular-nums text-[#48484d]">
+                          {plan.percent}%
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* 8 Butir Scope */}
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {SCOPE_LABELS.map((item) => (
+                    <div
+                      key={item.key}
+                      className="space-y-1 rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-3.5"
+                    >
+                      <dt className="text-xs font-semibold text-[#6e6e73]">{item.label}</dt>
+                      <dd className="whitespace-pre-line text-sm leading-relaxed text-[#1d1d1f]">
+                        {project.contract.scope[item.key]}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                {/* Persetujuan Klien atau Status Terkunci */}
+                {project.contract.status === "sent" && (
+                  <form
+                    onSubmit={handleApproveContract}
+                    className="rounded-xl border border-[#4ad0be] bg-[#fbfbfd] p-5"
+                  >
+                    <label
+                      htmlFor="client-contract-approve-name"
+                      className="block text-sm font-semibold text-[#1d1d1f]"
+                    >
+                      {CONTRACT_APPROVAL_COPY.fieldLabel}
+                    </label>
+                    <p className="mt-1 text-xs leading-relaxed text-[#6e6e73]">
+                      {CONTRACT_APPROVAL_COPY.lockNotice}
+                    </p>
+
+                    <div className="mt-3.5 flex flex-col gap-3 sm:flex-row">
+                      <input
+                        id="client-contract-approve-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        maxLength={MAX_CONTRACT_APPROVAL_NAME_CHARS}
+                        value={approvalName}
+                        onChange={(e) => {
+                          setApprovalName(e.target.value);
+                          if (contractError) setContractError(null);
+                        }}
+                        placeholder={`Contoh: ${project.client_name}`}
+                        className="h-11 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-sm text-[#1d1d1f] transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!approvalName.trim() || approving}
+                        className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#11786c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <ShieldCheck size={16} aria-hidden />
+                        {approving
+                          ? CONTRACT_APPROVAL_COPY.submittingButton
+                          : CONTRACT_APPROVAL_COPY.submitButton}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {project.contract.status === "approved" && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-verified-green-border/30 bg-verified-green-bg p-4">
+                    <div>
+                      <p className="text-xs font-semibold text-verified-green-text">
+                        {CONTRACT_APPROVAL_COPY.approvedTitle}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-[#1d1d1f]">
+                        Disetujui oleh {project.contract.approved_name ?? project.client_name}
+                      </p>
+                      {project.contract.approved_at && (
+                        <p className="mt-0.5 text-xs text-[#48484d]">
+                          Waktu persetujuan: {formatWibTimestamp(project.contract.approved_at)}
+                        </p>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-verified-green-text">
+                      <Lock size={12} aria-hidden />
+                      {CONTRACT_APPROVAL_COPY.lockedBadge}
+                    </span>
+                  </div>
+                )}
+              </div>
             </section>
           )}
 

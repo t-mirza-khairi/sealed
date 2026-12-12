@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BILLING_COPY,
+  CONTRACT_APPROVAL_COPY,
   MILESTONE_STATUS_LABELS,
   SANDBOX_NOTICE,
   classifyRevisionQuota,
@@ -17,6 +18,7 @@ import {
   resolveClientTabStage,
   summarizeMilestoneBilling,
   summarizeProjectBilling,
+  validateContractApprovalName,
 } from "./billingModel.ts";
 import type { ClientMilestoneView, ClientProjectView } from "./types.ts";
 
@@ -367,5 +369,33 @@ test("resolveClientTabStage maps /p/[token] tabs to stage accents and billing st
   assert.equal(evidence.stageKey, "evidence");
   assert.equal(evidence.label, "Paket Bukti");
   assert.match(evidence.accentBorderClass, /stage-evidence-accent/);
+});
+
+test("validateContractApprovalName rejects empty or oversized names and trims valid input", () => {
+  assert.deepEqual(validateContractApprovalName(""), {
+    ok: false,
+    message: "Ketik nama Anda untuk menyetujui Kontrak.",
+  });
+  assert.deepEqual(validateContractApprovalName("   \n\t  "), {
+    ok: false,
+    message: "Ketik nama Anda untuk menyetujui Kontrak.",
+  });
+  assert.deepEqual(validateContractApprovalName("a".repeat(101)), {
+    ok: false,
+    message: "Nama persetujuan maksimal 100 karakter.",
+  });
+  assert.deepEqual(validateContractApprovalName("  Rina Kopi Senja  "), {
+    ok: true,
+    name: "Rina Kopi Senja",
+  });
+});
+
+test("CONTRACT_APPROVAL_COPY explains lock behavior without forbidden escrow or non-glossary terms", () => {
+  const serialized = JSON.stringify(CONTRACT_APPROVAL_COPY);
+  assert.match(CONTRACT_APPROVAL_COPY.lockNotice, /terkunci/i);
+  assert.equal(
+    /saldo|dompet|dana ditahan|cairkan|escrow|tahap|fase|invoice|bill/i.test(serialized),
+    false,
+  );
 });
 

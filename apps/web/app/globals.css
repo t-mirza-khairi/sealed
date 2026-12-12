@@ -80,7 +80,7 @@
 /* Dashboard: bagian dan kartu ringkasan masuk bertahap, angka menajam, bar pelunasan terisi. */
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-arrive > div > *,
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > * {
+  .dashboard-arrive .dashboard-kpi-strip > * {
     animation: dashboard-rise 0.875s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
@@ -88,27 +88,27 @@
     animation-delay: 0.1s;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(1) {
+  .dashboard-arrive .dashboard-kpi-strip > *:nth-child(1) {
     animation-delay: 0.175s;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(2) {
+  .dashboard-arrive .dashboard-kpi-strip > *:nth-child(2) {
     animation-delay: 0.25s;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(3) {
+  .dashboard-arrive .dashboard-kpi-strip > *:nth-child(3) {
     animation-delay: 0.325s;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] > *:nth-child(4) {
+  .dashboard-arrive .dashboard-kpi-strip > *:nth-child(4) {
     animation-delay: 0.4s;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] p.tabular-nums {
+  .dashboard-arrive .dashboard-kpi-value {
     animation: dashboard-focus 1s cubic-bezier(0.16, 1, 0.3, 1) 0.44s backwards;
   }
 
-  .dashboard-arrive section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div > div {
+  .dashboard-arrive .dashboard-kpi-bar-fill {
     transform-origin: left;
     animation: dashboard-fill 1.375s cubic-bezier(0.16, 1, 0.3, 1) 0.625s backwards;
   }
@@ -136,7 +136,7 @@
 }
 
 /* Dashboard: empat angka ringkasan menyatu dalam satu pita tinta gelap. */
-.dashboard-ink section[aria-label="Ringkasan angka utama"] {
+.dashboard-ink .dashboard-kpi-strip {
   gap: 0;
   overflow: hidden;
   border-radius: 18px;
@@ -146,82 +146,76 @@
     0 24px 44px -24px rgb(29 29 31 / 0.55);
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div {
+.dashboard-ink .dashboard-kpi-card {
   border: 0;
   border-radius: 0;
   background: transparent;
   padding: 18px 20px;
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div + div {
+.dashboard-ink .dashboard-kpi-card + .dashboard-kpi-card {
   box-shadow: inset 1px 0 0 rgb(245 245 247 / 0.1);
 }
 
 @media (max-width: 1023px) {
-  .dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(3) {
+  .dashboard-ink .dashboard-kpi-card:nth-child(3) {
     box-shadow: inset 0 1px 0 rgb(245 245 247 / 0.1);
   }
 
-  .dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(4) {
+  .dashboard-ink .dashboard-kpi-card:nth-child(4) {
     box-shadow:
       inset 1px 0 0 rgb(245 245 247 / 0.1),
       inset 0 1px 0 rgb(245 245 247 / 0.1);
   }
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div > span:first-child,
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div p:not(:nth-child(2)) {
+.dashboard-ink .dashboard-kpi-label,
+.dashboard-ink .dashboard-kpi-meta {
   color: #aaaaaa;
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div > p:nth-child(2) {
+.dashboard-ink .dashboard-kpi-value {
   color: #f5f5f7;
   font-size: 2rem;
   letter-spacing: -0.04em;
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] > div:nth-child(3) p:last-child {
+.dashboard-ink .dashboard-kpi-delta {
   color: #4ad0be;
 }
 
-.dashboard-ink section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div {
+.dashboard-ink .dashboard-kpi-bar-track {
   background: rgb(245 245 247 / 0.12);
 }
 
-/* Warna isi bar dipasang inline oleh komponen; strip gelap memakai teal segel. */
-.dashboard-ink section[aria-label="Ringkasan angka utama"] .space-y-1\.5 > div > div {
-  background-color: #4ad0be !important;
+.dashboard-ink .dashboard-kpi-bar-fill {
+  background-color: #4ad0be;
 }
 
 /* Dashboard: Daftar Proyek Aktif memimpin dengan kepala teal padat; kartu samping dibuat tenang. */
-.dashboard-accent section[aria-labelledby="card-active-projects-heading"] {
+.dashboard-accent .dashboard-projects-panel {
   border-color: #158477;
   box-shadow: 0 18px 36px -24px rgb(21 132 119 / 0.45);
 }
 
-.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child {
+.dashboard-accent .dashboard-projects-panel-head {
   background: #158477;
   border-bottom-color: #11786c;
 }
 
-.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child :is(h2, p, button) {
+.dashboard-accent .dashboard-projects-panel-head :is(h2, p, button) {
   color: #ffffff;
 }
 
-.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child button:hover {
+.dashboard-accent .dashboard-projects-panel-head button:hover {
   background: rgb(255 255 255 / 0.14);
 }
 
-.dashboard-accent section[aria-labelledby="card-active-projects-heading"] > div:first-child button:focus-visible {
+.dashboard-accent .dashboard-projects-panel-head button:focus-visible {
   outline-color: #ffffff;
 }
 
-.dashboard-accent
-  :is(
-    section[aria-labelledby="card-action-queue-heading"],
-    section[aria-labelledby="card-ai-fallback-heading"],
-    section[aria-labelledby="card-status-heading"]
-  ) {
+.dashboard-accent .dashboard-card-calm {
   border-color: #ececf0;
   box-shadow: none;
 }
@@ -237,24 +231,23 @@
   font-size: 14px;
 }
 
-/* Judul kartu memakai kelas Tailwind text-sm/text-base yang berbeda-beda; disamakan di sini. */
-.dashboard-type h2 {
-  font-size: 15px !important;
+.dashboard-type .dashboard-card-title {
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.dashboard-type :is(h2 + p, div:has(> h2) + p) {
+.dashboard-type .dashboard-card-sub {
   font-size: 12.5px;
   line-height: 1.45;
 }
 
-.dashboard-type section[aria-label="Ringkasan angka utama"] > div > span:first-child {
+.dashboard-type .dashboard-kpi-label {
   font-size: 10.5px;
   letter-spacing: 0.07em;
 }
 
-.dashboard-type section[aria-label="Ringkasan angka utama"] > div p:not(:nth-child(2)) {
+.dashboard-type .dashboard-kpi-meta {
   font-size: 12px;
 }
 
@@ -268,35 +261,160 @@
   margin-top: 28px !important;
 }
 
-.dashboard-rhythm > div > div:first-child {
+.dashboard-rhythm .dashboard-main-header {
   padding-bottom: 22px;
 }
 
-.dashboard-rhythm :is(.flex.flex-col.gap-5, .grid.items-start.gap-5) {
+.dashboard-rhythm .dashboard-overview-stack {
   gap: 24px;
 }
 
-.dashboard-rhythm section[aria-labelledby] {
+.dashboard-rhythm .dashboard-card {
   padding: 20px;
 }
 
-.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] {
+.dashboard-rhythm .dashboard-projects-panel {
   padding: 0;
 }
 
-.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] > div:first-child {
+.dashboard-rhythm .dashboard-projects-panel-head {
   padding: 18px 20px 14px;
 }
 
-.dashboard-rhythm section[aria-labelledby="card-active-projects-heading"] > div + div {
+.dashboard-rhythm .dashboard-projects-panel-body {
   padding: 18px 20px 20px;
 }
 
-.dashboard-rhythm section[aria-labelledby] > div:first-child + * {
+.dashboard-rhythm .dashboard-card > div:first-child + * {
   margin-top: 16px;
 }
 
-/* Dashboard di layar lebar (>= 1440px): konten 1400px, angka lebih besar, kolom samping 380px menempel. */
+/* Dashboard: baris grafik & Daftar Proyek Aktif berbagi grid 1fr / 340px dengan tinggi kartu sejajar. */
+:is(.dashboard-charts-grid, .dashboard-overview-split) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+@media (min-width: 1280px) {
+  :is(.dashboard-charts-grid, .dashboard-overview-split) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.dashboard-rhythm :is(.dashboard-charts-grid, .dashboard-overview-rail) > .dashboard-card {
+  padding: 28px;
+}
+
+.dashboard-revenue-svg {
+  max-height: 204px;
+}
+
+.dashboard-status-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.dashboard-status-body {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.dashboard-status-foot {
+  padding-top: 12px;
+}
+
+@keyframes dashboard-draw-line {
+  from {
+    stroke-dashoffset: 1200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dashboard-ring-pulse {
+  0%,
+  100% {
+    r: 10;
+    opacity: 0.35;
+  }
+  50% {
+    r: 14;
+    opacity: 0.12;
+  }
+}
+
+.dashboard-draw-path {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 2px 6px rgba(74, 208, 190, 0.35));
+  animation: dashboard-draw-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.dashboard-dot-halo {
+  animation: dashboard-ring-pulse 2.2s ease-in-out infinite;
+}
+
+.dashboard-donut-arc {
+  transition: stroke-width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.dashboard-legend-row {
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-draw-path,
+  .dashboard-dot-halo {
+    animation: none;
+  }
+
+  .dashboard-donut-arc,
+  .dashboard-legend-row {
+    transition: none;
+  }
+}
+
+.dashboard-overview-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-overview-main > section {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-overview-main > section > div + div {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dashboard-overview-rail {
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.dashboard-overview-rail > section:first-child {
+  flex: 1 1 auto;
+}
+
+.dashboard-rhythm .dashboard-overview-main .dashboard-projects-panel-head {
+  padding: 20px 28px 16px;
+}
+
+.dashboard-rhythm .dashboard-overview-main .dashboard-projects-panel-body {
+  padding: 20px 28px 24px;
+}
+
+/* Dashboard di layar lebar (>= 1440px): konten 1400px dan angka utama lebih besar. */
 @media (min-width: 1440px) {
   .dashboard-wide > div {
     max-width: 1400px;
@@ -306,21 +424,825 @@
     font-size: 40px;
   }
 
-  .dashboard-wide section[aria-label="Ringkasan angka utama"] > div {
+  .dashboard-wide .dashboard-kpi-card {
     padding: 24px 28px;
   }
 
-  .dashboard-wide section[aria-label="Ringkasan angka utama"] > div > p:nth-child(2) {
+  .dashboard-wide .dashboard-kpi-value {
     font-size: 2.5rem;
   }
+}
 
-  .dashboard-wide .grid.items-start.gap-5 {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 32px;
+/* Kartu Kontrak Freelancer: lembar kertas bertint biru tipis dengan pulau isian putih. */
+.contract-sheet {
+  --contract-sheet-bg: color-mix(in oklab, var(--stage-contract-tint) 50%, #ffffff);
+  --contract-sheet-border: color-mix(in oklab, #bfd2eb 50%, #d2d2d7);
+  --contract-sheet-muted: color-mix(in oklab, #3c5273 50%, #57575c);
+  --contract-sheet-ink: color-mix(in oklab, var(--stage-contract-accent) 50%, #1d1d1f);
+  background: var(--contract-sheet-bg);
+  border-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-header {
+  border-bottom-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-title,
+.contract-sheet-section-heading {
+  color: var(--contract-sheet-ink);
+}
+
+.contract-sheet-muted {
+  color: var(--contract-sheet-muted);
+}
+
+.contract-sheet-island,
+.contract-sheet-textarea {
+  background: #ffffff;
+  border-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-footer {
+  background: color-mix(in oklab, var(--contract-sheet-bg) 94%, transparent);
+  border-top-color: var(--contract-sheet-border);
+}
+
+.contract-sheet-badge {
+  background: #ffffff;
+  color: var(--contract-sheet-ink);
+  border-color: var(--contract-sheet-border);
+}
+
+/* 3 kelompok butir dapat dilipat untuk 8 Butir Scope di Kartu Kontrak. */
+.contract-scope {
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+.contract-scope-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.contract-scope-group {
+  border-radius: 12px;
+  border: 1px solid var(--contract-sheet-border, #d2d2d7);
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.contract-scope-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.contract-scope-summary::-webkit-details-marker {
+  display: none;
+}
+
+.contract-scope-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #f0f0f3;
+}
+
+.contract-scope-field {
+  resize: none;
+  border-color: #d8dce3;
+  background: #fafbfc;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.contract-scope-field:hover {
+  border-color: #b4bfd0;
+}
+
+.contract-scope-field:focus {
+  background: #ffffff;
+  border-color: #158477;
+}
+
+/* Workbench Proyek Freelancer: spine Link Klien + Milestone di kiri, lembar Kontrak lebar di kanan. */
+.project-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.project-spine {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.project-spine-card {
+  --spine-card-pad: 18px;
+  padding: var(--spine-card-pad);
+}
+
+.project-spine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.project-spine-milestones {
+  overflow: hidden;
+  border-color: color-mix(in oklab, #e5e5ea 50%, #99dcd3);
+  background-color: #ffffff;
+}
+
+.project-spine-milestones-header {
+  margin: calc(var(--spine-card-pad) * -1) calc(var(--spine-card-pad) * -1) 0;
+  padding: 16px var(--spine-card-pad) 14px;
+  border-bottom: 1px solid color-mix(in oklab, #f0f0f3 50%, #c6ebe6);
+  background-color: color-mix(in oklab, #ffffff 50%, #e8f7f5);
+}
+
+.project-spine-milestones-title {
+  color: color-mix(in oklab, var(--page-ink) 82.5%, #0e6359);
+}
+
+.project-spine-milestones-sub {
+  color: color-mix(in oklab, #6e6e73 50%, #2c5f58);
+}
+
+.project-spine-milestones-quota {
+  color: color-mix(in oklab, var(--page-ink) 50%, #0e6359);
+}
+
+.project-spine-milestones-item {
+  border-color: color-mix(in oklab, #e5e5ea 50%, #cdebe7);
+  background-color: color-mix(in oklab, #fbfbfd 50%, #f6fbfa);
+}
+
+.project-spine-milestones-index {
+  background-color: color-mix(in oklab, var(--page-ink) 50%, var(--stage-preview-accent));
+  color: #ffffff;
+  border: 1px solid color-mix(in oklab, var(--page-ink) 50%, #0e6359);
+}
+
+.project-spine-milestones-note {
+  border-color: color-mix(in oklab, #e5e5ea 50%, #bce5df);
+  background-color: color-mix(in oklab, var(--page-bg) 50%, #edf8f6);
+  color: color-mix(in oklab, #6e6e73 50%, #0e6359);
+}
+
+.project-spine-milestones-note-icon {
+  color: color-mix(in oklab, #48484d 50%, var(--stage-preview-accent));
+}
+
+.project-evidence-link {
+  border-color: color-mix(in oklab, var(--page-ink) 50%, #003f85);
+  background-color: color-mix(in oklab, var(--page-ink) 50%, var(--stage-contract-accent));
+  color: #ffffff;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.project-evidence-link:hover {
+  border-color: color-mix(in oklab, #111113 50%, #003570);
+  background-color: color-mix(in oklab, #333336 50%, #00438a);
+}
+
+.project-evidence-link:focus-visible {
+  outline: 2px solid var(--stage-contract-accent);
+  outline-offset: 2px;
+}
+
+.project-contract-status {
+  border-radius: 4px;
+  border: 1px dashed var(--stage-brief-accent);
+  background-color: var(--stage-brief-tint);
+  color: #5c3b18;
+}
+
+.project-contract-status[data-status="sent"] {
+  border-style: solid;
+  border-color: var(--pending-amber-border);
+  background-color: var(--pending-amber-bg);
+  color: var(--pending-amber-text);
+}
+
+.project-contract-status[data-status="approved"] {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--verified-green-border) 40%, transparent);
+  background-color: var(--verified-green-bg);
+  color: var(--verified-green-text);
+}
+
+.contract-finance-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.contract-milestone-section {
+  margin-top: 20px;
+}
+
+.contract-milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.contract-milestone-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.contract-milestone-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 2 / -1;
+  justify-content: space-between;
+}
+
+@media (min-width: 640px) {
+  .contract-finance-strip {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 1fr);
+    align-items: start;
   }
 
-  .dashboard-wide .grid.items-start.gap-5 > div:last-child {
+  .contract-finance-price {
+    border-bottom: 0;
+    border-right: 1px solid #e5e5ea;
+    padding-bottom: 0;
+    padding-right: 12px;
+  }
+
+  .contract-milestone-row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+
+  .contract-milestone-meta {
+    grid-column: auto;
+    justify-content: flex-end;
+    order: 3;
+  }
+
+  .contract-milestone-percent {
+    order: 4;
+  }
+
+  .contract-milestone-delete {
+    order: 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .project-workbench {
+    grid-template-columns: 360px minmax(0, 1fr);
+  }
+
+  .project-spine {
     position: sticky;
     top: 24px;
+  }
+}
+
+/* Tab Proyek Saya (Dashboard): aksen tinta kontrak biru (#0051a8, bobot 65%) dengan kaki kartu putih. */
+.dashboard-projects-header {
+  border-bottom-color: color-mix(in oklab, #e5e5ea 35%, #bfd2eb);
+}
+
+.dashboard-projects-pill-active {
+  background-color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  border-color: color-mix(in oklab, #1d1d1f 35%, #00438a);
+  color: #ffffff;
+}
+
+.dashboard-projects-pill-idle {
+  border-color: color-mix(in oklab, #d2d2d7 35%, #c6d7ee);
+  color: color-mix(in oklab, #48484d 35%, #1f446e);
+}
+
+.dashboard-projects-pill-idle:hover {
+  background-color: color-mix(in oklab, #fbfbfd 35%, #eef4fc);
+}
+
+.dashboard-projects-card {
+  overflow: hidden;
+  padding: 0;
+  border-color: color-mix(in oklab, #e5e5ea 35%, #bfd2eb);
+}
+
+.dashboard-projects-card-top {
+  padding: 20px 20px 14px;
+}
+
+.dashboard-projects-progress-track {
+  background-color: color-mix(in oklab, rgb(29 29 31 / 0.15) 35%, #dbe7f6);
+}
+
+.dashboard-projects-progress-fill {
+  background-color: color-mix(in oklab, #11786c 35%, #0051a8);
+}
+
+.dashboard-projects-card-foot {
+  padding: 14px 20px;
+  background-color: #ffffff;
+  border-top-color: color-mix(in oklab, #f0f0f3 35%, #cdddf2);
+}
+
+.dashboard-projects-btn-primary {
+  background-color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  color: #ffffff;
+}
+
+.dashboard-projects-btn-primary:hover {
+  background-color: color-mix(in oklab, #48484d 35%, #003e82);
+}
+
+.dashboard-projects-btn-secondary {
+  border-color: color-mix(in oklab, #d2d2d7 35%, #9abae3);
+  color: color-mix(in oklab, #1d1d1f 35%, #0051a8);
+  background-color: #ffffff;
+}
+
+.dashboard-projects-btn-secondary:hover {
+  background-color: color-mix(in oklab, #f5f5f7 35%, #e3eefb);
+}
+
+/* Kontrol tinggi 44px pada kanvas dashboard. */
+
+.dashboard-ctrl {
+  height: 44px;
+  min-height: 44px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-tile-card,
+  .dashboard-ctrl {
+    transition: none;
+  }
+}
+
+/* Tata letak terpusat dan baris Penawaran pada halaman detail Brief. */
+.brief-ledger-shell {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.brief-card {
+  border-radius: 16px;
+  border: 1px solid #e5e5ea;
+  background: #ffffff;
+}
+
+.brief-pad {
+  padding: 20px;
+}
+
+.brief-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.brief-offer-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.brief-offer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .brief-offer-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .brief-offer-lead {
+    width: 200px;
+    flex-shrink: 0;
+  }
+
+  .brief-offer-act {
+    width: 176px;
+    flex-shrink: 0;
+    align-self: center;
+  }
+}
+
+.brief-missing-box {
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  /* Saran, bukan keputusan: latar ringan dan garis putus-putus (DESIGN.md, The AI-vs-Human Signal Rule). */
+  background: color-mix(in srgb, #eef4fc 45%, #ffffff);
+  border: 1px dashed color-mix(in srgb, #0051a8 40%, #d2d2d7);
+}
+
+.brief-missing-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.brief-missing-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #003d80;
+}
+
+.brief-missing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .brief-missing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.brief-missing-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1d1d1f;
+}
+
+.brief-missing-dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  /* Sejajar dengan baris pertama teks 13px/1.5 saat label terlipat. */
+  margin-top: 7px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, #0051a8 55%, #ffffff);
+}
+
+.brief-missing-body {
+  padding: 10px 16px 12px;
+  border-top: 1px dashed color-mix(in srgb, #0051a8 25%, #e5e5ea);
+  color: #48484d;
+}
+
+.brief-dossier-root {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brief-dossier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.brief-dossier-title {
+  font-size: 1.5rem;
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1d1d1f;
+}
+
+.brief-dossier-author {
+  font-size: 13px;
+  color: #6e6e73;
+}
+
+.brief-dossier-spec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid #e5e5ea;
+  border-bottom: 1px solid #e5e5ea;
+}
+
+@media (min-width: 640px) {
+  .brief-dossier-spec {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .brief-dossier-spec-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.brief-dossier-cell {
+  padding: 12px;
+}
+
+.brief-dossier-dt {
+  font-size: 12px;
+  color: #6e6e73;
+}
+
+.brief-dossier-dd {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1d1d1f;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief-dossier-dd-hero {
+  font-weight: 700;
+  color: #11786c;
+}
+
+.brief-dossier-desc {
+  border-radius: 12px;
+  border: 1px solid #e5e5ea;
+  background: #fbfbfd;
+  padding: 12px 16px;
+}
+
+.brief-dossier-desc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #48484d;
+}
+
+.brief-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.brief-gallery a {
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid #e5e5ea;
+  background: #ffffff;
+}
+
+.brief-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brief-dossier-desc-body {
+  margin-top: 6px;
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #1d1d1f;
+}
+
+/* Kartu Papan Brief: ikon kotak menggantung di atas kartu, isi terpusat, chip Tenggat di kaki. */
+.brief-tile-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 28px;
+  padding: 38px 16px 14px;
+  border-radius: 16px;
+  border: 1px solid #e5e5ea;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(29, 29, 31, 0.04), 0 14px 30px -22px rgba(29, 29, 31, 0.28);
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+.brief-tile-card:hover {
+  border-color: var(--stage-offer-border);
+  box-shadow: 0 1px 2px rgba(29, 29, 31, 0.04), 0 18px 36px -22px rgba(29, 29, 31, 0.36);
+}
+
+.brief-tile-card:focus-within {
+  border-color: #158477;
+}
+
+.brief-tile-icon {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid rgba(29, 29, 31, 0.08);
+  border-radius: 14px;
+  /* Warna dasar untuk Kategori buatan Klien (ADR 0008); tiga Kategori awal punya warna sendiri. */
+  background: #48484d;
+  color: #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 10px 20px -10px var(--tile-shadow, rgba(29, 29, 31, 0.45));
+}
+
+.brief-tile-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brief-tile-icon-graphic_design {
+  background: #158477;
+  --tile-shadow: rgba(21, 132, 119, 0.6);
+}
+
+.brief-tile-icon-illustration {
+  background: #a8733a;
+  --tile-shadow: rgba(168, 115, 58, 0.6);
+}
+
+.brief-tile-icon-product_photo_editing {
+  background: var(--stage-contract-accent);
+  --tile-shadow: rgba(0, 81, 168, 0.55);
+}
+
+.brief-tile-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--page-ink);
+}
+
+/* Seluruh kartu dapat diklik lewat tautan judul. */
+.brief-tile-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+
+.brief-tile-title:focus-visible {
+  outline: none;
+}
+
+.brief-tile-title:focus-visible::after {
+  outline: 2px solid #158477;
+  outline-offset: 2px;
+}
+
+.brief-tile-sub {
+  max-width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #6e6e73;
+}
+
+.brief-tile-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+  margin-bottom: 14px;
+}
+
+.brief-tile-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid #d2d2d7;
+  border-radius: 999px;
+  background: #f5f5f7;
+  font-size: 11px;
+  font-weight: 500;
+  color: #48484d;
+}
+
+.brief-tile-chip-open {
+  border-color: rgba(59, 109, 17, 0.3);
+  background: #eef6e7;
+  color: #27500a;
+}
+
+.brief-tile-budget {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  /* Mendorong Anggaran dan kaki kartu ke bawah agar sejajar antar kartu sebaris. */
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--page-ink);
+}
+
+.brief-tile-budget strong {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brief-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e5ea;
+  font-size: 11px;
+  color: #6e6e73;
+}
+
+.brief-tile-offers {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.brief-tile-offers-active {
+  font-weight: 600;
+  color: #11786c;
+}
+
+.brief-tile-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #f5f5f7;
+  color: #48484d;
+}
+
+.brief-tile-deadline-soon {
+  background: var(--pending-amber-bg);
+  color: var(--pending-amber-text);
+}
+
+.brief-tile-deadline-past {
+  color: #6e6e73;
+  text-decoration: line-through;
+}
+
+.dashboard-brief-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .dashboard-brief-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-brief-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard-brief-grid {
+    gap: 16px;
   }
 }

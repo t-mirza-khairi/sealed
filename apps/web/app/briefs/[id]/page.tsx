@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { BriefDetailWorkspace } from "@/components/brief/BriefDetailWorkspace";
-import type { BriefDetailApiResponse } from "@/components/brief/briefModel";
+import { briefBackLink, type BriefDetailApiResponse } from "@/components/brief/briefModel";
 import { extractApiErrorMessage } from "@/components/dashboard/dashboardModel";
 import type { CurrentUser } from "@/components/dashboard/types";
 
@@ -104,17 +104,20 @@ export default async function BriefDetailPage({
     redirect("/onboarding");
   }
 
+  const backLink = briefBackLink(user.role);
+
   return (
     <div className="min-h-svh bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light]">
       <header className="border-b border-[#e5e5ea] bg-white">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        {/* 908px = kolom konten 860px (.brief-ledger-shell) + padding 2×24px, agar tepi kiri header sejajar kartu. */}
+        <div className="mx-auto flex max-w-[908px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
-              href="/dashboard?tab=briefs"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e5e5ea] bg-white px-3 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+              href={backLink.href}
+              className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-[#e5e5ea] bg-white px-3.5 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
             >
-              <ArrowLeft size={14} aria-hidden />
-              Papan Brief
+              <ArrowLeft size={16} aria-hidden />
+              {backLink.label}
             </Link>
             <Logo className="text-base text-[#1d1d1f]" />
           </div>
@@ -124,7 +127,7 @@ export default async function BriefDetailPage({
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1120px] px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto max-w-[908px] px-4 py-6 sm:px-6 sm:py-8">
         <BriefDetailWorkspace user={user} initialBrief={briefRes.data} />
       </main>
     </div>

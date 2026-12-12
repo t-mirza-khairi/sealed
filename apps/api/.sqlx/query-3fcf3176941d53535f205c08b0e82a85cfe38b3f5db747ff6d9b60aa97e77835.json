@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT deliverable, initial_concepts, format, exclusions FROM categories WHERE slug = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "deliverable",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "initial_concepts",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "format",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "exclusions",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3fcf3176941d53535f205c08b0e82a85cfe38b3f5db747ff6d9b60aa97e77835"
+}

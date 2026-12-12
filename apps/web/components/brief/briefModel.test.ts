@@ -3,12 +3,18 @@ import test from "node:test";
 import {
   MISSING_ITEM_META,
   appendChecklistPrompt,
+  briefAuthorLine,
+  briefBackLink,
+  briefDeadlineChip,
   buildBriefsBoardUrl,
-  filterBriefsClientSide,
+  checkReferenceImageFile,
+  parseBriefPage,
+  briefPageNumbers,
   formatBudgetPreview,
   formatDeadlineDistance,
   formatMissingChecklistSummary,
   isImagePortfolioUrl,
+  loadBriefsBoard,
   normalizeBriefApiToItem,
   validateBriefInput,
   validateOfferInput,
@@ -17,7 +23,7 @@ import {
 test("validateBriefInput rejects invalid fields and normalizes valid brief", () => {
   const today = new Date(2026, 11, 11);
   const invalid = validateBriefInput({
-    category: "video",
+    category: "  ",
     title: "   ",
     description: "",
     budget: "0",
@@ -116,7 +122,7 @@ test("normalizeBriefApiToItem maps API BriefListItem/BriefView to DashboardBrief
   assert.ok(item.deadlineLabel.includes("2026") || item.deadlineLabel.includes("Des"));
 });
 
-test("buildBriefsBoardUrl constructs query string from category and city filters", () => {
+test("buildBriefsBoardUrl constructs query string from filters and page, omitting page 1", () => {
   assert.equal(buildBriefsBoardUrl({ category: "all", city: "   " }), "/api/briefs");
   assert.equal(
     buildBriefsBoardUrl({ category: "graphic_design", city: "" }),
@@ -130,64 +136,60 @@ test("buildBriefsBoardUrl constructs query string from category and city filters
     buildBriefsBoardUrl({ category: "illustration", city: "Kota Batu" }),
     "/api/briefs?category=illustration&city=Kota+Batu",
   );
+  assert.equal(
+    buildBriefsBoardUrl({ category: "all", city: "", page: 1 }),
+    "/api/briefs",
+  );
+  assert.equal(
+    buildBriefsBoardUrl({ category: "illustration", city: "Batu", page: 3 }),
+    "/api/briefs?category=illustration&city=Batu&page=3",
+  );
 });
 
-test("filterBriefsClientSide enforces open status when requested and filters category/city", () => {
-  const sample = [
-    normalizeBriefApiToItem({
-      id: 1,
-      category: "graphic_design",
-      title: "Logo A",
-      description: "Desc",
-      budget: 1_000_000,
-      deadline: "2026-12-20",
-      city: "Malang",
-      status: "open",
-      missing_items: [],
-      client_name: "Rina",
-      offer_count: 2,
-    }),
-    normalizeBriefApiToItem({
-      id: 2,
-      category: "graphic_design",
-      title: "Logo B",
-      description: "Desc",
-      budget: 1_000_000,
-      deadline: "2026-12-20",
-      city: "Malang",
-      status: "closed",
-      missing_items: [],
-      client_name: "Rina",
-      offer_count: 3,
-      selected_offer_id: 9,
-      project_id: 77,
-    }),
-    normalizeBriefApiToItem({
-      id: 3,
-      category: "illustration",
-      title: "Ilustrasi C",
-      description: "Desc",
-      budget: 2_000_000,
-      deadline: "2026-12-22",
-      city: "Surabaya",
-      status: "open",
-      missing_items: [],
-      client_name: "Budi",
-      offer_count: 1,
-    }),
-  ];
-
-  const openMalang = filterBriefsClientSide(sample, {
-    category: "graphic_design",
-    city: "mal",
-    onlyOpen: true,
+test("parseBriefPage reads the paginated board response and rejects other shapes", () => {
+  const page = parseBriefPage({
+    items: [
+      {
+        id: 2,
+        category: "graphic_design",
+        title: "Logo B",
+        description: "Desc",
+        budget: 1_000_000,
+        deadline: "2026-12-20",
+        city: "Malang",
+        status: "closed",
+        missing_items: [],
+        client_name: "Rina",
+        offer_count: 3,
+        selected_offer_id: 9,
+        project_id: 77,
+      },
+    ],
+    total: 13,
+    page: 2,
+    per_page: 12,
   });
+  assert.ok(page);
+  assert.equal(page.total, 13);
+  assert.equal(page.page, 2);
+  assert.equal(page.pageCount, 2);
   assert.deepEqual(
-    openMalang.map((b) => b.id),
-    [1],
+    page.briefs.map((b) => [b.id, b.selectedOfferId, b.projectId]),
+    [[2, 9, 77]],
   );
-  assert.equal(sample[1].selectedOfferId, 9);
-  assert.equal(sample[1].projectId, 77);
+
+  assert.equal(parseBriefPage([]), null);
+  assert.equal(parseBriefPage({ message: "Gagal" }), null);
+  assert.equal(parseBriefPage(null), null);
+});
+
+test("briefPageNumbers shows every page up to 7 and collapses the rest around the current page", () => {
+  assert.deepEqual(briefPageNumbers(1, 1), [1]);
+  assert.deepEqual(briefPageNumbers(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(briefPageNumbers(5, 10), [1, "gap", 4, 5, 6, "gap", 10]);
+  assert.deepEqual(briefPageNumbers(1, 10), [1, 2, "gap", 10]);
+  assert.deepEqual(briefPageNumbers(10, 10), [1, "gap", 9, 10]);
+  assert.deepEqual(briefPageNumbers(3, 10), [1, 2, 3, 4, "gap", 10]);
 });
 
 test("validateOfferInput validates offer fields and rejects unsafe portfolio URLs", () => {
@@ -261,4 +263,125 @@ test("validateBriefInput rejects a Tenggat before today but accepts today", () =
   assert.equal(past.ok, false);
   if (!past.ok) assert.equal(past.fieldErrors.deadline, "Tenggat tidak boleh sebelum hari ini.");
   assert.equal(validateBriefInput({ ...base, deadline: "2026-12-11" }, today).ok, true);
+});
+
+test("normalizeBriefApiToItem carries the reference thumbnail, or null without images", () => {
+  const base = {
+    id: 7,
+    category: "graphic_design" as const,
+    title: "Logo",
+    description: "x",
+    budget: 1,
+    deadline: "2026-12-20",
+    city: "Malang",
+    status: "open" as const,
+    missing_items: [],
+    client_name: "Rina",
+  };
+  assert.equal(normalizeBriefApiToItem(base).thumbnailUrl, null);
+  assert.equal(
+    normalizeBriefApiToItem({ ...base, thumbnail_url: "https://s3/thumb.jpg" }).thumbnailUrl,
+    "https://s3/thumb.jpg",
+  );
+  assert.equal(
+    normalizeBriefApiToItem({
+      ...base,
+      images: [{ id: 1, url: "https://s3/a.png", thumbnail_url: "https://s3/a-thumb.jpg" }],
+    }).thumbnailUrl,
+    "https://s3/a-thumb.jpg",
+  );
+});
+
+test("checkReferenceImageFile accepts PNG/JPG up to 20 MB and at most 3 images", () => {
+  assert.equal(checkReferenceImageFile({ name: "logo-lama.PNG", size: 10 }, 0), null);
+  assert.equal(checkReferenceImageFile({ name: "foto.jpeg", size: 10 }, 2), null);
+  assert.match(checkReferenceImageFile({ name: "foto.jpg", size: 10 }, 3) ?? "", /paling banyak 3/);
+  assert.match(checkReferenceImageFile({ name: "moodboard.pdf", size: 10 }, 0) ?? "", /PNG atau JPG/);
+  assert.match(checkReferenceImageFile({ name: "kosong.png", size: 0 }, 0) ?? "", /kosong/);
+  assert.match(
+    checkReferenceImageFile({ name: "besar.png", size: 20 * 1024 * 1024 + 1 }, 0) ?? "",
+    /20 MB/,
+  );
+});
+
+test("briefDeadlineChip shows remaining time and flags close or past deadlines", () => {
+  const today = new Date(2026, 11, 12);
+  assert.deepEqual(briefDeadlineChip("2026-12-26", today), { label: "2 minggu lagi", tone: "normal" });
+  assert.deepEqual(briefDeadlineChip("2026-12-20", today), { label: "8 hari lagi", tone: "normal" });
+  assert.deepEqual(briefDeadlineChip("2026-12-15", today), { label: "3 hari lagi", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-13", today), { label: "Besok", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-12", today), { label: "Hari ini", tone: "soon" });
+  assert.deepEqual(briefDeadlineChip("2026-12-01", today), { label: "Tenggat lewat", tone: "past" });
+  assert.equal(briefDeadlineChip("bukan-tanggal", today), null);
+});
+
+test("normalizeBriefApiToItem keeps the raw deadline for the card chip", () => {
+  const item = normalizeBriefApiToItem({
+    id: 1, title: "Logo", category: "graphic_design", city: "Malang", budget: 1, deadline: "2026-12-26",
+    status: "open", client_name: "Rina",
+  } as Parameters<typeof normalizeBriefApiToItem>[0]);
+  assert.equal(item.deadline, "2026-12-26");
+});
+
+const fakeFetch =
+  (status: number, body: unknown, calls: string[] = []) =>
+  async (input: string | URL | Request) => {
+    calls.push(String(input));
+    return new Response(JSON.stringify(body), { status });
+  };
+
+test("loadBriefsBoard fetches the filtered page and returns the dashboard path", async () => {
+  const calls: string[] = [];
+  const result = await loadBriefsBoard(
+    { category: "illustration", city: " Malang ", page: 2 },
+    fakeFetch(200, { items: [], total: 25, page: 2, per_page: 12 }, calls),
+  );
+  assert.deepEqual(calls, ["/api/briefs?category=illustration&city=Malang&page=2"]);
+  assert.deepEqual(result, {
+    kind: "ok",
+    page: { briefs: [], total: 25, page: 2, pageCount: 3 },
+    dashboardPath: "/dashboard?tab=briefs&page=2",
+  });
+});
+
+test("loadBriefsBoard drops the page param from the dashboard path on page 1", async () => {
+  const result = await loadBriefsBoard(
+    { category: "all", city: "" },
+    fakeFetch(200, { items: [], total: 0, page: 1, per_page: 12 }),
+  );
+  assert.equal(result.kind === "ok" && result.dashboardPath, "/dashboard?tab=briefs");
+});
+
+test("loadBriefsBoard reports 401 as unauthenticated", async () => {
+  const result = await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(401, {}));
+  assert.deepEqual(result, { kind: "unauthenticated" });
+});
+
+test("loadBriefsBoard surfaces the API error message or a fallback", async () => {
+  assert.deepEqual(
+    await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(500, { message: "Server sibuk." })),
+    { kind: "error", message: "Server sibuk." },
+  );
+  assert.deepEqual(
+    await loadBriefsBoard({ category: "all", city: "" }, fakeFetch(200, { items: "x" })),
+    { kind: "error", message: "Gagal memuat Papan Brief." },
+  );
+});
+
+test("loadBriefsBoard reports a network failure", async () => {
+  const result = await loadBriefsBoard({ category: "all", city: "" }, async () => {
+    throw new TypeError("fetch failed");
+  });
+  assert.deepEqual(result, { kind: "error", message: "Gagal terhubung ke server API." });
+});
+
+test("briefAuthorLine addresses the owner directly and names the Klien for others", () => {
+  assert.equal(briefAuthorLine(true, "Rina", "2026-12-12T03:00:00.123456Z"), "Kamu posting · 12 Des 2026");
+  assert.equal(briefAuthorLine(false, "Rina", "2026-12-12T03:00:00Z"), "Diposting oleh Rina · 12 Des 2026");
+  assert.equal(briefAuthorLine(false, "Rina", "bukan-tanggal"), "Diposting oleh Rina");
+});
+
+test("briefBackLink names the dashboard tab each role actually sees", () => {
+  assert.deepEqual(briefBackLink("client"), { label: "Brief Saya", href: "/dashboard?tab=briefs" });
+  assert.deepEqual(briefBackLink("freelancer"), { label: "Papan Brief", href: "/dashboard?tab=briefs" });
 });

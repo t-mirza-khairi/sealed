@@ -2,12 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Plus, Sparkles, X } from "lucide-react";
-import { CATEGORY_LABELS, extractApiErrorMessage } from "../dashboard/dashboardModel";
+import { AlertCircle, CheckCircle2, ImagePlus, Plus, Sparkles, X } from "lucide-react";
+import { extractApiErrorMessage } from "../dashboard/dashboardModel";
+import { createCategory } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 import type { Category, DashboardBriefItem } from "../dashboard/types";
 import {
+  MAX_REFERENCE_IMAGES,
   MISSING_ITEM_META,
   appendChecklistPrompt,
+  checkReferenceImageFile,
   formatBudgetPreview,
   formatDeadlineDistance,
   formatMissingChecklistSummary,
@@ -15,8 +19,10 @@ import {
   validateBriefInput,
   type BriefApiResponse,
   type BriefFormField,
+  type BriefImageApi,
   type ScopeMissingItemKey,
 } from "./briefModel";
+import { CategoryCombobox } from "../category/CategoryCombobox";
 
 type CreateBriefModalProps = {
   open: boolean;
@@ -41,7 +47,14 @@ export function CreateBriefModal({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const [category, setCategory] = useState<Category>("graphic_design");
+  const [categories, addCategory] = useCategories();
+  const [category, setCategory] = useState<Category>("");
+  // Panel "Tambah Kategori": input nama Kategori baru, hanya untuk Klien.
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [newCategoryLabel, setNewCategoryLabel] = useState("");
+  const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const selectedCategory = otherOpen ? "" : category || categories[0]?.slug || "";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [budget, setBudget] = useState("1500000");
@@ -49,6 +62,13 @@ export function CreateBriefModal({
   const [city, setCity] = useState("");
   // Re-read on focus so the Tenggat readout does not go stale while the form stays open.
   const [now, setNow] = useState(() => new Date());
+
+  const [images, setImages] = useState<BriefImageApi[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(0);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  // Slot terpakai (gambar terpasang + sedang diunggah), dibaca langsung agar pilihan file beruntun tidak melewati batas.
+  const imageSlotsRef = useRef(0);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [missingItems, setMissingItems] = useState<ScopeMissingItemKey[]>([]);
@@ -86,12 +106,18 @@ export function CreateBriefModal({
   if (!open) return null;
 
   function resetForm() {
-    setCategory("graphic_design");
+    setCategory("");
+    setOtherOpen(false);
+    setNewCategoryLabel("");
+    setNewCategoryError(null);
     setTitle("");
     setDescription("");
     setBudget("1500000");
     setDeadline("");
     setCity("");
+    setImages([]);
+    imageSlotsRef.current = 0;
+    setImageError(null);
     setDraftId(null);
     setMissingItems([]);
     setUsedFallback(false);
@@ -99,12 +125,74 @@ export function CreateBriefModal({
     setFieldErrors({});
   }
 
+  async function uploadReferenceImages(files: File[]) {
+    setImageError(null);
+    for (const file of files) {
+      const problem = checkReferenceImageFile(file, imageSlotsRef.current);
+      if (problem) {
+        setImageError(`${file.name}: ${problem}`);
+        if (imageSlotsRef.current >= MAX_REFERENCE_IMAGES) break;
+        continue;
+      }
+      imageSlotsRef.current += 1;
+      setUploadingImages((n) => n + 1);
+      try {
+        const res = await fetch(`/api/briefs/images?name=${encodeURIComponent(file.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        });
+        if (res.status === 401) {
+          router.push("/login");
+          return;
+        }
+        const body = (await res.json().catch(() => null)) as
+          | BriefImageApi
+          | { message?: string }
+          | null;
+        if (!res.ok || !body || !("id" in body)) {
+          imageSlotsRef.current -= 1;
+          setImageError(`${file.name}: ${extractApiErrorMessage(body, "Gagal, coba lagi.")}`);
+          continue;
+        }
+        setImages((prev) => [...prev, body]);
+      } catch {
+        imageSlotsRef.current -= 1;
+        setImageError(`${file.name}: Gagal, coba lagi.`);
+      } finally {
+        setUploadingImages((n) => n - 1);
+      }
+    }
+  }
+
+  function removeReferenceImage(id: number) {
+    setImages((prev) => prev.filter((img) => img.id !== id));
+    imageSlotsRef.current = Math.max(0, imageSlotsRef.current - 1);
+    setImageError(null);
+  }
+
+  async function handleCreateCategory() {
+    if (creatingCategory) return;
+    setNewCategoryError(null);
+    setCreatingCategory(true);
+    const result = await createCategory(newCategoryLabel, categories);
+    setCreatingCategory(false);
+    if (result.kind === "error") {
+      setNewCategoryError(result.message);
+      return;
+    }
+    addCategory(result.category);
+    setCategory(result.category.slug);
+    setOtherOpen(false);
+    setNewCategoryLabel("");
+  }
+
   async function submitBrief(confirm: boolean) {
     setFormError(null);
     setFieldErrors({});
 
     const validation = validateBriefInput({
-      category,
+      category: selectedCategory,
       title,
       description,
       budget,
@@ -125,6 +213,7 @@ export function CreateBriefModal({
         body: JSON.stringify({
           ...(draftId !== null ? { brief_id: draftId } : {}),
           ...validation.payload,
+          image_ids: images.map((img) => img.id),
           confirm,
         }),
       });
@@ -172,6 +261,8 @@ export function CreateBriefModal({
   }
 
   const hasChecklist = missingItems.length > 0;
+  const busy = submitting || uploadingImages > 0;
+  const canAddImage = images.length + uploadingImages < MAX_REFERENCE_IMAGES;
   const budgetPreview = formatBudgetPreview(budget);
   const deadlineDistance = formatDeadlineDistance(deadline, now);
 
@@ -222,18 +313,23 @@ export function CreateBriefModal({
                   <label htmlFor="brief-category" className={LABEL_CLASS}>
                     Kategori
                   </label>
-                  <select
+                  <CategoryCombobox
                     id="brief-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as Category)}
+                    categories={categories}
+                    value={selectedCategory}
+                    onChange={(next) => {
+                      setOtherOpen(false);
+                      setNewCategoryError(null);
+                      setCategory(next);
+                    }}
+                    onCreate={(typed) => {
+                      setOtherOpen(true);
+                      setNewCategoryError(null);
+                      setNewCategoryLabel(typed);
+                    }}
+                    invalid={!!fieldErrors.category}
                     className={`${FIELD_CLASS} mt-1.5`}
-                  >
-                    {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {fieldErrors.category && <p className={ERROR_CLASS}>{fieldErrors.category}</p>}
                 </div>
 
@@ -254,6 +350,51 @@ export function CreateBriefModal({
                   {fieldErrors.title && <p className={ERROR_CLASS}>{fieldErrors.title}</p>}
                 </div>
               </div>
+
+              {otherOpen && (
+                <div className="rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] p-3">
+                  <label htmlFor="brief-new-category" className={LABEL_CLASS}>
+                    Nama Kategori baru
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      id="brief-new-category"
+                      autoFocus
+                      type="text"
+                      maxLength={40}
+                      value={newCategoryLabel}
+                      onChange={(e) => setNewCategoryLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleCreateCategory();
+                        }
+                      }}
+                      placeholder="Contoh: Desain kemasan"
+                      aria-invalid={!!newCategoryError}
+                      aria-describedby="brief-new-category-note"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingCategory || submitting}
+                      onClick={() => void handleCreateCategory()}
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#158477] bg-white px-3 text-sm font-medium text-[#11786c] hover:bg-[#eefaf8] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Plus size={14} aria-hidden />
+                      {creatingCategory ? "Membuat..." : "Buat Kategori"}
+                    </button>
+                  </div>
+                  <p id="brief-new-category-note" className="mt-1 text-xs text-[#6e6e73]">
+                    Hasil pekerjaan harus berupa file yang diunggah ke Sealed.
+                  </p>
+                  {newCategoryError && (
+                    <p role="alert" className={ERROR_CLASS}>
+                      {newCategoryError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="min-w-0">
                 <label htmlFor="brief-description" className={LABEL_CLASS}>
@@ -339,6 +480,70 @@ export function CreateBriefModal({
               </div>
             </fieldset>
 
+            <fieldset className="m-0 min-w-0 border-0 border-t border-[#e5e5ea] p-0 pt-6">
+              <legend className={GROUP_LEGEND_CLASS}>Gambar referensi (opsional)</legend>
+              <p className="-mt-1 text-xs leading-relaxed text-[#48484d]">
+                Lampirkan hingga {MAX_REFERENCE_IMAGES} gambar PNG/JPG, misalnya logo lama, moodboard, atau foto produk. Papan Brief dilihat semua Freelancer, jadi jangan unggah KTP, nomor telepon, alamat, atau data pribadi lain.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {images.map((img, idx) => (
+                  <div
+                    key={img.id}
+                    className="relative size-24 overflow-hidden rounded-lg border border-[#d2d2d7] bg-[#fbfbfd]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage */}
+                    <img
+                      src={img.thumbnail_url}
+                      alt={`Gambar referensi ${idx + 1}`}
+                      className="size-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => removeReferenceImage(img.id)}
+                      aria-label={`Hapus gambar referensi ${idx + 1}`}
+                      className="absolute right-1 top-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-full bg-[#1d1d1f]/75 text-white hover:bg-[#1d1d1f] disabled:opacity-50"
+                    >
+                      <X size={14} aria-hidden />
+                    </button>
+                  </div>
+                ))}
+                {Array.from({ length: uploadingImages }, (_, i) => (
+                  <div
+                    key={`uploading-${i}`}
+                    className="flex size-24 items-center justify-center rounded-lg border border-dashed border-[#d2d2d7] bg-[#fbfbfd] text-[11px] text-[#6e6e73]"
+                  >
+                    Mengunggah...
+                  </div>
+                ))}
+                {canAddImage && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => imageInputRef.current?.click()}
+                    className="flex size-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#b9b9be] bg-white text-[11px] font-medium text-[#48484d] hover:bg-[#f5f5f7] disabled:opacity-50"
+                  >
+                    <ImagePlus size={18} aria-hidden />
+                    Tambah gambar
+                  </button>
+                )}
+              </div>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/png,image/jpeg"
+                multiple
+                hidden
+                aria-label="Pilih gambar referensi"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  if (files.length > 0) void uploadReferenceImages(files);
+                }}
+              />
+              {imageError && <p role="alert" className={ERROR_CLASS}>{imageError}</p>}
+            </fieldset>
+
             {hasChecklist && (
               <section
                 aria-live="polite"
@@ -412,7 +617,7 @@ export function CreateBriefModal({
             {hasChecklist && (
               <button
                 type="button"
-                disabled={submitting}
+                disabled={busy}
                 onClick={() => void submitBrief(true)}
                 className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-[#158477] bg-white px-4 text-sm font-medium text-[#11786c] hover:bg-[#eefaf8] disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -422,7 +627,7 @@ export function CreateBriefModal({
             )}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={busy}
               className="inline-flex h-11 cursor-pointer items-center rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting
