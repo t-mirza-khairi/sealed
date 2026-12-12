@@ -7,9 +7,13 @@ import { motion, type MotionValue, useMotionValueEvent, useReducedMotion, useScr
 import { ArrowDown } from "lucide-react";
 import { Logo } from "../Logo";
 import { ConcentricArcs } from "./ConcentricArcs";
+import FeaturesSection from "./FeaturesSection";
 import HeroPosters from "./HeroPosters";
+import LandingFooter from "./LandingFooter";
 import OutroSection from "./OutroSection";
+import ProblemSection from "./ProblemSection";
 import ProgressRail from "./ProgressRail";
+import ShowcaseSection from "./ShowcaseSection";
 import { useActiveStep } from "./StepCaption";
 import styles from "./hero.module.css";
 import { HERO_COPY, INTRO_SCROLL_THRESHOLD, heroOverlayStateAt } from "./heroOverlay";
@@ -78,7 +82,7 @@ export default function SealedHero({
   return (
     <ProgressContext value={p}>
       <div className={`min-h-svh bg-[var(--hero-desk-base)] ${styles.hero}`}>
-        <section ref={sectionRef} aria-labelledby="hero-title" className="relative h-[550vh] md:h-[700vh]">
+        <section ref={sectionRef} id="cerita" aria-labelledby="hero-title" className="relative h-[550vh] md:h-[700vh]">
           <div className="sticky top-0 h-svh overflow-hidden bg-[var(--hero-desk-base)]">
             <p className="sr-only">{srSummary}</p>
             <ConcentricArcs align="right" className="absolute inset-0" opacity={0.78} />
@@ -91,12 +95,24 @@ export default function SealedHero({
               sectionRef={sectionRef}
             />
           </div>
-          {/* Gradasi penyambung mulus ke outro agar tidak ada garis potong horizontal keras. */}
-          <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-40 ${styles.heroExitMask}`} />
+          {/* Gradasi penyambung mulus ke section masalah agar tidak ada garis potong horizontal keras. */}
+          <div aria-hidden className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 ${styles.heroExitMask}`} />
         </section>
+
+        {/* Bagian masalah sebelum outro: animasi muncul saat scroll dengan Framer Motion. */}
+        <ProblemSection reduceMotion={reduce} />
+
+        {/* Bagian pengenalan Sealed & 4 langkah alur proyek muncul satu per satu saat scroll. */}
+        <ShowcaseSection reduceMotion={reduce} />
+
+        {/* Bagian Fitur Unggulan: kartu proyek aktif + 3 poin bernomor muncul satu per satu saat scroll. */}
+        <FeaturesSection reduceMotion={reduce} />
 
         {/* Outro non-escrow: kartu putih terpusat di atas lengkung konsentris teal, selaras dengan /login. */}
         <OutroSection reduceMotion={reduce} entryMaskClassName={styles.outroEntryMask} />
+
+        {/* Footer kolofon editorial di bawah outro. */}
+        <LandingFooter reduceMotion={reduce} />
       </div>
     </ProgressContext>
   );

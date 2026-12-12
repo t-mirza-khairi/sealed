@@ -2,12 +2,36 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { motion, useInView, useScroll, useTransform } from "motion/react";
+import { motion, useInView, useScroll, useTransform, type Variants } from "motion/react";
 import { Logo } from "../Logo";
 import { ConcentricArcs } from "./ConcentricArcs";
 import styles from "./hero.module.css";
 import { HERO_COPY } from "./heroOverlay";
 import { OUTRO_BODY_LINES, outroScrollStateAt } from "./outroMotion";
+
+const EASE = [0.16, 1, 0.3, 1] as const;
+
+const OUTRO_CARD_CONTENT_VARIANTS: Variants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.12,
+      delayChildren: 0.06,
+    },
+  },
+};
+
+const OUTRO_ITEM_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: 22 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.56,
+      ease: EASE,
+    },
+  },
+};
 
 export default function OutroSection({
   reduceMotion,
@@ -32,16 +56,14 @@ export default function OutroSection({
   const cardScale = useTransform(scrollYProgress, (v) => outroScrollStateAt(v, isReduced).cardScale);
   const cardOpacity = useTransform(scrollYProgress, (v) => outroScrollStateAt(v, isReduced).cardOpacity);
 
-  const cardInView = useInView(cardRef, { once: true, amount: 0.25 });
-  const liftClass = isReduced ? "" : cardInView ? styles.outroLiftActive : styles.outroLiftPending;
-  const lineClass = isReduced ? "block" : cardInView ? styles.outroLineActive : styles.outroLinePending;
-  const delayStyle = (ms: number) => (isReduced ? undefined : { animationDelay: `${ms}ms` });
+  const cardInView = useInView(cardRef, { once: false, amount: 0.18 });
+  const animateState = isReduced || cardInView ? "visible" : "hidden";
 
   return (
     <section
       ref={sectionRef}
       aria-labelledby="outro-title"
-      className="relative overflow-hidden bg-[var(--hero-desk-base)] px-4 py-20 md:px-8 md:py-28"
+      className="relative overflow-hidden bg-[var(--hero-desk-base)] px-4 py-7 md:px-8 md:py-7"
     >
       <motion.div
         aria-hidden
@@ -51,50 +73,51 @@ export default function OutroSection({
         <ConcentricArcs align="center" className="absolute inset-0" opacity={1} />
       </motion.div>
 
-      <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-[5] h-40 ${entryMaskClassName}`} />
+      <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-[5] h-14 ${entryMaskClassName}`} />
 
       <motion.div
         ref={cardRef}
         style={{ y: cardY, scale: cardScale, opacity: cardOpacity }}
+        variants={OUTRO_CARD_CONTENT_VARIANTS}
+        initial={isReduced ? false : "hidden"}
+        animate={animateState}
         className={`relative z-10 mx-auto max-w-2xl p-8 text-center md:p-14 ${styles.elevatedCard}`}
       >
-        <div className={`mx-auto mb-4 flex justify-center ${liftClass}`} style={delayStyle(0)}>
+        <motion.div variants={OUTRO_ITEM_VARIANTS} className="mx-auto mb-4 flex justify-center">
           <Logo className="text-xl text-[var(--hero-ink)]" />
-        </div>
+        </motion.div>
 
-        <h2
+        <motion.h2
           id="outro-title"
-          className={`text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--hero-ink)] md:text-4xl ${liftClass}`}
-          style={delayStyle(90)}
+          variants={OUTRO_ITEM_VARIANTS}
+          className="text-balance text-2xl font-semibold tracking-[-0.02em] text-[var(--hero-ink)] md:text-4xl"
         >
           {HERO_COPY.outroTitle}
-        </h2>
+        </motion.h2>
 
         <p className="mx-auto mt-3 max-w-[46ch] text-pretty text-sm leading-relaxed text-[var(--hero-ink-secondary)] md:text-base">
           <span className="sr-only select-none">{HERO_COPY.outroBody}</span>
           <span aria-hidden="true">
-            {OUTRO_BODY_LINES.map((line, idx) => (
-              <span key={line} className={styles.outroLineClip}>
-                <span className={lineClass} style={delayStyle(180 + idx * 115)}>
-                  {line}
-                </span>
-              </span>
+            {OUTRO_BODY_LINES.map((line) => (
+              <motion.span key={line} variants={OUTRO_ITEM_VARIANTS} className="block">
+                {line}
+              </motion.span>
             ))}
           </span>
         </p>
 
-        <div className={`mt-7 flex flex-wrap justify-center gap-3 ${liftClass}`} style={delayStyle(420)}>
+        <motion.div variants={OUTRO_ITEM_VARIANTS} className="mt-7 flex flex-wrap justify-center gap-3">
           <Link href="/register" className={styles.btnPrimaryPill}>
             Daftar
           </Link>
           <Link href="/login" className={styles.btnSecondaryPill}>
             Masuk
           </Link>
-        </div>
+        </motion.div>
 
-        <p className={`mt-5 text-xs text-[var(--hero-ink-muted)] ${liftClass}`} style={delayStyle(520)}>
+        <motion.p variants={OUTRO_ITEM_VARIANTS} className="mt-5 text-xs text-[var(--hero-ink-muted)]">
           {HERO_COPY.outroClientNote}
-        </p>
+        </motion.p>
       </motion.div>
     </section>
   );
