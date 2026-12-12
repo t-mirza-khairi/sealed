@@ -1967,7 +1967,8 @@ export function DashboardShell({
   );
 }
 
-const BRIEF_CATEGORY_ICONS: Record<Category, typeof Palette> = {
+// Kategori di luar tiga Kategori awal memakai ikon Briefcase (ADR 0008).
+const BRIEF_CATEGORY_ICONS: Partial<Record<string, typeof Palette>> = {
   graphic_design: Palette,
   illustration: PenTool,
   product_photo_editing: Camera,
