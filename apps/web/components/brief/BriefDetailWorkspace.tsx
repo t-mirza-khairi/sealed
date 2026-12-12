@@ -12,7 +12,6 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  CATEGORY_LABELS,
   extractApiErrorMessage,
   formatRupiah,
 } from "../dashboard/dashboardModel";
@@ -28,6 +27,8 @@ import {
   type OfferFormField,
   type SelectOfferApiResponse,
 } from "./briefModel";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type BriefDetailWorkspaceProps = {
   user: CurrentUser;
@@ -71,6 +72,7 @@ export function BriefDetailWorkspace({
   user,
   initialBrief,
 }: BriefDetailWorkspaceProps) {
+  const [categories] = useCategories();
   const router = useRouter();
   const isFreelancer = user.role === "freelancer";
 
@@ -207,7 +209,7 @@ export function BriefDetailWorkspace({
   }
 
   const deadlineLabel = formatBriefDeadlineLabel(brief.deadline);
-  const categoryLabel = CATEGORY_LABELS[brief.category] ?? brief.category;
+  const categoryLabel = labelOf(categories, brief.category);
 
   const statusPill = (
     <span

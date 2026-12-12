@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, ImagePlus, Plus, Sparkles, X } from "lucide-react";
-import { CATEGORY_LABELS, extractApiErrorMessage } from "../dashboard/dashboardModel";
+import { extractApiErrorMessage } from "../dashboard/dashboardModel";
+import { createCategory } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 import type { Category, DashboardBriefItem } from "../dashboard/types";
 import {
   MAX_REFERENCE_IMAGES,
@@ -20,6 +22,7 @@ import {
   type BriefImageApi,
   type ScopeMissingItemKey,
 } from "./briefModel";
+import { CategoryCombobox } from "../category/CategoryCombobox";
 
 type CreateBriefModalProps = {
   open: boolean;
@@ -44,7 +47,14 @@ export function CreateBriefModal({
   const titleInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
 
-  const [category, setCategory] = useState<Category>("graphic_design");
+  const [categories, addCategory] = useCategories();
+  const [category, setCategory] = useState<Category>("");
+  // Panel "Tambah Kategori": input nama Kategori baru, hanya untuk Klien.
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [newCategoryLabel, setNewCategoryLabel] = useState("");
+  const [newCategoryError, setNewCategoryError] = useState<string | null>(null);
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const selectedCategory = otherOpen ? "" : category || categories[0]?.slug || "";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [budget, setBudget] = useState("1500000");
@@ -96,7 +106,10 @@ export function CreateBriefModal({
   if (!open) return null;
 
   function resetForm() {
-    setCategory("graphic_design");
+    setCategory("");
+    setOtherOpen(false);
+    setNewCategoryLabel("");
+    setNewCategoryError(null);
     setTitle("");
     setDescription("");
     setBudget("1500000");
@@ -158,12 +171,28 @@ export function CreateBriefModal({
     setImageError(null);
   }
 
+  async function handleCreateCategory() {
+    if (creatingCategory) return;
+    setNewCategoryError(null);
+    setCreatingCategory(true);
+    const result = await createCategory(newCategoryLabel, categories);
+    setCreatingCategory(false);
+    if (result.kind === "error") {
+      setNewCategoryError(result.message);
+      return;
+    }
+    addCategory(result.category);
+    setCategory(result.category.slug);
+    setOtherOpen(false);
+    setNewCategoryLabel("");
+  }
+
   async function submitBrief(confirm: boolean) {
     setFormError(null);
     setFieldErrors({});
 
     const validation = validateBriefInput({
-      category,
+      category: selectedCategory,
       title,
       description,
       budget,
@@ -284,18 +313,23 @@ export function CreateBriefModal({
                   <label htmlFor="brief-category" className={LABEL_CLASS}>
                     Kategori
                   </label>
-                  <select
+                  <CategoryCombobox
                     id="brief-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value as Category)}
+                    categories={categories}
+                    value={selectedCategory}
+                    onChange={(next) => {
+                      setOtherOpen(false);
+                      setNewCategoryError(null);
+                      setCategory(next);
+                    }}
+                    onCreate={(typed) => {
+                      setOtherOpen(true);
+                      setNewCategoryError(null);
+                      setNewCategoryLabel(typed);
+                    }}
+                    invalid={!!fieldErrors.category}
                     className={`${FIELD_CLASS} mt-1.5`}
-                  >
-                    {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {fieldErrors.category && <p className={ERROR_CLASS}>{fieldErrors.category}</p>}
                 </div>
 
@@ -316,6 +350,51 @@ export function CreateBriefModal({
                   {fieldErrors.title && <p className={ERROR_CLASS}>{fieldErrors.title}</p>}
                 </div>
               </div>
+
+              {otherOpen && (
+                <div className="rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] p-3">
+                  <label htmlFor="brief-new-category" className={LABEL_CLASS}>
+                    Nama Kategori baru
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      id="brief-new-category"
+                      autoFocus
+                      type="text"
+                      maxLength={40}
+                      value={newCategoryLabel}
+                      onChange={(e) => setNewCategoryLabel(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleCreateCategory();
+                        }
+                      }}
+                      placeholder="Contoh: Desain kemasan"
+                      aria-invalid={!!newCategoryError}
+                      aria-describedby="brief-new-category-note"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
+                    />
+                    <button
+                      type="button"
+                      disabled={creatingCategory || submitting}
+                      onClick={() => void handleCreateCategory()}
+                      className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#158477] bg-white px-3 text-sm font-medium text-[#11786c] hover:bg-[#eefaf8] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Plus size={14} aria-hidden />
+                      {creatingCategory ? "Membuat..." : "Buat Kategori"}
+                    </button>
+                  </div>
+                  <p id="brief-new-category-note" className="mt-1 text-xs text-[#6e6e73]">
+                    Hasil pekerjaan harus berupa file yang diunggah ke Sealed.
+                  </p>
+                  {newCategoryError && (
+                    <p role="alert" className={ERROR_CLASS}>
+                      {newCategoryError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="min-w-0">
                 <label htmlFor="brief-description" className={LABEL_CLASS}>

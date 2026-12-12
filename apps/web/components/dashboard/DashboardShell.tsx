@@ -42,7 +42,6 @@ import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import { AnimatedRupiah } from "./AnimatedRupiah";
 import { DashboardAnalyticsCharts } from "./DashboardAnalyticsCharts";
 import {
-  CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
   classifyRevisionQuota,
@@ -69,6 +68,9 @@ import type {
   ProjectApiResponse,
   Role,
 } from "./types";
+import { categoryLabel } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
+import { CategoryCombobox } from "../category/CategoryCombobox";
 
 type NavTab = "overview" | "projects" | "briefs" | "profile";
 
@@ -180,7 +182,9 @@ export function DashboardShell({
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [projectName, setProjectName] = useState("");
-  const [projectCategory, setProjectCategory] = useState<Category>("graphic_design");
+  const [categories] = useCategories();
+  const [projectCategory, setProjectCategory] = useState<Category>("");
+  const selectedProjectCategory = projectCategory || categories[0]?.slug || "";
   const [clientName, setClientName] = useState("");
   const [clientWhatsapp, setClientWhatsapp] = useState("");
   const [projectPrice, setProjectPrice] = useState("1500000");
@@ -313,6 +317,7 @@ export function DashboardShell({
     filter,
     query,
     role: user.role,
+    categories,
   });
   const actionItems = deriveActionQueue(projects, briefPage.total, user.role);
   const aiFeaturedProject = isFreelancer
@@ -395,7 +400,7 @@ export function DashboardShell({
 
     const validation = validateCreateProjectInput({
       name: projectName,
-      category: projectCategory,
+      category: selectedProjectCategory,
       client_name: clientName,
       client_whatsapp: clientWhatsapp,
       price: Number(projectPrice),
@@ -668,7 +673,7 @@ export function DashboardShell({
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-xs text-[#6e6e73]">
-                          {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
+                          {categoryLabel(categories, project.category)} ·{" "}
                           {isFreelancer
                             ? project.clientName
                             : `Oleh ${project.freelancerName}`}
@@ -1114,23 +1119,17 @@ export function DashboardShell({
                     >
                       Kategori
                     </label>
-                    <select
+                    <CategoryCombobox
                       id="board-filter-category"
+                      categories={categories}
                       value={briefCategory}
-                      onChange={(e) => {
-                        const next = e.target.value as Category | "all";
+                      onChange={(next) => {
                         setBriefCategory(next);
                         void refreshBriefsBoard(next, briefCity);
                       }}
+                      leading={[{ value: "all", label: "Semua kategori" }]}
                       className="dashboard-ctrl mt-1 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                    >
-                      <option value="all">Semua kategori</option>
-                      {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -1208,7 +1207,7 @@ export function DashboardShell({
                       {b.clientName} · {b.city}
                     </p>
                     <div className="brief-tile-chips">
-                      <span className="brief-tile-chip">{CATEGORY_LABELS[b.category] ?? b.category}</span>
+                      <span className="brief-tile-chip">{categoryLabel(categories, b.category)}</span>
                       <span className={`brief-tile-chip ${b.status === "open" ? "brief-tile-chip-open" : ""}`}>
                         {b.status === "open" ? "Terbuka" : "Tertutup"}
                       </span>
@@ -1637,7 +1636,7 @@ export function DashboardShell({
                               <div className="flex items-start justify-between gap-3">
                                 <div>
                                   <p className="text-xs text-[#6e6e73]">
-                                    {CATEGORY_LABELS[project.category] ?? project.category} ·{" "}
+                                    {categoryLabel(categories, project.category)} ·{" "}
                                     {isFreelancer
                                       ? project.clientName
                                       : `Oleh ${project.freelancerName}`}
@@ -1837,18 +1836,14 @@ export function DashboardShell({
                   <label htmlFor="dash-proj-cat" className="block text-xs font-semibold text-[#1d1d1f]">
                     Kategori
                   </label>
-                  <select
+                  <CategoryCombobox
                     id="dash-proj-cat"
-                    value={projectCategory}
-                    onChange={(e) => setProjectCategory(e.target.value as Category)}
+                    categories={categories}
+                    value={selectedProjectCategory}
+                    onChange={setProjectCategory}
+                    invalid={!!fieldErrors.category}
                     className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                  >
-                    {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {fieldErrors.category && (
                     <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.category}</p>
                   )}

@@ -1,9 +1,7 @@
 export type Role = "freelancer" | "client";
 
-export type Category =
-  | "graphic_design"
-  | "illustration"
-  | "product_photo_editing";
+// Slug Kategori dari GET /api/categories; slug nonaktif pada data lama tetap mungkin muncul.
+export type Category = string;
 
 export type ContractStatus = "draft" | "sent" | "approved";
 

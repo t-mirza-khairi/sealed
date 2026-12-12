@@ -14,12 +14,7 @@ import type {
   ProjectApiResponse,
   Role,
 } from "./types.ts";
-
-export const CATEGORY_LABELS: Record<Category, string> = {
-  graphic_design: "Desain grafis",
-  illustration: "Ilustrasi",
-  product_photo_editing: "Edit foto produk",
-};
+import { categoryLabel, type CategoryView } from "../category/categoryModel.ts";
 
 export const CONTRACT_STATUS_META: Record<
   ContractStatus,
@@ -73,12 +68,6 @@ export const DASHBOARD_COPY = {
     "Label dan harga dari AI hanya saran; konfirmasi akhir di tangan Freelancer sebelum dikirim ke Klien.",
   actionQueueHeading: "Perlu tindakanmu",
 } as const;
-
-export const VALID_CATEGORIES = new Set<Category>([
-  "graphic_design",
-  "illustration",
-  "product_photo_editing",
-]);
 
 export const MAX_PROJECT_PRICE = 1_000_000_000_000;
 
@@ -138,9 +127,9 @@ export function validateCreateProjectInput(
     fieldErrors.name = "Nama proyek maksimal 200 karakter.";
   }
 
-  if (!VALID_CATEGORIES.has(input.category as Category)) {
-    fieldErrors.category =
-      "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.";
+  // Keabsahan slug diputuskan API.
+  if (input.category.trim().length === 0) {
+    fieldErrors.category = "Pilih Kategori.";
   }
 
   if (clientName.length === 0) {
@@ -168,7 +157,7 @@ export function validateCreateProjectInput(
     ok: true,
     payload: {
       name,
-      category: input.category as Category,
+      category: input.category,
       client_name: clientName,
       client_whatsapp: clientWhatsappRaw.length > 0 ? clientWhatsappRaw : null,
       price,
@@ -460,7 +449,7 @@ export function summarizeDashboard(
 
 export function filterDashboardProjects(
   projects: DashboardProjectItem[],
-  opts: { filter: DashboardStatusFilter; query: string; role: Role },
+  opts: { filter: DashboardStatusFilter; query: string; role: Role; categories?: CategoryView[] },
 ): DashboardProjectItem[] {
   const trimmed = opts.query.trim().toLowerCase();
   const isFreelancer = opts.role === "freelancer";
@@ -471,7 +460,7 @@ export function filterDashboardProjects(
       p.name.toLowerCase().includes(trimmed) ||
       p.clientName.toLowerCase().includes(trimmed) ||
       p.freelancerName.toLowerCase().includes(trimmed) ||
-      (CATEGORY_LABELS[p.category] ?? "").toLowerCase().includes(trimmed);
+      categoryLabel(opts.categories ?? [], p.category).toLowerCase().includes(trimmed);
     if (!matchesQuery) return false;
 
     const needsAction = isFreelancer

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   DASHBOARD_COPY,
   classifyRevisionQuota,
@@ -195,7 +194,7 @@ test("validateCreateProjectInput accepts valid MVP inputs and rejects invalid fi
 
   const badCategory = validateCreateProjectInput({
     name: "Redesign Web",
-    category: "ui_ux",
+    category: "",
     client_name: "Klien",
     client_whatsapp: "",
     price: 500000,
@@ -412,10 +411,19 @@ test("filterDashboardProjects handles status pills and search query across name 
     })[0]?.id,
     43,
   );
+  assert.deepEqual(
+    filterDashboardProjects([p1, p2], {
+      filter: "all",
+      query: "foto produk",
+      role: "freelancer",
+      categories: [{ slug: "product_photo_editing", label: "Foto produk" }],
+    }).map((p) => p.id),
+    [43],
+  );
 });
 
 test("DASHBOARD_COPY and labels strictly uphold non-escrow and GLOSSARY rules", () => {
-  const serialized = JSON.stringify({ DASHBOARD_COPY, CATEGORY_LABELS }).toLowerCase();
+  const serialized = JSON.stringify({ DASHBOARD_COPY }).toLowerCase();
   for (const forbidden of [
     "escrow",
     "saldo",

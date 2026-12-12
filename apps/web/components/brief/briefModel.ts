@@ -1,4 +1,4 @@
-import { MAX_PROJECT_PRICE, VALID_CATEGORIES, formatRupiah } from "../dashboard/dashboardModel.ts";
+import { MAX_PROJECT_PRICE, formatRupiah } from "../dashboard/dashboardModel.ts";
 import type { Category, DashboardBriefItem } from "../dashboard/types.ts";
 
 export type ScopeMissingItemKey =
@@ -12,7 +12,7 @@ export type ScopeMissingItemKey =
   | "usage_rights";
 
 export type BriefFormInput = {
-  category: Category | string;
+  category: Category;
   title: string;
   description: string;
   budget: string;
@@ -207,9 +207,9 @@ export function validateBriefInput(input: BriefFormInput, today: Date):
   const budgetRaw = input.budget.trim();
   const budget = Number(budgetRaw);
 
-  if (!VALID_CATEGORIES.has(input.category as Category)) {
-    fieldErrors.category =
-      "Pilih kategori Desain grafis, Ilustrasi, atau Edit foto produk.";
+  // Keabsahan slug diputuskan API.
+  if (input.category.trim().length === 0) {
+    fieldErrors.category = "Pilih Kategori.";
   }
   if (title.length === 0) {
     fieldErrors.title = "Judul Brief wajib diisi.";
@@ -245,7 +245,7 @@ export function validateBriefInput(input: BriefFormInput, today: Date):
   return {
     ok: true,
     payload: {
-      category: input.category as Category,
+      category: input.category,
       title,
       description,
       budget,
@@ -371,7 +371,7 @@ export function buildBriefsBoardUrl(filters: {
   page?: number;
 }): string {
   const params = new URLSearchParams();
-  if (filters.category !== "all" && VALID_CATEGORIES.has(filters.category)) {
+  if (filters.category !== "all" && filters.category.length > 0) {
     params.set("category", filters.category);
   }
   const city = filters.city.trim();

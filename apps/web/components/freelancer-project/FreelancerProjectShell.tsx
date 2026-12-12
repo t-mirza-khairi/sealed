@@ -32,7 +32,6 @@ import {
   type ContractMutationResult,
 } from "./contractApi";
 import {
-  CATEGORY_LABELS,
   CONTRACT_STATUS_META,
   MAX_MILESTONES,
   MAX_SCOPE_CHARS,
@@ -48,6 +47,8 @@ import {
   type ContractFieldErrors,
   type ContractFormState,
 } from "./contractModel";
+import { categoryLabel } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type FreelancerProjectShellProps = {
   initialProject: ProjectApiResponse;
@@ -73,6 +74,7 @@ const MILESTONE_STATUS_LABEL: Record<string, { label: string; toneClass: string 
 export function FreelancerProjectShell({
   initialProject,
 }: FreelancerProjectShellProps) {
+  const [categories] = useCategories();
   const router = useRouter();
   const [project, setProject] = useState<ProjectApiResponse>(initialProject);
   const [form, setForm] = useState<ContractFormState>(() =>
@@ -314,7 +316,7 @@ export function FreelancerProjectShell({
               {project.name}
             </h1>
             <p className="truncate text-xs text-[#6e6e73]">
-              {CATEGORY_LABELS[project.category] ?? project.category} · Klien:{" "}
+              {categoryLabel(categories, project.category)} · Klien:{" "}
               {project.client_name}
             </p>
           </div>
