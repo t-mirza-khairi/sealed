@@ -272,7 +272,7 @@
   padding-bottom: 22px;
 }
 
-.dashboard-rhythm :is(.flex.flex-col.gap-5, .grid.items-start.gap-5) {
+.dashboard-rhythm :is(.flex.flex-col.gap-5) {
   gap: 24px;
 }
 
@@ -296,7 +296,132 @@
   margin-top: 16px;
 }
 
-/* Dashboard di layar lebar (>= 1440px): konten 1400px, angka lebih besar, kolom samping 380px menempel. */
+/* Dashboard: baris grafik & Daftar Proyek Aktif berbagi grid 1fr / 340px dengan tinggi kartu sejajar. */
+:is(.dashboard-charts-grid, .dashboard-overview-split) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+}
+
+@media (min-width: 1280px) {
+  :is(.dashboard-charts-grid, .dashboard-overview-split) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.dashboard-rhythm :is(.dashboard-charts-grid, .dashboard-overview-rail) > section[aria-labelledby] {
+  padding: 28px;
+}
+
+.dashboard-revenue-svg {
+  max-height: 204px;
+}
+
+.dashboard-status-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.dashboard-status-body {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.dashboard-status-foot {
+  padding-top: 12px;
+}
+
+@keyframes dashboard-draw-line {
+  from {
+    stroke-dashoffset: 1200;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dashboard-ring-pulse {
+  0%,
+  100% {
+    r: 10;
+    opacity: 0.35;
+  }
+  50% {
+    r: 14;
+    opacity: 0.12;
+  }
+}
+
+.dashboard-draw-path {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 2px 6px rgba(74, 208, 190, 0.35));
+  animation: dashboard-draw-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.dashboard-dot-halo {
+  animation: dashboard-ring-pulse 2.2s ease-in-out infinite;
+}
+
+.dashboard-donut-arc {
+  transition: stroke-width 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.dashboard-legend-row {
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-draw-path,
+  .dashboard-dot-halo {
+    animation: none;
+  }
+
+  .dashboard-donut-arc,
+  .dashboard-legend-row {
+    transition: none;
+  }
+}
+
+.dashboard-overview-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-overview-main > section {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-overview-main > section > div + div {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dashboard-overview-rail {
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.dashboard-overview-rail > section:first-child {
+  flex: 1 1 auto;
+}
+
+.dashboard-rhythm .dashboard-overview-main section[aria-labelledby="card-active-projects-heading"] > div:first-child {
+  padding: 20px 28px 16px;
+}
+
+.dashboard-rhythm .dashboard-overview-main section[aria-labelledby="card-active-projects-heading"] > div + div {
+  padding: 20px 28px 24px;
+}
+
+/* Dashboard di layar lebar (>= 1440px): konten 1400px dan angka utama lebih besar. */
 @media (min-width: 1440px) {
   .dashboard-wide > div {
     max-width: 1400px;
@@ -312,16 +437,6 @@
 
   .dashboard-wide section[aria-label="Ringkasan angka utama"] > div > p:nth-child(2) {
     font-size: 2.5rem;
-  }
-
-  .dashboard-wide .grid.items-start.gap-5 {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 32px;
-  }
-
-  .dashboard-wide .grid.items-start.gap-5 > div:last-child {
-    position: sticky;
-    top: 24px;
   }
 }
 

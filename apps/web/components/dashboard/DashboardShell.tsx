@@ -1053,9 +1053,9 @@ export function DashboardShell({
           onSelectFilter={setFilter}
         />
 
-        <div className="dashboard-accent grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="flex min-w-0 flex-col gap-5">{projectsCard}</div>
-          <div className="flex min-w-0 flex-col gap-5">
+        <div className="dashboard-accent dashboard-overview-split grid">
+          <div className="dashboard-overview-main min-w-0">{projectsCard}</div>
+          <div className="dashboard-overview-rail flex min-w-0 flex-col">
             {actionQueueCard}
             {aiCard}
           </div>

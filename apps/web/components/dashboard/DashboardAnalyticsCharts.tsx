@@ -157,11 +157,11 @@ export function DashboardAnalyticsCharts({
     : "Realisasi Pembayaran Tagihan dari seluruh proyek";
 
   return (
-    <div className="dashboard-charts-grid grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="dashboard-charts-grid grid items-stretch xl:grid-cols-[minmax(0,1fr)_340px]">
       {/* Kartu 1: Grafik Garis Pendapatan / Pembayaran per Bulan */}
       <section
         aria-labelledby="card-revenue-heading"
-        className="min-w-0 rounded-2xl border border-[#ececf0] bg-white p-5"
+        className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#ececf0] bg-white"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -199,7 +199,7 @@ export function DashboardAnalyticsCharts({
 
             <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-[#6e6e73]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-[2.5px] w-4 rounded-full bg-[#158477]" aria-hidden />
+                <span className="h-[2.5px] w-4 rounded-full bg-[#4ad0be]" aria-hidden />
                 Realisasi
               </span>
               {monthlyTarget > 0 && (
@@ -220,8 +220,15 @@ export function DashboardAnalyticsCharts({
             viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
             role="img"
             aria-label={`${revenueTitle} selama 6 bulan terakhir`}
-            className="block h-auto w-full overflow-visible select-none"
+            className="dashboard-revenue-svg block h-auto w-full overflow-visible select-none"
           >
+            <defs>
+              <linearGradient id="dashboard-area-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#4ad0be" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#4ad0be" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+
             {/* Garis bantu horizontal & label sumbu Y */}
             {yAxis.ticks.map((tickVal) => {
               const y =
@@ -254,16 +261,35 @@ export function DashboardAnalyticsCharts({
               );
             })}
 
-            {/* Garis referensi Target bulanan */}
+            {/* Zona target & garis referensi Target bulanan */}
             {targetY !== null && (
-              <line
-                x1={firstPointX}
-                y1={targetY}
-                x2={lastPointX}
-                y2={targetY}
-                stroke="#9ca3af"
-                strokeWidth={1.75}
-                strokeLinecap="round"
+              <g>
+                <rect
+                  x={firstPointX}
+                  y={PLOT_TOP}
+                  width={Math.max(lastPointX - firstPointX, 0)}
+                  height={Math.max(targetY - PLOT_TOP, 0)}
+                  fill="#4ad0be"
+                  fillOpacity={0.05}
+                />
+                <line
+                  x1={firstPointX}
+                  y1={targetY}
+                  x2={lastPointX}
+                  y2={targetY}
+                  stroke="#9ca3af"
+                  strokeWidth={1.5}
+                  strokeDasharray="5 5"
+                  strokeLinecap="round"
+                />
+              </g>
+            )}
+
+            {/* Area wash realisasi bulanan */}
+            {chartPoints.length > 0 && (
+              <polygon
+                points={`${chartPoints[0].x},${PLOT_BOTTOM} ${polylinePoints} ${chartPoints[chartPoints.length - 1].x},${PLOT_BOTTOM}`}
+                fill="url(#dashboard-area-grad)"
               />
             )}
 
@@ -271,38 +297,59 @@ export function DashboardAnalyticsCharts({
             <polyline
               points={polylinePoints}
               fill="none"
-              stroke="#158477"
+              stroke="#4ad0be"
               strokeWidth={2.75}
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="dashboard-draw-path"
             />
 
-            {/* Titik data per bulan & label sumbu X */}
+            {activePoint && (
+              <line
+                x1={activePoint.x}
+                y1={PLOT_TOP}
+                x2={activePoint.x}
+                y2={PLOT_BOTTOM}
+                stroke="#158477"
+                strokeOpacity={0.35}
+                strokeWidth={1.25}
+                strokeDasharray="3 3"
+              />
+            )}
+
             {chartPoints.map((pt) => {
-              const isHighlighted = pt.key === hoveredMonthKey;
-              const radius = isHighlighted ? 6.5 : pt.isCurrentMonth ? 6 : 5;
+              const active = hoveredMonthKey === pt.key;
+              const radius = active || pt.isCurrentMonth ? 6 : 5;
               return (
                 <g key={pt.key}>
                   <text
                     x={pt.x}
-                    y={PLOT_BOTTOM + 30}
+                    y={VIEWBOX_HEIGHT - 16}
                     textAnchor="middle"
-                    fill={pt.isCurrentMonth || isHighlighted ? "#11786c" : "#6e6e73"}
+                    fill={active || pt.isCurrentMonth ? "#11786c" : "#6e6e73"}
                     fontSize={12.5}
-                    fontWeight={pt.isCurrentMonth || isHighlighted ? 700 : 500}
+                    fontWeight={active || pt.isCurrentMonth ? 700 : 500}
                   >
                     {pt.shortLabel}
                   </text>
-
+                  {(active || pt.isCurrentMonth) && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={11}
+                      fill="#4ad0be"
+                      fillOpacity={0.22}
+                      className="dashboard-dot-halo"
+                    />
+                  )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
                     r={radius}
-                    fill="#ffffff"
-                    stroke="#158477"
+                    fill={active ? "#4ad0be" : "#ffffff"}
+                    stroke="#4ad0be"
                     strokeWidth={2.75}
                   />
-
                   {/* Area interaksi sentuh/hover/keyboard */}
                   <g
                     role="button"
@@ -318,7 +365,7 @@ export function DashboardAnalyticsCharts({
                     }
                     className="cursor-pointer focus:outline-none"
                   >
-                    <circle cx={pt.x} cy={pt.y} r={20} fill="transparent" />
+                    <circle cx={pt.x} cy={pt.y} r={22} fill="transparent" />
                   </g>
                 </g>
               );
@@ -385,7 +432,7 @@ export function DashboardAnalyticsCharts({
       {/* Kartu 2: Grafik Donat Status Proyek */}
       <section
         aria-labelledby="card-status-heading"
-        className="min-w-0 rounded-2xl border border-[#ececf0] bg-white p-5"
+        className="dashboard-status-card min-w-0 rounded-2xl border border-[#ececf0] bg-white"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -401,9 +448,9 @@ export function DashboardAnalyticsCharts({
           </span>
         </div>
 
-        <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center 2xl:gap-5">
+        <div className="dashboard-status-body flex flex-col items-center gap-4 sm:flex-row sm:items-center 2xl:gap-5">
           {/* Ring Donat SVG */}
-          <div className="relative size-[112px] shrink-0 2xl:size-[124px]">
+          <div className="relative size-[120px] shrink-0 2xl:size-[128px]">
             <svg
               viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
               role="img"
@@ -436,19 +483,17 @@ export function DashboardAnalyticsCharts({
                         r={DONUT_RADIUS}
                         fill="none"
                         stroke={slice.color}
-                        strokeWidth={active ? DONUT_STROKE + 2 : DONUT_STROKE}
+                        strokeWidth={active ? DONUT_STROKE + 3 : DONUT_STROKE}
                         strokeDasharray={`${segLength} ${DONUT_CIRCUMFERENCE}`}
                         strokeDashoffset={-offset}
                         transform={`rotate(-90 ${DONUT_CENTER} ${DONUT_CENTER})`}
-                        opacity={dimmed ? 0.4 : 1}
+                        opacity={dimmed ? 0.28 : 1}
                         onClick={() => onSelectFilter(slice.targetFilter)}
                         onMouseEnter={() => setHoveredStatusKey(slice.key)}
                         onMouseLeave={() => setHoveredStatusKey(null)}
-                        className="cursor-pointer transition-opacity motion-reduce:transition-none"
+                        className="dashboard-donut-arc cursor-pointer"
                       >
-                        <title>
-                          {slice.label}: {slice.count} proyek ({formatPercentId(slice.percent)})
-                        </title>
+                        <title>{`${slice.label}: ${slice.count} proyek (${formatPercentId(slice.percent)})`}</title>
                       </circle>
                     );
                   })}
@@ -477,8 +522,8 @@ export function DashboardAnalyticsCharts({
                   onMouseLeave={() => setHoveredStatusKey(null)}
                   onFocus={() => setHoveredStatusKey(slice.key)}
                   onBlur={() => setHoveredStatusKey(null)}
-                  className={`flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477] ${
-                    isHighlighted ? "bg-[#f5f5f7]" : "hover:bg-[#f5f5f7]"
+                  className={`dashboard-legend-row flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477] ${
+                    isHighlighted ? "bg-[#eefaf8] ring-1 ring-[#158477]/20" : "hover:bg-[#f5f5f7]"
                   }`}
                 >
                   <span className="inline-flex min-w-0 items-center gap-2 text-[12px] text-[#48484d] 2xl:text-[12.5px]">
@@ -502,6 +547,19 @@ export function DashboardAnalyticsCharts({
               );
             })}
           </div>
+        </div>
+
+        <div className="dashboard-status-foot flex items-center justify-between gap-3 border-t border-[#f0f0f3] text-xs">
+          <span className="text-[#6e6e73] tabular-nums">
+            Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota} · {metrics.unlockedCount} file terbuka
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectFilter("all")}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center font-semibold text-[#11786c] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+          >
+            Semua proyek
+          </button>
         </div>
       </section>
     </div>
