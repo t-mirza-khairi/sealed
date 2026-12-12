@@ -8,6 +8,14 @@ export function categoryLabel(categories: CategoryView[], slug: string): string 
   return categories.find((c) => c.slug === slug)?.label ?? slug;
 }
 
+const normalize = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Saring Kategori menurut label; kueri kosong memberi seluruh daftar. */
+export function filterCategories(categories: CategoryView[], query: string): CategoryView[] {
+  const q = normalize(query);
+  return q ? categories.filter((c) => normalize(c.label).includes(q)) : categories;
+}
+
 /** Kategori aktif; daftar kosong saat gagal agar halaman tetap jalan dengan slug. */
 export async function fetchCategories(fetchFn: FetchLike = fetch): Promise<CategoryView[]> {
   try {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoryLabel, createCategory, fetchCategories } from "./categoryModel.ts";
+import { categoryLabel, createCategory, fetchCategories, filterCategories } from "./categoryModel.ts";
 
 const LIST = [
   { slug: "graphic_design", label: "Desain grafis" },
@@ -51,4 +51,15 @@ test("Kategori lain: 409 menampilkan pesan API", async () => {
   const message = "Kategori itu sudah dinonaktifkan.";
   const res = await createCategory("Kaligrafi", LIST, fakeFetch(409, { message }).fn);
   assert.deepEqual(res, { kind: "error", message });
+});
+
+test("filterCategories mencocokkan label tanpa beda huruf besar-kecil dan spasi ganda", () => {
+  const list = [...LIST, { slug: "desain_web", label: "Desain Web" }];
+  assert.deepEqual(filterCategories(list, "  desain   W "), [list[2]]);
+  assert.deepEqual(filterCategories(list, "DESAIN").map((c) => c.slug), ["graphic_design", "desain_web"]);
+});
+
+test("filterCategories memberi seluruh daftar untuk kueri kosong dan kosong bila tak ada yang cocok", () => {
+  assert.deepEqual(filterCategories(LIST, "   "), LIST);
+  assert.deepEqual(filterCategories(LIST, "kaligrafi"), []);
 });

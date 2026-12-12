@@ -64,6 +64,7 @@ import type {
 } from "./types";
 import { categoryLabel } from "../category/categoryModel";
 import { useCategories } from "../category/useCategories";
+import { CategoryCombobox } from "../category/CategoryCombobox";
 
 type NavTab = "overview" | "projects" | "briefs" | "profile";
 
@@ -1112,23 +1113,17 @@ export function DashboardShell({
                     >
                       Kategori
                     </label>
-                    <select
+                    <CategoryCombobox
                       id="board-filter-category"
+                      categories={categories}
                       value={briefCategory}
-                      onChange={(e) => {
-                        const next = e.target.value as Category | "all";
+                      onChange={(next) => {
                         setBriefCategory(next);
                         void refreshBriefsBoard(next, briefCity);
                       }}
+                      leading={[{ value: "all", label: "Semua kategori" }]}
                       className="dashboard-ctrl mt-1 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-xs text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                    >
-                      <option value="all">Semua kategori</option>
-                      {categories.map(({ slug: k, label }) => (
-                        <option key={k} value={k}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -1867,18 +1862,14 @@ export function DashboardShell({
                   <label htmlFor="dash-proj-cat" className="block text-xs font-semibold text-[#1d1d1f]">
                     Kategori
                   </label>
-                  <select
+                  <CategoryCombobox
                     id="dash-proj-cat"
+                    categories={categories}
                     value={selectedProjectCategory}
-                    onChange={(e) => setProjectCategory(e.target.value)}
+                    onChange={setProjectCategory}
+                    invalid={!!fieldErrors.category}
                     className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-                  >
-                    {categories.map(({ slug: k, label }) => (
-                      <option key={k} value={k}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {fieldErrors.category && (
                     <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.category}</p>
                   )}

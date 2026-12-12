@@ -14,6 +14,7 @@ import {
   type ProfileField,
 } from "./profileModel";
 import { useCategories } from "@/components/category/useCategories";
+import { CategoryCombobox } from "@/components/category/CategoryCombobox";
 
 const inputClass =
   "mt-1 block h-11 w-full rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]";
@@ -172,25 +173,16 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
             <label htmlFor="profile-category" className="block text-xs font-semibold text-[#1d1d1f]">
               Kategori
             </label>
-            <select
+            <CategoryCombobox
               id="profile-category"
+              categories={categories}
               value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-              aria-invalid={!!errors.category}
-              aria-describedby={errors.category ? "profile-category-error" : undefined}
+              onChange={(category) => setForm({ ...form, category })}
+              placeholder="Pilih kategori"
+              invalid={!!errors.category}
+              describedBy={errors.category ? "profile-category-error" : undefined}
               className={inputClass}
-            >
-              <option value="">Pilih kategori</option>
-              {/* Kategori nonaktif (atau daftar belum termuat) tetap tampil sebagai slug agar profil bisa disimpan. */}
-              {form.category && !categories.some((c) => c.slug === form.category) && (
-                <option value={form.category}>{form.category}</option>
-              )}
-              {categories.map(({ slug: value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("category")}
           </div>
         </div>

@@ -22,6 +22,7 @@ import {
   type BriefImageApi,
   type ScopeMissingItemKey,
 } from "./briefModel";
+import { CategoryCombobox } from "../category/CategoryCombobox";
 
 type CreateBriefModalProps = {
   open: boolean;
@@ -314,25 +315,19 @@ export function CreateBriefModal({
                   <label htmlFor="brief-category" className={LABEL_CLASS}>
                     Kategori
                   </label>
-                  <select
+                  <CategoryCombobox
                     id="brief-category"
+                    categories={categories}
                     value={otherOpen ? OTHER_CATEGORY : selectedCategory}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onChange={(next) => {
                       setOtherOpen(next === OTHER_CATEGORY);
                       setNewCategoryError(null);
                       if (next !== OTHER_CATEGORY) setCategory(next);
                     }}
+                    trailing={[{ value: OTHER_CATEGORY, label: "Kategori lain…" }]}
+                    invalid={!!fieldErrors.category}
                     className={`${FIELD_CLASS} mt-1.5`}
-                  >
-                    {categories.length === 0 && <option value="">Memuat Kategori...</option>}
-                    {categories.map(({ slug, label }) => (
-                      <option key={slug} value={slug}>
-                        {label}
-                      </option>
-                    ))}
-                    <option value={OTHER_CATEGORY}>Kategori lain…</option>
-                  </select>
+                  />
                   {fieldErrors.category && <p className={ERROR_CLASS}>{fieldErrors.category}</p>}
                 </div>
 
