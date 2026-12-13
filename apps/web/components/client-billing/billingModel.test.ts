@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   BILLING_COPY,
+  CONTRACT_APPROVAL_COPY,
   MILESTONE_STATUS_LABELS,
   SANDBOX_NOTICE,
   classifyRevisionQuota,
+  clientProjectSectionHref,
   deriveEvidenceTimeline,
   deriveProjectMonogram,
   extractApiErrorMessage,
@@ -14,9 +16,12 @@ import {
   formatShortOrderCode,
   isRevisionRoundPending,
   isSandboxMode,
+  resolveClientTabFromPathname,
+  resolveClientTabRedirect,
   resolveClientTabStage,
   summarizeMilestoneBilling,
   summarizeProjectBilling,
+  validateContractApprovalName,
 } from "./billingModel.ts";
 import type { ClientMilestoneView, ClientProjectView } from "./types.ts";
 
@@ -367,5 +372,95 @@ test("resolveClientTabStage maps /p/[token] tabs to stage accents and billing st
   assert.equal(evidence.stageKey, "evidence");
   assert.equal(evidence.label, "Paket Bukti");
   assert.match(evidence.accentBorderClass, /stage-evidence-accent/);
+});
+
+test("validateContractApprovalName rejects empty or oversized names and trims valid input", () => {
+  assert.deepEqual(validateContractApprovalName(""), {
+    ok: false,
+    message: "Ketik nama Anda untuk menyetujui Kontrak.",
+  });
+  assert.deepEqual(validateContractApprovalName("   \n\t  "), {
+    ok: false,
+    message: "Ketik nama Anda untuk menyetujui Kontrak.",
+  });
+  assert.deepEqual(validateContractApprovalName("a".repeat(101)), {
+    ok: false,
+    message: "Nama persetujuan maksimal 100 karakter.",
+  });
+  assert.deepEqual(validateContractApprovalName("  Rina Kopi Senja  "), {
+    ok: true,
+    name: "Rina Kopi Senja",
+  });
+});
+
+test("CONTRACT_APPROVAL_COPY explains lock behavior without forbidden escrow or non-glossary terms", () => {
+  const serialized = JSON.stringify(CONTRACT_APPROVAL_COPY);
+  assert.match(CONTRACT_APPROVAL_COPY.lockNotice, /terkunci/i);
+  assert.equal(
+    /saldo|dompet|dana ditahan|cairkan|escrow|tahap|fase|invoice|bill/i.test(serialized),
+    false,
+  );
+});
+
+test("clientProjectSectionHref builds nested /p/[token] section URLs", () => {
+  assert.equal(clientProjectSectionHref("tok 1", "kontrak"), "/p/tok%201/kontrak");
+  assert.equal(clientProjectSectionHref("tok", "tagihan"), "/p/tok/tagihan");
+  assert.equal(clientProjectSectionHref("tok", "paket-bukti"), "/p/tok/paket-bukti");
+  assert.equal(clientProjectSectionHref("tok", "milestone-7"), "/p/tok/milestone/7");
+});
+
+test("resolveClientTabFromPathname parses nested /p/[token] paths", () => {
+  assert.equal(resolveClientTabFromPathname("/p/tok/kontrak", "tok"), "kontrak");
+  assert.equal(resolveClientTabFromPathname("/p/tok/tagihan/", "tok"), "tagihan");
+  assert.equal(resolveClientTabFromPathname("/p/tok/paket-bukti", "tok"), "paket-bukti");
+  assert.equal(resolveClientTabFromPathname("/p/tok/milestone/7", "tok"), "milestone-7");
+  assert.equal(resolveClientTabFromPathname("/p/tok%201/kontrak", "tok 1"), "kontrak");
+  assert.equal(resolveClientTabFromPathname("/p/tok/unknown", "tok"), null);
+});
+
+test("resolveClientTabRedirect maps legacy ?tab= permanently and resolves smart default", () => {
+  const sentProject = makeBaseProject({
+    contract: { ...makeBaseProject().contract, status: "sent" },
+    milestones: [
+      { id: 10, title: "Konsep", percent: 100, status: "in_progress", files: [], selected_file_id: null, invoices: [], payments: [], addendums: [], revision_rounds: [] },
+    ],
+  });
+  const submittedProject = makeBaseProject({
+    contract: { ...makeBaseProject().contract, status: "approved" },
+    milestones: [
+      { id: 10, title: "Konsep", percent: 100, status: "submitted", files: [], selected_file_id: null, invoices: [], payments: [], addendums: [], revision_rounds: [] },
+    ],
+  });
+  const invoicedProject = makeBaseProject({
+    contract: { ...makeBaseProject().contract, status: "approved" },
+    milestones: [
+      { id: 10, title: "Konsep", percent: 100, status: "submitted", files: [], selected_file_id: null, invoices: [{ id: 1, amount: 500000, status: "unpaid" }], payments: [], addendums: [], revision_rounds: [] },
+    ],
+  });
+
+  assert.deepEqual(resolveClientTabRedirect("tok", sentProject, "kontrak"), {
+    kind: "permanent",
+    href: "/p/tok/kontrak",
+  });
+  assert.deepEqual(resolveClientTabRedirect("tok", sentProject, "milestone-10"), {
+    kind: "permanent",
+    href: "/p/tok/milestone/10",
+  });
+  assert.deepEqual(resolveClientTabRedirect("tok", sentProject, "milestone-999"), {
+    kind: "default",
+    href: "/p/tok/kontrak",
+  });
+  assert.deepEqual(resolveClientTabRedirect("tok", sentProject), {
+    kind: "default",
+    href: "/p/tok/kontrak",
+  });
+  assert.deepEqual(resolveClientTabRedirect("tok", submittedProject), {
+    kind: "default",
+    href: "/p/tok/milestone/10",
+  });
+  assert.deepEqual(resolveClientTabRedirect("tok", invoicedProject), {
+    kind: "default",
+    href: "/p/tok/tagihan",
+  });
 });
 

@@ -1,7 +1,5 @@
-export type EvidenceCategory =
-  | "graphic_design"
-  | "illustration"
-  | "product_photo_editing";
+// Slug Kategori dari GET /api/categories; slug nonaktif pada data lama tetap mungkin muncul.
+export type EvidenceCategory = string;
 
 export type EvidenceContractStatus = "draft" | "sent" | "approved";
 
@@ -17,7 +15,7 @@ export type EvidenceEvent = {
 export type EvidencePackage = {
   project_id: number;
   project_name: string;
-  category: EvidenceCategory | string;
+  category: EvidenceCategory;
   client_name: string;
   contract_status: EvidenceContractStatus | string;
   events: EvidenceEvent[];

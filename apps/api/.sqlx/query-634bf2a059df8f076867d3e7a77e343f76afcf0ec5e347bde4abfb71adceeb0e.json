@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO categories (slug, label, normalized_label, deliverable, initial_concepts,\n                                     format, exclusions, created_by)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n             ON CONFLICT DO NOTHING\n             RETURNING slug, label",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "634bf2a059df8f076867d3e7a77e343f76afcf0ec5e347bde4abfb71adceeb0e"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM brief_images\n           WHERE id = ANY($1) AND client_id = $2 AND (brief_id IS NULL OR brief_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d0e078cbcdfd55f3bc4fbf111e191a635460f77580498cfbfba5a4d53ac99eb1"
+}

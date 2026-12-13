@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, client_id, status,\n                  missing_items AS \"missing_items: SqlxJson<Vec<String>>\",\n                  ai_calls_used, last_check_hash, last_check_fallback\n           FROM briefs\n           WHERE id = $1 AND client_id = $2 AND status = 'open' AND deleted_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "client_id",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "missing_items: SqlxJson<Vec<String>>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "ai_calls_used",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_check_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "last_check_fallback",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "578a54e2b7de9872962b5be6e7d614e051fadd34159db825ba51331d9cce9bd5"
+}

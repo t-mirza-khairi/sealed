@@ -59,6 +59,13 @@ Lima label default (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 Single-context: `GLOSSARY.md` dan `docs/adr/` di root. See `docs/agents/domain.md`.
 
+### Caveman
+
+Wajib: muat skill `caveman` di awal setiap sesi dan pakai di semua balasan ke pengguna. Ringkas, tanpa basa-basi; istilah teknis, kode, dan pesan error tetap persis.
+
+- Hanya untuk balasan chat. Dokumen, issue, PR, commit, teks UI, dan prompt AI tetap ditulis kalimat utuh sesuai bagian Bahasa.
+- Bila skill `caveman` tidak terpasang, tetap tulis balasan dengan gaya yang sama.
+
 ## Bahasa
 
 Dokumen, UI, dan prompt AI berbahasa Indonesia. Kode berbahasa Inggris: nama file, folder rute, variabel, fungsi, tipe, nama tes, path API, kunci JSON, dan kolom DB (`CurrentUser`, `/api/auth/login`, `role`); istilah GLOSSARY diterjemahkan di kode, teks yang tampil ke pengguna tetap Indonesia. Pesan commit memakai prefix tipe lalu kalimat Indonesia (`docs: kunci keputusan ...`). Nilai status memakai ejaan dokumen desain (`in_progress`, `in_scope`, `awaiting_label`); nama tabel mengikuti bagian 10 dokumen desain.

@@ -129,3 +129,24 @@ test("globals.css and DESIGN.md declare all stage tokens and measured contrast n
   );
   assert.match(designMd, /4,5[0-9]:1|4\.5[0-9]:1|4,58:1|4,59:1|4,68:1/);
 });
+
+test("globals.css uses explicit dashboard module classes instead of implicit ARIA attribute selectors", () => {
+  const globalsCss = readFileSync(GLOBALS_CSS_PATH, "utf8");
+
+  assert.doesNotMatch(globalsCss, /aria-label="Ringkasan angka utama"/);
+  assert.doesNotMatch(globalsCss, /aria-labelledby="card-/);
+  assert.doesNotMatch(globalsCss, /\.dashboard-type h2\s*\{[^}]*!important/);
+  assert.doesNotMatch(globalsCss, /background-color:\s*#4ad0be\s*!important/);
+
+  for (const cls of [
+    ".dashboard-kpi-strip",
+    ".dashboard-kpi-card",
+    ".dashboard-kpi-bar-fill",
+    ".dashboard-projects-panel",
+    ".dashboard-card",
+    ".dashboard-card-calm",
+    ".dashboard-card-title",
+  ]) {
+    assert.ok(globalsCss.includes(cls), `globals.css missing explicit class ${cls}`);
+  }
+});

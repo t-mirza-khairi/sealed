@@ -3,9 +3,10 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { CATEGORY_LABELS, getInitials } from "@/components/dashboard/dashboardModel";
+import { getInitials } from "@/components/dashboard/dashboardModel";
 import { PortfolioGallery } from "@/components/profile/PortfolioGallery";
 import type { FreelancerProfile } from "@/components/profile/profileModel";
+import { categoryLabel, type CategoryView } from "@/components/category/categoryModel";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,9 @@ export default async function FreelancerProfilePage({ params }: { params: Promis
   if (res?.status === 404) notFound();
   if (!res?.ok) throw new Error("Profil Freelancer belum dapat dimuat.");
   const profile = (await res.json()) as FreelancerProfile;
+  const categories: CategoryView[] = await fetch(`${API}/api/categories`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => []);
 
   return (
     <main className="min-h-svh bg-[#f5f5f7] px-4 py-8 text-[#1d1d1f] [color-scheme:light]">
@@ -51,7 +55,7 @@ export default async function FreelancerProfilePage({ params }: { params: Promis
             <div>
               <h1 className="text-lg font-semibold">{profile.full_name}</h1>
               <p className="flex flex-wrap items-center gap-x-2 text-xs text-[#6e6e73]">
-                {profile.category ? CATEGORY_LABELS[profile.category] : "Kategori belum diisi"}
+                {profile.category ? categoryLabel(categories, profile.category) : "Kategori belum diisi"}
                 <span aria-hidden>·</span>
                 <span className="inline-flex items-center gap-1">
                   <MapPin size={12} aria-hidden />

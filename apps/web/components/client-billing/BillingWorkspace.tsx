@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Check,
   CheckCircle2,
@@ -19,8 +20,8 @@ import {
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   BILLING_COPY,
-  CATEGORY_LABELS,
   SANDBOX_NOTICE,
+  clientProjectSectionHref,
   deriveEvidenceTimeline,
   extractApiErrorMessage,
   extractFileExtension,
@@ -32,12 +33,13 @@ import {
   summarizeProjectBilling,
 } from "./billingModel";
 import type { ClientMilestoneView, ClientProjectView, FileView, PaymentView } from "./types";
+import { categoryLabel as labelOf } from "../category/categoryModel";
+import { useCategories } from "../category/useCategories";
 
 type BillingWorkspaceProps = {
   token: string;
   project: ClientProjectView;
   onProjectUpdate: (next: ClientProjectView) => void;
-  onNavigateTab: (tabKey: string) => void;
 };
 
 const FORMAT_BADGE_CLASSES: Record<string, string> = {
@@ -110,8 +112,8 @@ export function BillingWorkspace({
   token,
   project,
   onProjectUpdate,
-  onNavigateTab,
 }: BillingWorkspaceProps) {
+  const [categories] = useCategories();
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<number | null>(() =>
     pickInitialMilestoneId(project.milestones),
   );
@@ -257,7 +259,7 @@ export function BillingWorkspace({
     }
   }
 
-  const categoryLabel = CATEGORY_LABELS[project.category] ?? project.category;
+  const categoryLabel = labelOf(categories, project.category);
   const hasAnyInvoices = project.milestones.some((m) => m.invoices.length > 0);
   const projectBillingTone = getBillingStageTone(
     !hasAnyInvoices
@@ -277,7 +279,7 @@ export function BillingWorkspace({
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${projectBillingTone.badgeClass}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${projectBillingTone.badgeClass}`}
           >
             <Receipt size={12} aria-hidden />
             {STAGE_ACCENTS.billing.label} · {projectBillingTone.statusLabel}
@@ -324,12 +326,11 @@ export function BillingWorkspace({
       </header>
 
       {/* Split 2 Kolom Desktop / 1 Kolom Mobile */}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,408px)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         {/* Kolom Kiri: Tagihan per Milestone + Daftar File Asli */}
         <div className="min-w-0 space-y-3.5">
           {project.milestones.map((ms, idx) => {
             const msSum = summarizeMilestoneBilling(ms);
-            const msBillingTone = getBillingStageTone(msSum.allPaid ? "paid" : "unpaid");
             const isSelected = activeMilestone?.id === ms.id;
             const latestPaid = msSum.paidPayments[msSum.paidPayments.length - 1] ?? null;
 
@@ -352,7 +353,7 @@ export function BillingWorkspace({
               <section
                 key={ms.id}
                 aria-labelledby={`ms-heading-${ms.id}`}
-                className={`overflow-hidden rounded-2xl border bg-white ${msBillingTone.accentBorderClass} ${
+                className={`overflow-hidden rounded-2xl border bg-white ${
                   isSelected && !msSum.allPaid
                     ? "border-[#d2d2d7]"
                     : "border-[#e5e5ea]"
@@ -574,7 +575,7 @@ export function BillingWorkspace({
         </div>
 
         {/* Kolom Kanan Sticky: Panel Pembayaran QRIS / Status Lunas + Paket Bukti */}
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-7">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-7">
           {errorMessage && (
             <div
               role="alert"
@@ -587,9 +588,6 @@ export function BillingWorkspace({
           {/* Kondisi 1: Semua Tagihan Proyek Lunas */}
           {projectSummary.allFinalApprovedAndPaid ? (
             <section className="flex flex-col items-center space-y-4 rounded-2xl border border-verified-green-border bg-white px-5 py-6 text-center">
-              <span className="inline-block rotate-3 rounded border-2 border-verified-green-border bg-verified-green-bg px-3 py-1 text-xs font-bold tracking-[0.14em] text-verified-green-text">
-                LUNAS
-              </span>
               <div>
                 <h2 className="text-xl font-semibold text-[#1d1d1f]">
                   {BILLING_COPY.unlockedHeading}
@@ -605,17 +603,15 @@ export function BillingWorkspace({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigateTab(
-                    lastMilestone ? `milestone-${lastMilestone.id}` : "paket-bukti",
-                  )
-                }
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#1d1d1f] px-4 py-2.5 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+              <Link
+                href={clientProjectSectionHref(
+                  token,
+                  lastMilestone ? `milestone-${lastMilestone.id}` : "paket-bukti",
+                )}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1d1d1f] px-4 py-2.5 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
               >
                 {BILLING_COPY.viewMilestoneFilesLabel}
-              </button>
+              </Link>
 
               {isSandbox && <SandboxNoticePill />}
             </section>
@@ -855,7 +851,7 @@ export function BillingWorkspace({
           {timeline.length > 0 && (
             <section
               aria-labelledby="evidence-preview-heading"
-              className={`overflow-hidden rounded-2xl border border-[#e5e5ea] bg-white ${STAGE_ACCENTS.evidence.accentBorderClass}`}
+              className="overflow-hidden rounded-2xl border border-l-0 border-[#e5e5ea] bg-white"
             >
               <div
                 className={`flex items-center justify-between gap-2 border-b border-[#e5e5ea] px-5 py-3 ${STAGE_ACCENTS.evidence.headerTintClass}`}
@@ -867,13 +863,12 @@ export function BillingWorkspace({
                   <FolderOpen size={14} aria-hidden />
                   {BILLING_COPY.evidenceHeading}
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab("paket-bukti")}
-                  className="min-h-11 cursor-pointer rounded-lg px-2 text-xs font-medium text-[#11786c] transition-colors motion-reduce:transition-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                <Link
+                  href={clientProjectSectionHref(token, "paket-bukti")}
+                  className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-[#11786c] transition-colors motion-reduce:transition-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                 >
                   {BILLING_COPY.evidenceSeeAll} →
-                </button>
+                </Link>
               </div>
 
               <div className="p-4">

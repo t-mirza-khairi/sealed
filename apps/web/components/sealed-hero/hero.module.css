@@ -187,22 +187,22 @@
   color: var(--hero-ai-ink);
 }
 
-/* Gradasi penyambung mulus antara panggung 3D hero dan section outro tanpa garis potong keras. */
+/* Gradasi penyambung mulus antara panggung 3D hero dan section masalah (#f4eee3) tanpa garis potong keras. */
 .heroExitMask {
   background: linear-gradient(
     180deg,
-    rgba(245, 245, 247, 0) 0%,
-    rgba(245, 245, 247, 0.72) 55%,
-    #f5f5f7 100%
+    rgba(244, 238, 227, 0) 0%,
+    rgba(244, 238, 227, 0.72) 55%,
+    #f4eee3 100%
   );
 }
 
-/* Gradasi penyambung mulus di puncak outro agar lengkung konsentris teal muncul perlahan dari #f5f5f7. */
+/* Gradasi penyambung mulus di puncak outro agar section Fitur Unggulan (#f6f6f4) melebur ke lengkung konsentris teal. */
 .outroEntryMask {
   background: linear-gradient(
     180deg,
-    #f5f5f7 0%,
-    rgba(245, 245, 247, 0.72) 45%,
+    #f6f6f4 0%,
+    rgba(246, 246, 244, 0.72) 45%,
     rgba(245, 245, 247, 0) 100%
   );
 }

@@ -14,8 +14,8 @@ test("profil valid dipangkas dan siap dikirim ke PUT /api/profile", () => {
   });
 });
 
-test("profil tanpa kota atau dengan kategori asing ditolak per kolom", () => {
-  const result = validateProfileInput({ full_name: "", city: "   ", category: "video" });
+test("profil tanpa kota atau tanpa kategori ditolak per kolom", () => {
+  const result = validateProfileInput({ full_name: "", city: "   ", category: "" });
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.deepEqual(Object.keys(result.errors).sort(), ["category", "city", "full_name"]);

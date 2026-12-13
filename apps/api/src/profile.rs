@@ -79,15 +79,7 @@ pub async fn update(
     freelancer_only(&user)?;
     let full_name = required(&b.full_name, 200, "Nama wajib diisi.")?;
     let city = required(&b.city, 100, "Kota wajib diisi.")?;
-    if !matches!(
-        b.category.as_str(),
-        "graphic_design" | "illustration" | "product_photo_editing"
-    ) {
-        return Err(ApiError(
-            StatusCode::BAD_REQUEST,
-            "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.",
-        ));
-    }
+    crate::category::require_active(&s.db, &b.category).await?;
 
     let mut tx = s.db.begin().await?;
     sqlx::query!(

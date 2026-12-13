@@ -23,12 +23,6 @@ export const EVIDENCE_COPY = {
     "Catatan ini merekam kesepakatan proyek dan status pelunasan Tagihan QRIS per Milestone.",
 } as const;
 
-export const EVIDENCE_CATEGORY_LABELS: Record<string, string> = {
-  graphic_design: "Desain grafis",
-  illustration: "Ilustrasi",
-  product_photo_editing: "Edit foto produk",
-};
-
 const WIB_FORMATTER = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",

@@ -32,9 +32,9 @@ export default function LogoutButton({ className = "" }: LogoutButtonProps) {
       type="button"
       onClick={logout}
       disabled={busy}
-      className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-3.5 text-xs font-medium text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--page-ink)] bg-[var(--page-ink)] px-3.5 text-xs font-medium text-white transition-colors motion-reduce:transition-none hover:bg-[#3a3a3f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--page-ink)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
-      <LogOut size={15} aria-hidden />
+      <LogOut size={15} className="text-[#e5e5ea]" aria-hidden />
       <span>{busy ? "Keluar..." : "Keluar"}</span>
     </button>
   );

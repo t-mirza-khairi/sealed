@@ -14,12 +14,6 @@ import type {
 
 export const SANDBOX_NOTICE = "Mode uji (sandbox), tidak ada uang sungguhan";
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  graphic_design: "Desain grafis",
-  illustration: "Ilustrasi",
-  product_photo_editing: "Edit foto produk",
-};
-
 export const MILESTONE_STATUS_LABELS: Record<string, string> = {
   in_progress: "Sedang dikerjakan",
   submitted: "Menunggu tinjauan",
@@ -34,6 +28,41 @@ export function extractApiErrorMessage(body: unknown, fallback: string): string 
     }
   }
   return fallback;
+}
+
+export const MAX_CONTRACT_APPROVAL_NAME_CHARS = 100;
+
+export const CONTRACT_APPROVAL_COPY = {
+  fieldLabel: "Ketik nama lengkap untuk menyetujui Kontrak",
+  lockNotice:
+    "Setelah disetujui, Kontrak terkunci dan Freelancer dapat mulai mengerjakan Milestone pertama. Tagihan terbit setelah Anda menyetujui tiap Milestone dan dibayar langsung lewat QRIS.",
+  submitButton: "Setujui Kontrak",
+  submittingButton: "Menyetujui...",
+  lockedBadge: "Terkunci",
+  approvedTitle: "Kontrak telah disetujui dan terkunci",
+} as const;
+
+export type ContractApprovalNameValidation =
+  | { ok: true; name: string }
+  | { ok: false; message: string };
+
+export function validateContractApprovalName(
+  rawName: string,
+): ContractApprovalNameValidation {
+  const trimmed = rawName.trim();
+  if (trimmed.length === 0) {
+    return {
+      ok: false,
+      message: "Ketik nama Anda untuk menyetujui Kontrak.",
+    };
+  }
+  if ([...trimmed].length > MAX_CONTRACT_APPROVAL_NAME_CHARS) {
+    return {
+      ok: false,
+      message: `Nama persetujuan maksimal ${MAX_CONTRACT_APPROVAL_NAME_CHARS} karakter.`,
+    };
+  }
+  return { ok: true, name: trimmed };
 }
 
 export const BILLING_COPY = {
@@ -351,4 +380,76 @@ export function resolveClientTabStage(
       : "preview";
   const { label, accentBorderClass, textClass, badgeClass } = STAGE_ACCENTS[stageKey];
   return { stageKey, label, accentBorderClass, textClass, badgeClass };
+}
+
+export function isRevisionItemPending(status: string): boolean {
+  return (
+    status === "pending" ||
+    status === "awaiting_label" ||
+    status === "awaiting_freelancer" ||
+    status === "awaiting_client"
+  );
+}
+
+export function resolveLowRevisionBadge(
+  project: ClientProjectView,
+  allFinalApprovedAndPaid: boolean,
+): string | null {
+  if (allFinalApprovedAndPaid || project.contract.status !== "approved") return null;
+  const state = classifyRevisionQuota(
+    project.remaining_revision_quota,
+    project.contract.revision_quota,
+  );
+  return state.status === "low" || state.status === "exhausted" ? state.label : null;
+}
+
+export function clientProjectSectionHref(token: string, tabKey: ClientTabKey): string {
+  const base = `/p/${encodeURIComponent(token)}`;
+  if (tabKey.startsWith("milestone-")) {
+    return `${base}/milestone/${tabKey.slice("milestone-".length)}`;
+  }
+  return `${base}/${tabKey}`;
+}
+
+export function resolveClientTabFromPathname(
+  pathname: string,
+  token: string,
+): ClientTabKey | null {
+  const clean = pathname.replace(/\/+$/, "");
+  const prefixes = [`/p/${encodeURIComponent(token)}`, `/p/${token}`];
+  const prefix = prefixes.find((p) => clean.startsWith(`${p}/`));
+  if (!prefix) return null;
+  const rest = clean.slice(prefix.length + 1);
+  if (rest === "kontrak" || rest === "tagihan" || rest === "paket-bukti") {
+    return rest;
+  }
+  const msMatch = rest.match(/^milestone\/([1-9]\d*)$/);
+  return msMatch ? `milestone-${Number(msMatch[1])}` : null;
+}
+
+export function resolveDefaultClientTab(project: ClientProjectView): ClientTabKey {
+  const hasInvoices = project.milestones.some((m) => m.invoices.length > 0);
+  if (hasInvoices) return "tagihan";
+  if (project.contract.status === "sent") return "kontrak";
+  const submittedMs = project.milestones.find((m) => m.status === "submitted");
+  if (submittedMs) return `milestone-${submittedMs.id}`;
+  return "tagihan";
+}
+
+export function resolveClientTabRedirect(
+  token: string,
+  project: ClientProjectView,
+  legacyTab?: string,
+): { kind: "permanent" | "default"; href: string } {
+  if (legacyTab === "kontrak" || legacyTab === "tagihan" || legacyTab === "paket-bukti") {
+    return { kind: "permanent", href: clientProjectSectionHref(token, legacyTab) };
+  }
+  const msMatch = legacyTab?.match(/^milestone-([1-9]\d*)$/);
+  if (msMatch) {
+    const id = Number(msMatch[1]);
+    if (project.milestones.some((m) => m.id === id)) {
+      return { kind: "permanent", href: clientProjectSectionHref(token, `milestone-${id}`) };
+    }
+  }
+  return { kind: "default", href: clientProjectSectionHref(token, resolveDefaultClientTab(project)) };
 }

@@ -16,8 +16,9 @@ use sqlx::types::Json as SqlxJson;
 
 use crate::{
     auth::CurrentUser,
+    brief_image::{self, BriefImageView, IMAGE_TTL},
     error::{ApiError, JsonBody},
-    project::{self, is_valid_price, trim_required},
+    project::{self, is_valid_price, snapshot::presign, trim_required},
     AppState,
 };
 
@@ -92,7 +93,10 @@ const VALID_MISSING_ITEMS: &[&str] = &[
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/briefs", get(list_briefs).post(post_brief))
-        .route("/api/briefs/{id}", get(get_brief))
+        .route(
+            "/api/briefs/{id}",
+            get(get_brief).patch(update_brief).delete(delete_brief),
+        )
         .route("/api/briefs/{id}/offers", post(create_offer))
         .route(
             "/api/briefs/{id}/offers/{offer_id}/select",
@@ -132,6 +136,25 @@ struct PostBriefBody {
     city: String,
     #[serde(default)]
     confirm: bool,
+    /// Id gambar referensi dari `POST /api/briefs/images`, urutan = urutan tampil. Tidak dikirim:
+    /// gambar draft yang sudah ada dipertahankan; `[]` melepas semuanya.
+    #[serde(default)]
+    image_ids: Option<Vec<i64>>,
+}
+
+/// Isi baru Brief `open` untuk `PATCH /api/briefs/{id}`; semua isian wajib dikirim.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateBriefBody {
+    category: String,
+    title: String,
+    description: String,
+    budget: i64,
+    deadline: String,
+    city: String,
+    /// Sama seperti posting: tidak dikirim = gambar dipertahankan, `[]` = lepas semuanya.
+    #[serde(default)]
+    image_ids: Option<Vec<i64>>,
 }
 
 #[derive(Serialize)]
@@ -147,12 +170,25 @@ struct BriefView {
     missing_items: Vec<String>,
     fallback: bool,
     client_name: String,
+    images: Vec<BriefImageView>,
 }
 
 #[derive(Deserialize)]
 struct ListBriefsQuery {
     category: Option<String>,
     city: Option<String>,
+    // String agar `page=abc` tetap dijawab dengan format error biasa, bukan rejection Axum.
+    page: Option<String>,
+}
+
+const BRIEFS_PER_PAGE: i64 = 12;
+
+#[derive(Serialize)]
+struct BriefPage {
+    items: Vec<BriefListItem>,
+    total: i64,
+    page: i64,
+    per_page: i64,
 }
 
 #[derive(Serialize)]
@@ -171,6 +207,8 @@ struct BriefListItem {
     selected_offer_id: Option<i64>,
     project_id: Option<i64>,
     created_at: String,
+    /// Presigned URL thumbnail gambar referensi pertama, atau `null` bila Brief tanpa gambar.
+    thumbnail_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -208,6 +246,7 @@ struct BriefDetailView {
     offers: Vec<OfferView>,
     my_offer: Option<OfferView>,
     created_at: String,
+    images: Vec<BriefImageView>,
 }
 
 #[derive(Deserialize)]
@@ -245,6 +284,7 @@ struct BriefListRow {
     selected_offer_id: Option<i64>,
     project_id: Option<i64>,
     created_at: String,
+    thumbnail_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -271,15 +311,6 @@ struct DraftRow {
     ai_calls_used: i32,
     last_check_hash: Option<String>,
     last_check_fallback: bool,
-}
-
-fn category_label(category: &str) -> Option<&'static str> {
-    match category {
-        "graphic_design" => Some("Desain grafis"),
-        "illustration" => Some("Ilustrasi"),
-        "product_photo_editing" => Some("Edit foto produk"),
-        _ => None,
-    }
 }
 
 fn is_valid_date(raw: &str) -> bool {
@@ -312,11 +343,6 @@ fn is_valid_date(raw: &str) -> bool {
 
 fn validate_fields(body: PostBriefBody) -> Result<ValidatedFields, ApiError> {
     let bad = |msg| ApiError(StatusCode::BAD_REQUEST, msg);
-    if category_label(&body.category).is_none() {
-        return Err(bad(
-            "Kategori Brief harus Desain grafis, Ilustrasi, atau Edit foto produk.",
-        ));
-    }
     let title = trim_required(&body.title, 150)
         .ok_or_else(|| bad("Judul Brief wajib diisi (maksimal 150 karakter)."))?;
     let description = trim_required(&body.description, 5000)
@@ -460,6 +486,76 @@ fn fallback_missing_items(fields: &ValidatedFields) -> Vec<String> {
     missing
 }
 
+/// Validasi isian Brief, Kategori aktif, lalu filter kata joki tanpa AI.
+async fn screen_fields(
+    s: &AppState,
+    body: PostBriefBody,
+) -> Result<(ValidatedFields, String), BriefError> {
+    let fields = validate_fields(body)?;
+    let category_label = crate::category::require_active(&s.db, &fields.category).await?;
+    if let Some(matched) = detect_ghostwriting_keyword(&fields) {
+        return Err(BriefError(
+            StatusCode::BAD_REQUEST,
+            Cow::Owned(format!(
+                "Brief ditolak karena mengandung kata joki ({matched})."
+            )),
+        ));
+    }
+    Ok((fields, category_label))
+}
+
+/// Pemeriksaan Brief (AI dengan jalur cadangan) untuk posting dan ubah. Mengembalikan
+/// `(missing_items, fallback, ai_calls_used baru)`. Hasil pemeriksaan sebelumnya dipakai ulang
+/// bila `reuse` dan isi Brief sama; joki menurut AI ditolak tanpa mengubah isi Brief.
+async fn check_brief(
+    s: &AppState,
+    fields: &ValidatedFields,
+    category_label: &str,
+    existing: Option<&DraftRow>,
+    payload_hash: &str,
+    reuse: bool,
+) -> Result<(Vec<String>, bool, i32), BriefError> {
+    if let Some(row) = existing.filter(|r| reuse && r.last_check_hash.as_deref() == Some(payload_hash)) {
+        return Ok((row.missing_items.0.clone(), row.last_check_fallback, row.ai_calls_used));
+    }
+    let current_calls = existing.map_or(0, |r| r.ai_calls_used);
+    if current_calls >= MAX_AI_CALLS_PER_BRIEF {
+        return Ok((fallback_missing_items(fields), true, current_calls));
+    }
+    let prompt = build_brief_check_prompt(&json!({
+        "category": category_label,
+        "title": fields.title,
+        "description": fields.description,
+        "budget": fields.budget,
+        "deadline": fields.deadline,
+        "city": fields.city,
+    }));
+    let next_calls = current_calls + 1;
+    let ai_raw = tokio::time::timeout(s.llm_timeout, s.llm.complete(&prompt))
+        .await
+        .ok()
+        .and_then(Result::ok);
+    match ai_raw.as_deref().and_then(parse_ai_output) {
+        Some(out) if out.is_ghostwriting => {
+            if let Some(row) = existing {
+                sqlx::query!(
+                    "UPDATE briefs SET ai_calls_used = $2, last_check_hash = NULL, updated_at = now() WHERE id = $1",
+                    row.id,
+                    next_calls,
+                )
+                .execute(&s.db)
+                .await?;
+            }
+            let reason = out
+                .ghostwriting_reason
+                .unwrap_or_else(|| "Brief terindikasi permintaan joki.".into());
+            Err(BriefError(StatusCode::BAD_REQUEST, Cow::Owned(reason)))
+        }
+        Some(out) => Ok((out.missing_items, false, next_calls)),
+        None => Ok((fallback_missing_items(fields), true, next_calls)),
+    }
+}
+
 async fn post_brief(
     user: CurrentUser,
     State(s): State<AppState>,
@@ -474,15 +570,8 @@ async fn post_brief(
     }
     let brief_id = body.brief_id;
     let confirm = body.confirm;
-    let fields = validate_fields(body)?;
-    if let Some(matched) = detect_ghostwriting_keyword(&fields) {
-        return Err(BriefError(
-            StatusCode::BAD_REQUEST,
-            Cow::Owned(format!(
-                "Brief ditolak karena mengandung kata joki ({matched})."
-            )),
-        ));
-    }
+    let image_ids = body.image_ids.clone();
+    let (fields, category_label) = screen_fields(&s, body).await?;
 
     let existing = match brief_id {
         Some(id) => {
@@ -511,57 +600,21 @@ async fn post_brief(
         None => None,
     };
 
-    let payload_hash = hash_fields(&fields);
-    let can_reuse_check = confirm
-        && existing
-            .as_ref()
-            .and_then(|r| r.last_check_hash.as_deref())
-            == Some(payload_hash.as_str());
+    if let Some(ids) = &image_ids {
+        let mut conn = s.db.acquire().await?;
+        brief_image::validate_ids(&mut conn, user.id, brief_id, ids).await?;
+    }
 
-    let (missing_items, fallback, new_ai_calls) = if can_reuse_check {
-        let row = existing.as_ref().unwrap();
-        (row.missing_items.0.clone(), row.last_check_fallback, row.ai_calls_used)
-    } else {
-        let current_calls = existing.as_ref().map_or(0, |r| r.ai_calls_used);
-        if current_calls >= MAX_AI_CALLS_PER_BRIEF {
-            (fallback_missing_items(&fields), true, current_calls)
-        } else {
-            let cat_label = category_label(&fields.category).unwrap_or("Desain grafis");
-            let prompt_input = json!({
-                "category": cat_label,
-                "title": fields.title,
-                "description": fields.description,
-                "budget": fields.budget,
-                "deadline": fields.deadline,
-                "city": fields.city,
-            });
-            let prompt = build_brief_check_prompt(&prompt_input);
-            let next_calls = current_calls + 1;
-            let ai_raw = tokio::time::timeout(s.llm_timeout, s.llm.complete(&prompt))
-                .await
-                .ok()
-                .and_then(Result::ok);
-            match ai_raw.as_deref().and_then(parse_ai_output) {
-                Some(out) if out.is_ghostwriting => {
-                    if let Some(ref row) = existing {
-                        sqlx::query!(
-                            "UPDATE briefs SET ai_calls_used = $2, last_check_hash = NULL, updated_at = now() WHERE id = $1",
-                            row.id,
-                            next_calls,
-                        )
-                        .execute(&s.db)
-                        .await?;
-                    }
-                    let reason = out
-                        .ghostwriting_reason
-                        .unwrap_or_else(|| "Brief terindikasi permintaan joki.".into());
-                    return Err(BriefError(StatusCode::BAD_REQUEST, Cow::Owned(reason)));
-                }
-                Some(out) => (out.missing_items, false, next_calls),
-                None => (fallback_missing_items(&fields), true, next_calls),
-            }
-        }
-    };
+    let payload_hash = hash_fields(&fields);
+    let (missing_items, fallback, new_ai_calls) = check_brief(
+        &s,
+        &fields,
+        &category_label,
+        existing.as_ref(),
+        &payload_hash,
+        confirm,
+    )
+    .await?;
 
     let publish = confirm || missing_items.is_empty();
     let status = if publish { "open" } else { "draft" };
@@ -577,6 +630,7 @@ async fn post_brief(
             .await?;
 
     let missing_json = SqlxJson(missing_items.clone());
+    let mut tx = s.db.begin().await?;
     let id = match existing {
         Some(row) => {
             sqlx::query!(
@@ -599,7 +653,7 @@ async fn post_brief(
                 &payload_hash,
                 fallback,
             )
-            .execute(&s.db)
+            .execute(&mut *tx)
             .await?;
             row.id
         }
@@ -621,10 +675,15 @@ async fn post_brief(
                 &payload_hash,
                 fallback,
             )
-            .fetch_one(&s.db)
+            .fetch_one(&mut *tx)
             .await?
         }
     };
+    if let Some(ids) = &image_ids {
+        brief_image::attach(&mut tx, user.id, id, ids).await?;
+    }
+    tx.commit().await?;
+    let images = brief_image::for_brief(&s, id).await?;
 
     Ok((
         http_status,
@@ -640,6 +699,7 @@ async fn post_brief(
             missing_items,
             fallback,
             client_name,
+            images,
         }),
     )
         .into_response())
@@ -649,7 +709,18 @@ async fn list_briefs(
     user: CurrentUser,
     State(s): State<AppState>,
     Query(query): Query<ListBriefsQuery>,
-) -> Result<Json<Vec<BriefListItem>>, ApiError> {
+) -> Result<Json<BriefPage>, ApiError> {
+    let page = match query.page.as_deref() {
+        None => 1,
+        Some(raw) => raw
+            .parse::<i64>()
+            .ok()
+            .filter(|p| (1..=1_000_000).contains(p))
+            .ok_or(ApiError(
+                StatusCode::BAD_REQUEST,
+                "Nomor halaman harus bilangan bulat mulai dari 1.",
+            ))?,
+    };
     let is_client = user.role.as_deref() == Some("client");
     let category_filter = query
         .category
@@ -670,27 +741,52 @@ async fn list_briefs(
                   (SELECT count(*) FROM offers o WHERE o.brief_id = b.id) AS "offer_count!",
                   b.selected_offer_id,
                   b.project_id,
-                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
+                  to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!",
+                  (SELECT bi.thumbnail_key FROM brief_images bi
+                   WHERE bi.brief_id = b.id ORDER BY bi.position LIMIT 1) AS thumbnail_key
            FROM briefs b
            JOIN users u ON u.id = b.client_id
-           WHERE (
+           WHERE b.deleted_at IS NULL AND (
                  ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
               OR (NOT $1 AND b.status = 'open')
            )
              AND ($3::text IS NULL OR b.category = $3)
              AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)
-           ORDER BY b.created_at DESC, b.id DESC"#,
+           ORDER BY b.created_at DESC, b.id DESC
+           LIMIT $5 OFFSET $6"#,
+        is_client,
+        user.id,
+        category_filter,
+        city_filter,
+        BRIEFS_PER_PAGE,
+        (page - 1) * BRIEFS_PER_PAGE,
+    )
+    .fetch_all(&s.db)
+    .await?;
+
+    let total = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "total!" FROM briefs b
+           WHERE b.deleted_at IS NULL AND (
+                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
+              OR (NOT $1 AND b.status = 'open')
+           )
+             AND ($3::text IS NULL OR b.category = $3)
+             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)"#,
         is_client,
         user.id,
         category_filter,
         city_filter,
     )
-    .fetch_all(&s.db)
+    .fetch_one(&s.db)
     .await?;
 
-    let items = rows
-        .into_iter()
-        .map(|r| BriefListItem {
+    let mut items = Vec::with_capacity(rows.len());
+    for r in rows {
+        let thumbnail_url = match &r.thumbnail_key {
+            Some(key) => Some(presign(&s, key, IMAGE_TTL, None).await?),
+            None => None,
+        };
+        items.push(BriefListItem {
             id: r.id,
             category: r.category,
             title: r.title,
@@ -705,10 +801,176 @@ async fn list_briefs(
             selected_offer_id: r.selected_offer_id,
             project_id: r.project_id,
             created_at: r.created_at,
-        })
-        .collect();
+            thumbnail_url,
+        });
+    }
 
-    Ok(Json(items))
+    Ok(Json(BriefPage {
+        items,
+        total,
+        page,
+        per_page: BRIEFS_PER_PAGE,
+    }))
+}
+
+fn require_client(user: &CurrentUser) -> Result<(), ApiError> {
+    if user.role.as_deref() != Some("client") {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "Hanya Klien pemilik Brief yang dapat mengubah atau menghapus Brief.",
+        ));
+    }
+    Ok(())
+}
+
+/// Alasan ubah/hapus gagal setelah `UPDATE ... WHERE status = 'open'` tidak mengenai baris:
+/// Brief bukan milik Klien atau sudah terhapus → 404, sisanya (draft/closed) → 409.
+async fn not_open_error(s: &AppState, client_id: i64, id: i64) -> ApiError {
+    let found = sqlx::query_scalar!(
+        r#"SELECT 1 AS "one!" FROM briefs WHERE id = $1 AND client_id = $2 AND deleted_at IS NULL"#,
+        id,
+        client_id,
+    )
+    .fetch_optional(&s.db)
+    .await;
+    match found {
+        Ok(Some(_)) => ApiError(
+            StatusCode::CONFLICT,
+            "Brief hanya bisa diubah atau dihapus selama masih terbuka dan belum ada Penawaran terpilih.",
+        ),
+        Ok(None) => ApiError(StatusCode::NOT_FOUND, "Brief tidak ditemukan."),
+        Err(err) => err.into(),
+    }
+}
+
+async fn delete_brief(
+    user: CurrentUser,
+    State(s): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+    require_client(&user)?;
+    let deleted = sqlx::query!(
+        "UPDATE briefs SET deleted_at = now(), updated_at = now()
+         WHERE id = $1 AND client_id = $2 AND status = 'open' AND deleted_at IS NULL",
+        id,
+        user.id,
+    )
+    .execute(&s.db)
+    .await?
+    .rows_affected();
+    if deleted == 0 {
+        return Err(not_open_error(&s, user.id, id).await);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn update_brief(
+    user: CurrentUser,
+    State(s): State<AppState>,
+    Path(id): Path<i64>,
+    JsonBody(body): JsonBody<UpdateBriefBody>,
+) -> Result<Json<BriefView>, BriefError> {
+    require_client(&user)?;
+    // Pemilik dan status dicek sebelum isian, agar Brief milik Klien lain tetap 404 apa pun isinya.
+    let existing = sqlx::query_as!(
+        DraftRow,
+        r#"SELECT id, client_id, status,
+                  missing_items AS "missing_items: SqlxJson<Vec<String>>",
+                  ai_calls_used, last_check_hash, last_check_fallback
+           FROM briefs
+           WHERE id = $1 AND client_id = $2 AND status = 'open' AND deleted_at IS NULL"#,
+        id,
+        user.id,
+    )
+    .fetch_optional(&s.db)
+    .await?;
+    let Some(existing) = existing else {
+        return Err(not_open_error(&s, user.id, id).await.into());
+    };
+    let image_ids = body.image_ids;
+    let (fields, category_label) = screen_fields(
+        &s,
+        PostBriefBody {
+            brief_id: Some(id),
+            category: body.category,
+            title: body.title,
+            description: body.description,
+            budget: body.budget,
+            deadline: body.deadline,
+            city: body.city,
+            confirm: false,
+            image_ids: None,
+        },
+    )
+    .await?;
+
+    if let Some(ids) = &image_ids {
+        let mut conn = s.db.acquire().await?;
+        brief_image::validate_ids(&mut conn, user.id, Some(id), ids).await?;
+    }
+
+    let payload_hash = hash_fields(&fields);
+    let (missing_items, fallback, new_ai_calls) = check_brief(
+        &s,
+        &fields,
+        &category_label,
+        Some(&existing),
+        &payload_hash,
+        true,
+    )
+    .await?;
+
+    let mut tx = s.db.begin().await?;
+    // Syarat `open` diulang di sini: Penawaran bisa saja dipilih atau Brief dihapus selama pemeriksaan AI.
+    let updated = sqlx::query!(
+        "UPDATE briefs
+         SET category = $3, title = $4, description = $5, budget = $6, deadline = $7, city = $8,
+             missing_items = $9, ai_calls_used = GREATEST(ai_calls_used, $10), last_check_hash = $11,
+             last_check_fallback = $12, updated_at = now()
+         WHERE id = $1 AND client_id = $2 AND status = 'open' AND deleted_at IS NULL",
+        id,
+        user.id,
+        &fields.category,
+        &fields.title,
+        &fields.description,
+        fields.budget,
+        &fields.deadline,
+        &fields.city,
+        SqlxJson(missing_items.clone()) as SqlxJson<Vec<String>>,
+        new_ai_calls,
+        &payload_hash,
+        fallback,
+    )
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    if updated == 0 {
+        return Err(not_open_error(&s, user.id, id).await.into());
+    }
+    if let Some(ids) = &image_ids {
+        brief_image::attach(&mut tx, user.id, id, ids).await?;
+    }
+    tx.commit().await?;
+
+    let client_name: String =
+        sqlx::query_scalar!("SELECT full_name FROM users WHERE id = $1", user.id)
+            .fetch_one(&s.db)
+            .await?;
+    let images = brief_image::for_brief(&s, id).await?;
+    Ok(Json(BriefView {
+        id,
+        category: fields.category,
+        title: fields.title,
+        description: fields.description,
+        budget: fields.budget,
+        deadline: fields.deadline,
+        city: fields.city,
+        status: "open".into(),
+        missing_items,
+        fallback,
+        client_name,
+        images,
+    }))
 }
 
 fn is_safe_portfolio_url(url: &str) -> bool {
@@ -759,7 +1021,7 @@ async fn get_brief(
                   to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
            FROM briefs b
            JOIN users u ON u.id = b.client_id
-           WHERE b.id = $1 AND b.status <> 'draft'"#,
+           WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL"#,
         id,
     )
     .fetch_optional(&s.db)
@@ -855,6 +1117,7 @@ async fn get_brief(
         offers,
         my_offer,
         created_at: brief.created_at,
+        images: brief_image::for_brief(&s, id).await?,
     }))
 }
 
@@ -874,7 +1137,7 @@ async fn create_offer(
 
     let mut tx = s.db.begin().await?;
     let status: Option<String> = sqlx::query_scalar!(
-        "SELECT status FROM briefs WHERE id = $1 AND status <> 'draft' FOR SHARE",
+        "SELECT status FROM briefs WHERE id = $1 AND status <> 'draft' AND deleted_at IS NULL FOR SHARE",
         brief_id,
     )
     .fetch_optional(&mut *tx)
@@ -995,7 +1258,7 @@ async fn select_offer(
     let brief = sqlx::query!(
         "SELECT id, client_id, category, title, description, deadline, status
          FROM briefs
-         WHERE id = $1 AND status <> 'draft'
+         WHERE id = $1 AND status <> 'draft' AND deleted_at IS NULL
          FOR UPDATE",
         brief_id,
     )
@@ -1032,7 +1295,9 @@ async fn select_offer(
     .fetch_one(&mut *tx)
     .await?;
 
-    let mut scope = project::defaults::scope(&brief.category).ok_or_else(ApiError::internal)?;
+    let mut scope = project::defaults::scope(&mut *tx, &brief.category)
+        .await?
+        .ok_or_else(ApiError::internal)?;
     scope.deliverable = cap_chars(
         &format!(
             "{} — {}\n\nCatatan Penawaran: {}",

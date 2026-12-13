@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE brief_images SET brief_id = $1, position = $2\n             WHERE id = $3 AND client_id = $4 AND brief_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int2",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "19ebe81d48f771a8de3dc85eafb58cde82445efde99a414e0eb8bb9272a9ed6d"
+}

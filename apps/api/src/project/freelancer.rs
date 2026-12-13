@@ -55,10 +55,10 @@ pub async fn create(
         ));
     }
     b.validate()?;
-    let scope = defaults::scope(&b.category).ok_or(ApiError(
-        StatusCode::BAD_REQUEST,
-        "Kategori harus Desain grafis, Ilustrasi, atau Edit foto produk.",
-    ))?;
+    crate::category::require_active(&s.db, &b.category).await?;
+    let scope = defaults::scope(&s.db, &b.category)
+        .await?
+        .ok_or_else(ApiError::internal)?;
 
     let token = token::new();
 

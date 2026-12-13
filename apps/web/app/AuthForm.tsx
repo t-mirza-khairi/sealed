@@ -215,14 +215,19 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
 
                 <div className={styles.formIntro}>
                   <h1 id="auth-heading" className={styles.authTitle}>
-                    {isRegister ? "Mulai kesepakatan pertamamu" : "Selamat datang kembali"}
+                    <span className={styles.titleDesktop}>
+                      {isRegister ? "Mulai kesepakatan pertamamu" : "Selamat datang kembali"}
+                    </span>
+                    <span className={styles.titleMobile}>
+                      {isRegister ? "Daftar akun" : "Masuk ke akun Anda"}
+                    </span>
                   </h1>
                   <div className={styles.subtitleStack}>
                     <p
                       className={`${styles.authSubtitle} ${!isRegister ? styles.swapItemActive : styles.swapItemHiddenLeft}`}
                       aria-hidden={isRegister}
                     >
-                      Masuk untuk memantau Kontrak, Milestone, dan Tagihan proyekmu.
+                      Masuk untuk memantau Kontrak, Milestone, dan Tagihan{"\u00a0"}proyekmu.
                     </p>
                     <p
                       className={`${styles.authSubtitle} ${isRegister ? styles.swapItemActive : styles.swapItemHiddenRight}`}
@@ -548,6 +553,18 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                       </span>
                     </button>
                   </form>
+
+                  <p className={styles.mobileModeSwitch}>
+                    <span>{isRegister ? "Sudah memiliki akun?" : "Belum memiliki akun?"}</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={styles.mobileModeSwitchBtn}
+                      onClick={() => switchMode(isRegister ? "login" : "register")}
+                    >
+                      {isRegister ? "Masuk" : "Daftar"}
+                    </button>
+                  </p>
 
                   <p className={styles.contextNote}>
                     <span className={styles.contextNoteStack}>
