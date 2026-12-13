@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { formatPercentId, formatRupiah } from "./dashboardModel";
 import {
   DEFAULT_MONTHLY_TARGET,
+  buildClientPaymentBars,
+  buildClientStatusDonutSlices,
   buildMonthlyRevenueSeries,
   buildStatusDonutSlices,
   computeRevenueYAxis,
   formatCompactRupiah,
   formatRupiahNumber,
   parseRupiahNumber,
+  type ClientPaymentBar,
   type StatusDonutSlice,
 } from "./dashboardChartsModel";
 import type {
@@ -64,6 +67,49 @@ function writeStoredMonthlyTarget(storageKey: string, value: number): void {
   }
 }
 
+const CLIENT_BAR_LEGEND = [
+  { label: "Lunas", swatch: "bg-[#158477]" },
+  { label: "Belum dibayar", swatch: "bg-[#d97706]" },
+  { label: "Belum ditagih", swatch: "bg-[#ececf0]" },
+] as const;
+
+function ClientPaymentBars({ bars }: { bars: ClientPaymentBar[] }) {
+  if (bars.length === 0) {
+    return (
+      <p className="mt-6 rounded-xl border border-dashed border-[#e5e5ea] bg-[#fbfbfd] p-6 text-center text-xs text-[#6e6e73]">
+        Belum ada proyek. Progres Pembayaran tampil di sini setelah Kontrak pertama.
+      </p>
+    );
+  }
+  return (
+    <ul className="mt-5 flex flex-col gap-4">
+      {bars.map((bar) => (
+        <li key={bar.id} className="min-w-0">
+          <div className="flex items-baseline justify-between gap-3 text-xs">
+            <span className="truncate font-semibold text-[#1d1d1f]">{bar.name}</span>
+            <span className="shrink-0 tabular-nums text-[#6e6e73]">
+              {formatRupiah(bar.paid)} / {formatRupiah(bar.total)}
+            </span>
+          </div>
+          <div
+            className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[#ececf0]"
+            role="img"
+            aria-label={`${bar.name}: ${formatRupiah(bar.paid)} lunas, ${formatRupiah(bar.unpaid)} belum dibayar, ${formatRupiah(bar.unbilled)} belum ditagih`}
+          >
+            <div className="h-full bg-[#158477]" style={{ width: `${bar.paidPercent}%` }} />
+            <div className="h-full bg-[#d97706]" style={{ width: `${bar.unpaidPercent}%` }} />
+          </div>
+          {bar.unpaid > 0 && (
+            <p className="mt-1.5 text-[11.5px] font-medium tabular-nums text-[#92400e]">
+              {formatRupiah(bar.unpaid)} menunggu Pembayaranmu
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function DashboardAnalyticsCharts({
   userId,
   role,
@@ -102,14 +148,18 @@ export function DashboardAnalyticsCharts({
     [projects, referenceDate],
   );
 
+  // Target bulanan adalah target pendapatan Freelancer; Klien tidak punya target.
+  const effectiveTarget = isFreelancer ? monthlyTarget : 0;
+
   const yAxis = useMemo(
-    () => computeRevenueYAxis(series, monthlyTarget),
-    [series, monthlyTarget],
+    () => computeRevenueYAxis(series, effectiveTarget),
+    [series, effectiveTarget],
   );
 
   const donut = useMemo(
-    () => buildStatusDonutSlices(metrics, role),
-    [metrics, role],
+    () =>
+      isFreelancer ? buildStatusDonutSlices(metrics, role) : buildClientStatusDonutSlices(projects),
+    [isFreelancer, metrics, role, projects],
   );
 
   const chartPoints = useMemo(() => {
@@ -126,8 +176,8 @@ export function DashboardAnalyticsCharts({
 
   const polylinePoints = chartPoints.map((pt) => `${pt.x},${pt.y}`).join(" ");
   const targetY =
-    monthlyTarget > 0 && yAxis.yMax > 0
-      ? PLOT_BOTTOM - Math.min(1, monthlyTarget / yAxis.yMax) * PLOT_HEIGHT
+    effectiveTarget > 0 && yAxis.yMax > 0
+      ? PLOT_BOTTOM - Math.min(1, effectiveTarget / yAxis.yMax) * PLOT_HEIGHT
       : null;
 
   const firstPointX = chartPoints[0]?.x ?? PLOT_LEFT;
@@ -151,10 +201,15 @@ export function DashboardAnalyticsCharts({
     setTargetInput(formatRupiahNumber(monthlyTarget));
   }
 
-  const revenueTitle = isFreelancer ? "Pendapatan per Bulan" : "Pembayaran per Bulan";
+  const clientBars = useMemo(
+    () => (isFreelancer ? [] : buildClientPaymentBars(projects)),
+    [isFreelancer, projects],
+  );
+
+  const revenueTitle = isFreelancer ? "Pendapatan per Bulan" : "Pembayaran per Proyek";
   const revenueSubtitle = isFreelancer
     ? "Realisasi pemasukan dari seluruh proyek"
-    : "Realisasi Pembayaran Tagihan dari seluruh proyek";
+    : "Tagihan lunas, belum dibayar, dan sisa Kontrak yang belum ditagih";
 
   return (
     <div className="dashboard-charts-grid grid items-stretch xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -176,12 +231,14 @@ export function DashboardAnalyticsCharts({
             </p>
           </div>
 
+          {isFreelancer ? (
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex h-9 items-center rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] px-3 text-xs font-medium text-[#48484d]">
                 6 bulan terakhir
               </span>
 
+              {isFreelancer && (
               <div className="flex h-9 items-center gap-2 rounded-lg border border-[#d2d2d7] bg-white px-3 transition-colors focus-within:border-[#158477] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#158477]">
                 <label
                   htmlFor="dashboard-monthly-target"
@@ -200,6 +257,7 @@ export function DashboardAnalyticsCharts({
                   className="w-[84px] bg-transparent text-right text-xs font-semibold tabular-nums text-[#1d1d1f] focus:outline-none"
                 />
               </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-[#6e6e73]">
@@ -207,19 +265,30 @@ export function DashboardAnalyticsCharts({
                 <span className="h-[2.5px] w-4 rounded-full bg-[#4ad0be]" aria-hidden />
                 Realisasi
               </span>
-              {monthlyTarget > 0 && (
+              {effectiveTarget > 0 && (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <span
                     className="w-4 border-t-[1.5px] border-dashed border-[#a1a1aa]"
                     aria-hidden
                   />
-                  Target {formatCompactRupiah(monthlyTarget)}
+                  Target {formatCompactRupiah(effectiveTarget)}
                 </span>
               )}
             </div>
           </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-[#6e6e73]">
+              {CLIENT_BAR_LEGEND.map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1.5">
+                  <span className={`size-2 rounded-[3px] ${item.swatch}`} aria-hidden />
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
+        {isFreelancer ? (
         <div className="relative pt-1">
           <svg
             viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
@@ -432,6 +501,9 @@ export function DashboardAnalyticsCharts({
             ))}
           </ul>
         </div>
+        ) : (
+          <ClientPaymentBars bars={clientBars} />
+        )}
       </section>
 
       {/* Kartu 2: Grafik Donat Status Proyek */}
@@ -448,7 +520,7 @@ export function DashboardAnalyticsCharts({
               Status Proyek
             </h2>
             <p className="dashboard-card-sub mt-0.5 text-[12.5px] text-[#6e6e73]">
-              Distribusi status proyek saat ini
+              {isFreelancer ? "Distribusi status proyek saat ini" : "Posisi setiap proyek dari sisimu"}
             </p>
           </div>
           <span className="shrink-0 rounded-lg bg-[#f5f5f7] px-2.5 py-1 text-xs font-semibold tabular-nums text-[#48484d]">
@@ -559,7 +631,10 @@ export function DashboardAnalyticsCharts({
 
         <div className="dashboard-status-foot flex items-center justify-between gap-3 border-t border-[#f0f0f3] text-xs">
           <span className="text-[#6e6e73] tabular-nums">
-            Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota} · {metrics.unlockedCount} file terbuka
+            {isFreelancer
+              ? `Putaran ${metrics.usedRevisions}/${metrics.totalRevisionQuota}`
+              : `Sisa Putaran ${Math.max(0, metrics.totalRevisionQuota - metrics.usedRevisions)}`}{" "}
+            · {metrics.unlockedCount} file terbuka
           </span>
           <button
             type="button"

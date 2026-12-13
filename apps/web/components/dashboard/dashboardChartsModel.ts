@@ -235,12 +235,7 @@ export function buildStatusDonutSlices(
   role: Role,
 ): { total: number; slices: StatusDonutSlice[] } {
   const isFreelancer = role === "freelancer";
-  const rawRows: Array<{
-    key: StatusDonutSlice["key"];
-    label: string;
-    count: number;
-    targetFilter: DashboardStatusFilter;
-  }> = [
+  const rawRows: DonutRow[] = [
     {
       key: "draft",
       label: "Draft Kontrak",
@@ -267,6 +262,17 @@ export function buildStatusDonutSlices(
     },
   ];
 
+  return toDonutSlices(rawRows);
+}
+
+type DonutRow = {
+  key: StatusDonutSlice["key"];
+  label: string;
+  count: number;
+  targetFilter: DashboardStatusFilter;
+};
+
+function toDonutSlices(rawRows: DonutRow[]): { total: number; slices: StatusDonutSlice[] } {
   const total = rawRows.reduce((sum, r) => sum + r.count, 0);
   let cursor = 0;
 
@@ -287,6 +293,69 @@ export function buildStatusDonutSlices(
   });
 
   return { total, slices };
+}
+
+/**
+ * Donat Status Proyek dari sisi Klien: dihitung per proyek dari apa yang perlu Klien lakukan.
+ * Urutan cek: lunas dulu, lalu aksi Klien, lalu Kontrak draft, sisanya dikerjakan Freelancer.
+ */
+export function buildClientStatusDonutSlices(
+  projects: DashboardProjectItem[],
+): { total: number; slices: StatusDonutSlice[] } {
+  let done = 0;
+  let action = 0;
+  let draft = 0;
+  let working = 0;
+  for (const p of projects) {
+    if (p.isUnlocked) done += 1;
+    else if (p.needsClientAction) action += 1;
+    else if (p.contractStatus === "draft") draft += 1;
+    else working += 1;
+  }
+  return toDonutSlices([
+    { key: "sent", label: "Perlu tindakanmu", count: action, targetFilter: "action" },
+    { key: "draft", label: "Kontrak disiapkan", count: draft, targetFilter: "waiting" },
+    { key: "in_progress", label: "Dikerjakan Freelancer", count: working, targetFilter: "waiting" },
+    { key: "done", label: "Selesai & Lunas", count: done, targetFilter: "done" },
+  ]);
+}
+
+export type ClientPaymentBar = {
+  id: number;
+  name: string;
+  total: number;
+  paid: number;
+  unpaid: number;
+  unbilled: number;
+  paidPercent: number;
+  unpaidPercent: number;
+};
+
+/**
+ * Progres Pembayaran per proyek untuk Klien: lunas, Tagihan belum dibayar, dan sisa Kontrak yang belum ditagih.
+ * Proyek dengan Tagihan belum dibayar tampil lebih dulu.
+ */
+export function buildClientPaymentBars(
+  projects: DashboardProjectItem[],
+  limit = 5,
+): ClientPaymentBar[] {
+  return projects
+    .map((p) => {
+      // Tagihan Paket Revisi bisa membuat total Tagihan melebihi harga Kontrak.
+      const total = Math.max(p.price, p.paidAmount + p.unpaidAmount);
+      return {
+        id: p.id,
+        name: p.name,
+        total,
+        paid: p.paidAmount,
+        unpaid: p.unpaidAmount,
+        unbilled: total - p.paidAmount - p.unpaidAmount,
+        paidPercent: total > 0 ? (p.paidAmount / total) * 100 : 0,
+        unpaidPercent: total > 0 ? (p.unpaidAmount / total) * 100 : 0,
+      };
+    })
+    .sort((a, b) => b.unpaid - a.unpaid || a.paidPercent - b.paidPercent)
+    .slice(0, limit);
 }
 
 /**
