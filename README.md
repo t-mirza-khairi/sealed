@@ -10,6 +10,21 @@ docker compose up
 
 Mode lokal memakai nilai contoh di `.env.example` (`.env` opsional).
 
+## Mode coba untuk juri
+
+Untuk mencoba alur penuh, pakai tombol **Coba demo** di beranda; akun seed bisa sudah dipakai juri lain.
+
+- **Coba demo** membuat Salinan Demo milikmu sendiri: Brief logo kedai kopi yang sudah diposting dengan 3 Penawaran. Kamu mulai sebagai Klien, memilih satu Penawaran, lalu menjalani alur sampai lunas. Salinan ini tidak tampil di Papan Brief orang lain dan dihapus otomatis setelah 24 jam.
+- Bar **Lihat sebagai: Klien | Freelancer** di bawah layar berpindah antara sisi Klien dan sisi Freelancer yang Penawarannya kamu pilih. Sisi Freelancer terbuka setelah Penawaran dipilih.
+- Di halaman proyek Freelancer, tombol **Pakai gambar contoh** mengunggah gambar contoh ke Milestone yang sedang dikerjakan.
+
+Akun seed (password `coba-sealed-2027`, direset setiap API start dan sekali sehari):
+
+| Peran | Email |
+|---|---|
+| Klien | `klien@contoh.sealed.my.id` |
+| Freelancer | `freelancer1@contoh.sealed.my.id`, `freelancer2@contoh.sealed.my.id`, `freelancer3@contoh.sealed.my.id` |
+
 ## Pembayaran QRIS (Sandbox & model produksi)
 
 - **Mode sandbox (`PAYMENT_MODE=sandbox`):** Seluruh Pembayaran memakai satu akun sandbox Midtrans Core API (`payment_type: qris`) karena mode produksi membutuhkan verifikasi merchant. Halaman Tagihan Klien menampilkan label `"Mode uji (sandbox), tidak ada uang sungguhan"` serta tombol `"Simulasikan bayar"` yang memanggil fungsi pelunasan yang sama dengan webhook Midtrans.

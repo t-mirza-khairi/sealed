@@ -2,8 +2,8 @@
 
 pub mod google;
 mod handlers;
-mod password;
-mod session;
+pub(crate) mod password;
+pub(crate) mod session;
 
 use axum::{
     routing::{get, post},

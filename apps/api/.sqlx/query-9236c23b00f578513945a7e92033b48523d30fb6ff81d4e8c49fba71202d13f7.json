@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.status FROM briefs b JOIN users u ON u.id = b.client_id\n         WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL\n           AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)\n         FOR SHARE OF b",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9236c23b00f578513945a7e92033b48523d30fb6ff81d4e8c49fba71202d13f7"
+}

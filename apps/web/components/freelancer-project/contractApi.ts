@@ -140,3 +140,43 @@ export function withdrawContractAndReload(
     fetchFn,
   );
 }
+
+export function submitMilestoneAndReload(
+  projectId: number,
+  milestoneId: number,
+  fetchFn: FetchLike = fetch,
+): Promise<ContractMutationResult> {
+  return mutateContractAndReload(
+    projectId,
+    `/api/projects/${projectId}/milestones/${milestoneId}/submit`,
+    { method: "POST" },
+    "Milestone belum dapat dikirim.",
+    fetchFn,
+  );
+}
+
+export type ConfirmedRevisionItem = {
+  id: number;
+  final_label: "in_scope" | "out_of_scope";
+  final_reason: string | null;
+  final_price: number | null;
+};
+
+export function confirmRevisionRoundAndReload(
+  projectId: number,
+  roundId: number,
+  items: ConfirmedRevisionItem[],
+  fetchFn: FetchLike = fetch,
+): Promise<ContractMutationResult> {
+  return mutateContractAndReload(
+    projectId,
+    `/api/projects/${projectId}/revision-rounds/${roundId}/confirm`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    },
+    "Label Permintaan belum dapat dikonfirmasi.",
+    fetchFn,
+  );
+}
