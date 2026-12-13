@@ -100,7 +100,7 @@ function ClientPaymentBars({ bars }: { bars: ClientPaymentBar[] }) {
             <div className="h-full bg-[#d97706]" style={{ width: `${bar.unpaidPercent}%` }} />
           </div>
           {bar.unpaid > 0 && (
-            <p className="mt-1.5 text-[11.5px] font-medium tabular-nums text-[#92400e]">
+            <p className="mt-1.5 text-xs font-medium tabular-nums text-[#92400e]">
               {formatRupiah(bar.unpaid)} menunggu Pembayaranmu
             </p>
           )}

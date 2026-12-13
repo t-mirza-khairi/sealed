@@ -279,7 +279,7 @@ export function BillingWorkspace({
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${projectBillingTone.badgeClass}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${projectBillingTone.badgeClass}`}
           >
             <Receipt size={12} aria-hidden />
             {STAGE_ACCENTS.billing.label} · {projectBillingTone.statusLabel}
@@ -331,7 +331,6 @@ export function BillingWorkspace({
         <div className="min-w-0 space-y-3.5">
           {project.milestones.map((ms, idx) => {
             const msSum = summarizeMilestoneBilling(ms);
-            const msBillingTone = getBillingStageTone(msSum.allPaid ? "paid" : "unpaid");
             const isSelected = activeMilestone?.id === ms.id;
             const latestPaid = msSum.paidPayments[msSum.paidPayments.length - 1] ?? null;
 
@@ -354,7 +353,7 @@ export function BillingWorkspace({
               <section
                 key={ms.id}
                 aria-labelledby={`ms-heading-${ms.id}`}
-                className={`overflow-hidden rounded-2xl border bg-white ${msBillingTone.accentBorderClass} ${
+                className={`overflow-hidden rounded-2xl border bg-white ${
                   isSelected && !msSum.allPaid
                     ? "border-[#d2d2d7]"
                     : "border-[#e5e5ea]"

@@ -117,7 +117,7 @@ export const DASHBOARD_COPY = {
     "Buka link /p/{token} untuk meninjau Kontrak, Milestone, dan Tagihan QRIS.",
   sealedFilesNoteTitle: "File asli tetap tersegel sampai semua Tagihan lunas.",
   sealedFilesNoteBody:
-    "Pembayaran dilakukan lewat QRIS per Milestone. File asli terbuka otomatis setelah Milestone final disetujui dan semua Tagihan lunas.",
+    "Pembayaran dilakukan lewat QRIS per Milestone. File asli terbuka otomatis setelah Milestone final disetujui dan semua Tagihan\u00a0lunas.",
   aiSignalDisclaimer:
     "Label dan harga dari AI hanya saran; konfirmasi akhir di tangan Freelancer sebelum dikirim ke Klien.",
   actionQueueHeading: "Perlu tindakanmu",
