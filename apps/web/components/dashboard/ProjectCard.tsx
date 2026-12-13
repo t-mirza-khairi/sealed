@@ -118,7 +118,7 @@ export function ProjectCard({ project, role, categories, variant }: ProjectCardP
             <h3 className="mt-0.5 text-sm font-semibold text-[#1d1d1f]">{project.name}</h3>
           </div>
           <span
-            className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${meta.toneClass}`}
+            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.toneClass}`}
           >
             {meta.label}
           </span>

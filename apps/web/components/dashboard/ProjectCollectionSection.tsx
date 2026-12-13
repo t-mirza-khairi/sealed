@@ -110,7 +110,7 @@ export function ProjectCollectionSection({
           className={
             isOverview
               ? "h-11 w-full rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
-              : "h-11 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#0051a8]"
+              : "h-11 w-full rounded-lg border border-[#d2d2d7] bg-white pr-3 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus-visible:outline-2 focus-visible:outline-[#0051a8]"
           }
         />
       </div>
@@ -235,7 +235,7 @@ export function ProjectCollectionSection({
         {controls}
         {body}
 
-        <div className="mt-4 rounded-xl border border-[#c8d7d8] bg-[#f2f7f7] px-3.5 py-3">
+        <div className="mt-4 border-t border-[#e5e5ea] pt-3">
           <p className="text-xs font-semibold text-[#163b37]">
             {DASHBOARD_COPY.sealedFilesNoteTitle}
           </p>

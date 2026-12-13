@@ -224,13 +224,13 @@ export function OverviewWorkspace({
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-[10px] border border-[#ececf0] bg-[#fbfbfd] px-3 py-[11px]">
+        <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-semibold text-[#1d1d1f]">
             {isFreelancer
               ? "Belum ada saran yang perlu ditinjau"
               : "Persetujuan langsung tanpa login"}
           </p>
-          <p className="text-xs leading-relaxed text-[#6e6e73]">
+          <p className="text-xs leading-relaxed text-pretty text-[#6e6e73]">
             {isFreelancer
               ? "Paket Revisi dari Klien otomatis diberi saran label dan usulan harga — tidak pernah dikirim sebelum kamu konfirmasi."
               : "Kontrak, Milestone, Paket Revisi, dan Tagihan QRIS dibuka lewat tautan proyek dari Freelancer."}
@@ -358,7 +358,7 @@ export function OverviewWorkspace({
                 key={kpi.label}
                 className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]"
               >
-                <span className="dashboard-kpi-label font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                <span className="dashboard-kpi-label font-mono text-[11px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
                   {kpi.label}
                 </span>
                 <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">

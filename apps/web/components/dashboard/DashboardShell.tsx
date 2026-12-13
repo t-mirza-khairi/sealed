@@ -144,7 +144,7 @@ export function DashboardShell({
   const { heading: pageHeading, subtitle: pageSubtitle } = DASHBOARD_COPY.tabs[resolvedTab][user.role];
 
   const roleBadge = (
-    <span className="inline-flex items-center rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-[7px] py-[3px] font-mono text-[10px] font-semibold leading-[1.2] tracking-[0.08em] text-[#3a3a3f] uppercase">
+    <span className="inline-flex items-center rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-[7px] py-[3px] font-mono text-[11px] font-semibold leading-[1.2] tracking-[0.08em] text-[#3a3a3f] uppercase">
       {isFreelancer ? "Freelancer" : "Klien"}
     </span>
   );
@@ -203,7 +203,7 @@ export function DashboardShell({
                 {item.badge !== undefined && (
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+                      active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
                     }`}
                   >
                     {item.badge}
@@ -243,7 +243,7 @@ export function DashboardShell({
               aria-label="Cari proyek"
               className="h-10 w-full rounded-[10px] border border-[#e5e5ea] bg-[#fbfbfd] pr-11 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]"
             />
-            <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-[#d2d2d7] bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-[#6e6e73]">
+            <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-[#d2d2d7] bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#6e6e73]">
               ⌘K
             </kbd>
           </div>
@@ -275,7 +275,7 @@ export function DashboardShell({
                   {item.badge !== undefined && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                        active ? "bg-white/20 text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+                        active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
                       }`}
                     >
                       {item.badge}
