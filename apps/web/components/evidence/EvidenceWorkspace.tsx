@@ -192,7 +192,7 @@ export function EvidenceWorkspace({
               {events.length} peristiwa tercatat
             </p>
           </div>
-          <div className="text-right font-mono text-[11px] text-[#48484d]">
+          <div className="text-right font-mono text-xs text-[#48484d]">
             <p>ID Proyek: #{pkg?.project_id ?? "-"}</p>
             <p>
               Status verifikasi:{" "}
@@ -215,7 +215,7 @@ export function EvidenceWorkspace({
               <FolderOpen size={12} aria-hidden />
               {EVIDENCE_COPY.heading}
             </span>
-            <span className="font-mono text-[11px] font-medium tabular-nums text-[#48484d]">
+            <span className="font-mono text-xs font-medium tabular-nums text-[#48484d]">
               {events.length} peristiwa
             </span>
           </div>
@@ -352,7 +352,7 @@ export function EvidenceWorkspace({
                       </div>
                       <time
                         dateTime={ev.createdAtUtc}
-                        className="font-mono text-[11px] tabular-nums text-[#6e6e73]"
+                        className="font-mono text-xs tabular-nums text-[#6e6e73]"
                       >
                         {ev.timeWib}
                       </time>
@@ -366,7 +366,7 @@ export function EvidenceWorkspace({
                         {ev.details.map((detail, i) => (
                           <li
                             key={i}
-                            className="rounded-[6px] border border-[#ececf0] bg-[#fbfbfd] px-2.5 py-1 text-[11px] text-[#3a3a3f]"
+                            className="rounded-[6px] border border-[#ececf0] bg-[#fbfbfd] px-2.5 py-1 text-xs text-[#3a3a3f]"
                           >
                             {detail}
                           </li>
@@ -376,7 +376,7 @@ export function EvidenceWorkspace({
 
                     {/* Sidik jari SHA-256 (ringkas di layar, penuh 64-hex saat cetak PDF) */}
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0f0f3] pt-2.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#6e6e73]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[#6e6e73]">
                         <span className="print:hidden">
                           Hash:{" "}
                           <span className="font-medium text-[#1d1d1f]">{ev.shortHash}</span>
@@ -384,7 +384,7 @@ export function EvidenceWorkspace({
                         <span className="print:hidden">
                           Sebelumnya: <span>{ev.shortPrevHash}</span>
                         </span>
-                        <div className="hidden space-y-0.5 break-all text-[11px] text-[#1d1d1f] print:block">
+                        <div className="hidden space-y-0.5 break-all text-xs text-[#1d1d1f] print:block">
                           <p>SHA-256: {ev.hash}</p>
                           <p>Prev: {ev.prevHash ?? "GENESIS (awal rantai)"}</p>
                         </div>
@@ -448,7 +448,7 @@ export function EvidenceWorkspace({
                     <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Waktu (UTC)
                     </dt>
-                    <dd className="mt-0.5 font-mono text-[11px] tabular-nums text-[#1d1d1f]">
+                    <dd className="mt-0.5 font-mono text-xs tabular-nums text-[#1d1d1f]">
                       {selectedRaw.created_at}
                     </dd>
                   </div>
@@ -456,7 +456,7 @@ export function EvidenceWorkspace({
                     <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       SHA-256 Hash
                     </dt>
-                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[11px] leading-relaxed text-[#1d1d1f]">
+                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-xs leading-relaxed text-[#1d1d1f]">
                       {selectedRaw.hash}
                     </dd>
                   </div>
@@ -464,7 +464,7 @@ export function EvidenceWorkspace({
                     <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Hash Sebelumnya
                     </dt>
-                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[11px] leading-relaxed text-[#48484d]">
+                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-xs leading-relaxed text-[#48484d]">
                       {selectedRaw.prev_hash ?? "null (peristiwa pertama)"}
                     </dd>
                   </div>
@@ -472,7 +472,7 @@ export function EvidenceWorkspace({
                     <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Payload Tercatat
                     </dt>
-                    <dd className="mt-1 max-h-56 overflow-auto rounded-lg border border-[#e5e5ea] bg-white p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[#1d1d1f]">
+                    <dd className="mt-1 max-h-56 overflow-auto rounded-lg border border-[#e5e5ea] bg-white p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#1d1d1f]">
                       {typeof selectedRaw.payload === "string"
                         ? selectedRaw.payload
                         : JSON.stringify(selectedRaw.payload, null, 2)}
