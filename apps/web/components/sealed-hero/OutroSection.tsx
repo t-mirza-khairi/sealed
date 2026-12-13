@@ -56,7 +56,7 @@ export default function OutroSection({
   const cardScale = useTransform(scrollYProgress, (v) => outroScrollStateAt(v, isReduced).cardScale);
   const cardOpacity = useTransform(scrollYProgress, (v) => outroScrollStateAt(v, isReduced).cardOpacity);
 
-  const cardInView = useInView(cardRef, { once: false, amount: 0.18 });
+  const cardInView = useInView(cardRef, { once: true, amount: "some" });
   const animateState = isReduced || cardInView ? "visible" : "hidden";
 
   return (

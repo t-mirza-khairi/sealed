@@ -2,8 +2,10 @@
 //! menyentuh proyek yang hash token-nya cocok.
 
 use axum::{
+    body::Body,
     extract::{Path, State},
-    http::StatusCode,
+    http::{header, StatusCode},
+    response::Response,
     Json,
 };
 use serde::Deserialize;
@@ -244,4 +246,76 @@ pub async fn download_file(
     Ok(Json(
         snapshot::original_download_url(&s, project_id, file_id).await?,
     ))
+}
+
+/// Proxy same-origin untuk gambar kode QRIS Pembayaran milik proyek ini.
+pub async fn payment_qr(
+    State(s): State<AppState>,
+    Path((token, payment_id)): Path<(String, i64)>,
+) -> Result<Response, ApiError> {
+    let project_id = client_project_id_ready(&s, &token).await?;
+    let qr_url: String = sqlx::query_scalar!(
+        "SELECT qr_url FROM payments WHERE id = $1 AND project_id = $2",
+        payment_id,
+        project_id,
+    )
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or_else(not_found)?;
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|_| ApiError::internal())?;
+    let upstream = client
+        .get(&qr_url)
+        .header(header::ACCEPT, "image/png,image/*")
+        .send()
+        .await
+        .map_err(|e| {
+            eprintln!("fetch qr_url {payment_id}: {e}");
+            ApiError(StatusCode::BAD_GATEWAY, "Gambar QRIS gagal dimuat.")
+        })?;
+
+    if !upstream.status().is_success() {
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "Gambar QRIS gagal dimuat.",
+        ));
+    }
+
+    let content_type = upstream
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let bytes = upstream.bytes().await.map_err(|e| {
+        eprintln!("read qr_url {payment_id}: {e}");
+        ApiError(StatusCode::BAD_GATEWAY, "Gambar QRIS gagal dimuat.")
+    })?;
+
+    let is_png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
+    let is_image_header = content_type
+        .as_deref()
+        .map(|ct| ct.to_ascii_lowercase().starts_with("image/"))
+        .unwrap_or(false);
+    if bytes.is_empty() || (!is_png && !is_image_header) {
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "Gambar QRIS gagal dimuat.",
+        ));
+    }
+
+    let final_ct = if is_image_header {
+        content_type.unwrap_or_else(|| "image/png".into())
+    } else {
+        "image/png".into()
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, final_ct)
+        .header(header::CACHE_CONTROL, "private, max-age=60")
+        .body(Body::from(bytes))
+        .map_err(|_| ApiError::internal())
 }

@@ -5,7 +5,7 @@
 use axum::{
     extract::State,
     http::{header, StatusCode},
-    response::{IntoResponse, Response},
+    response::{AppendHeaders, IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -25,6 +25,17 @@ const SEED_FREELANCER_EMAILS: [&str; 3] = [
 ];
 /// Password akun seed, sengaja publik di README agar juri bisa masuk.
 pub const SEED_PASSWORD: &str = "coba-sealed-2027";
+
+const BRIEF_REF_IMAGE: &[u8] = include_bytes!("../fixtures/images/product-photo.jpg");
+
+fn demo_brief_thumbnail() -> Result<&'static [u8], ApiError> {
+    static THUMB: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    if let Some(bytes) = THUMB.get() {
+        return Ok(bytes.as_slice());
+    }
+    let generated = crate::brief_image::thumbnail(BRIEF_REF_IMAGE).ok_or_else(ApiError::internal)?;
+    Ok(THUMB.get_or_init(|| generated).as_slice())
+}
 
 const FREELANCERS: [(&str, &str, &[u8]); 3] = [
     ("Dimas Pratama", "Malang", include_bytes!("../fixtures/images/concept-1.png")),
@@ -79,6 +90,22 @@ pub async fn seed_demo(s: &AppState, seed_password_hash: Option<&str>) -> Result
         client_id,
     )
     .fetch_one(&mut *tx)
+    .await?;
+    let thumb = demo_brief_thumbnail()?;
+    let ref_base = format!("brief-images/{client_id}/{}", token::new());
+    let ref_original = format!("{ref_base}.jpg");
+    let ref_thumb = format!("{ref_base}-thumb.jpg");
+    milestone::put(s, &ref_original, BRIEF_REF_IMAGE.to_vec(), Some("image/jpeg")).await?;
+    milestone::put(s, &ref_thumb, thumb.to_vec(), Some("image/jpeg")).await?;
+    sqlx::query!(
+        "INSERT INTO brief_images (client_id, brief_id, position, original_key, thumbnail_key)
+         VALUES ($1, $2, 0, $3, $4)",
+        client_id,
+        brief_id,
+        &ref_original,
+        &ref_thumb,
+    )
+    .execute(&mut *tx)
     .await?;
     for (i, ((name, city, image), (price, days, quota, extra, note))) in
         FREELANCERS.into_iter().zip(OFFERS).enumerate()
@@ -226,7 +253,10 @@ async fn start(State(s): State<AppState>) -> Result<Response, ApiError> {
     let cookie = session::create(&s, client_id).await?;
     Ok((
         StatusCode::CREATED,
-        [(header::SET_COOKIE, cookie)],
+        AppendHeaders([
+            (header::SET_COOKIE, cookie),
+            (header::SET_COOKIE, session::demo_hint_cookie()),
+        ]),
         Json(StartView {
             brief_id,
             redirect: format!("/briefs/{brief_id}"),
@@ -322,5 +352,12 @@ async fn switch(
         }
     };
     let cookie = session::create(&s, target).await?;
-    Ok(([(header::SET_COOKIE, cookie)], Json(SwitchView { redirect })).into_response())
+    Ok((
+        AppendHeaders([
+            (header::SET_COOKIE, cookie),
+            (header::SET_COOKIE, session::demo_hint_cookie()),
+        ]),
+        Json(SwitchView { redirect }),
+    )
+        .into_response())
 }

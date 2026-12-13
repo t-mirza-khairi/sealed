@@ -49,6 +49,31 @@ export const MAX_SCOPE_CHARS = 2000;
 export const MAX_MILESTONE_TITLE_CHARS = 200;
 export const MIN_MILESTONES = 1;
 export const MAX_MILESTONES = 10;
+export const MAX_MILESTONE_FILE_BYTES = 20 * 1024 * 1024;
+
+export function milestoneUploadAccept(isFinal: boolean): string {
+  return isFinal
+    ? ".png,.jpg,.jpeg,.svg,.pdf,.zip,image/png,image/jpeg,image/svg+xml,application/pdf,application/zip"
+    : ".png,.jpg,.jpeg,image/png,image/jpeg";
+}
+
+export function validateMilestoneUploadFile(
+  file: { name: string; size: number },
+  isFinal: boolean,
+): string | null {
+  if (!file.name.trim()) return "Nama file wajib diisi.";
+  if (file.size === 0) return "File kosong.";
+  if (file.size > MAX_MILESTONE_FILE_BYTES) return "Ukuran file paling besar 20 MB.";
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : "";
+  if (ext === "png" || ext === "jpg" || ext === "jpeg") return null;
+  if (ext === "svg" || ext === "pdf" || ext === "zip") {
+    return isFinal ? null : "Lampiran SVG, PDF, atau ZIP hanya untuk Milestone final.";
+  }
+  return isFinal
+    ? "Tipe file tidak didukung. Pakai PNG, JPG, SVG, PDF, atau ZIP."
+    : "Milestone ini hanya menerima gambar PNG atau JPG.";
+}
 
 export function buildContractFormState(contract: ContractView): ContractFormState {
   return {

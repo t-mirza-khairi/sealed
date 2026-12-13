@@ -119,5 +119,6 @@ export type ClientProjectView = {
   remaining_revision_quota: number;
   contract: ContractView;
   payment_mode: PaymentMode | string;
+  evidence_count?: number;
   milestones: ClientMilestoneView[];
 };

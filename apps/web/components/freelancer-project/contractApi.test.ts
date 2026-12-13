@@ -4,6 +4,7 @@ import {
   fetchProject,
   saveContractAndReload,
   sendContractAndReload,
+  uploadMilestoneFileAndReload,
   withdrawContractAndReload,
   type FetchLike,
 } from "./contractApi.ts";
@@ -214,4 +215,28 @@ test("sendContractAndReload and withdrawContractAndReload handle success, 409 re
     async () => jsonResponse(401, { message: "Belum masuk." }),
   );
   assert.equal(unauthRes.kind, "unauthenticated");
+});
+
+test("uploadMilestoneFileAndReload posts raw bytes with ?name= then reloads; 409 surfaces message", async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  let status = 201;
+  const stubFetch: FetchLike = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    calls.push({ url, method, body: init?.body });
+    if (method === "POST") return jsonResponse(status, { message: "Milestone sudah dikirim." });
+    return jsonResponse(200, makeProject());
+  };
+  const file = new File(["x"], "konsep 1.png");
+
+  const ok = await uploadMilestoneFileAndReload(7, 201, file, stubFetch);
+  assert.equal(ok.kind, "ok");
+  assert.equal(calls[0].url, "/api/projects/7/milestones/201/files?name=konsep%201.png");
+  assert.equal(calls[0].body, file);
+  assert.equal(calls[1].url, "/api/projects/7");
+
+  status = 409;
+  const conflict = await uploadMilestoneFileAndReload(7, 201, file, stubFetch);
+  assert.equal(conflict.kind, "conflict");
+  if (conflict.kind === "conflict") assert.equal(conflict.message, "Milestone sudah dikirim.");
 });

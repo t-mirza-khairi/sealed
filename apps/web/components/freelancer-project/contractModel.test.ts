@@ -1,12 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_MILESTONE_FILE_BYTES,
   buildContractFormState,
   buildContractPayload,
   buildFullClientUrl,
   isContractFormDirty,
+  milestoneUploadAccept,
   resolveContractViewMode,
   validateContractDraft,
+  validateMilestoneUploadFile,
   type ContractFormState,
 } from "./contractModel.ts";
 import type { ContractView } from "../dashboard/types.ts";
@@ -195,4 +198,29 @@ test("buildFullClientUrl, resolveContractViewMode, and isContractFormDirty match
   assert.equal(isContractFormDirty(form, contract), false);
   form.price = 2_000_000;
   assert.equal(isContractFormDirty(form, contract), true);
+});
+
+test("validateMilestoneUploadFile and milestoneUploadAccept enforce milestone type and 20 MB rules", () => {
+  assert.equal(milestoneUploadAccept(false).includes(".png"), true);
+  assert.equal(milestoneUploadAccept(false).includes(".svg"), false);
+  assert.equal(milestoneUploadAccept(true).includes(".svg"), true);
+  assert.equal(milestoneUploadAccept(true).includes(".pdf"), true);
+  assert.equal(milestoneUploadAccept(true).includes(".zip"), true);
+
+  assert.equal(validateMilestoneUploadFile({ name: "konsep.PNG", size: 1024 }, false), null);
+  assert.equal(validateMilestoneUploadFile({ name: "foto.jpeg", size: 1024 }, false), null);
+  assert.equal(
+    validateMilestoneUploadFile({ name: "logo.svg", size: 1024 }, false),
+    "Lampiran SVG, PDF, atau ZIP hanya untuk Milestone final.",
+  );
+  assert.equal(validateMilestoneUploadFile({ name: "logo.svg", size: 1024 }, true), null);
+  assert.equal(validateMilestoneUploadFile({ name: "panduan.pdf", size: 1024 }, true), null);
+  assert.equal(validateMilestoneUploadFile({ name: "aset.zip", size: 1024 }, true), null);
+  assert.equal(validateMilestoneUploadFile({ name: "kosong.png", size: 0 }, true), "File kosong.");
+  assert.equal(
+    validateMilestoneUploadFile({ name: "besar.png", size: MAX_MILESTONE_FILE_BYTES + 1 }, true),
+    "Ukuran file paling besar 20 MB.",
+  );
+  assert.ok(validateMilestoneUploadFile({ name: "skrip.exe", size: 100 }, false));
+  assert.ok(validateMilestoneUploadFile({ name: "skrip.exe", size: 100 }, true));
 });

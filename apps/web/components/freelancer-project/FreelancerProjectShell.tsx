@@ -28,6 +28,7 @@ import type {
   ProjectApiResponse,
 } from "@/components/dashboard/types";
 import {
+  fetchProject,
   saveContractAndReload,
   sendContractAndReload,
   withdrawContractAndReload,
@@ -295,6 +296,10 @@ export function FreelancerProjectShell({
     milestonesToDisplay.every((m) =>
       m.invoices.every((inv) => inv.status === "paid"),
     );
+  const allFilesUnlocked =
+    milestonesToDisplay.length > 0 &&
+    milestonesToDisplay.every((m) => m.status === "approved") &&
+    allPaid;
   const billingTone = getBillingStageTone(
     !hasAnyInvoices ? "none" : allPaid ? "paid" : "unpaid",
   );
@@ -480,6 +485,13 @@ export function FreelancerProjectShell({
                               projectId={project.id}
                               milestoneId={ms.id}
                               isFinal={idx === milestonesToDisplay.length - 1}
+                              onUploaded={async () => {
+                                const res = await fetchProject(project.id);
+                                if (res.kind === "ok") {
+                                  setProject(res.project);
+                                  router.refresh();
+                                }
+                              }}
                             />
                           )}
 
@@ -487,6 +499,7 @@ export function FreelancerProjectShell({
                             projectId={project.id}
                             milestone={ms}
                             contractApproved={contract.status === "approved"}
+                            isFinal={idx === milestonesToDisplay.length - 1}
                             onResult={applyMutationResult}
                           />
 
@@ -513,15 +526,31 @@ export function FreelancerProjectShell({
                   </div>
 
                   <p className="project-spine-milestones-note mt-1 flex items-start gap-2 border-t pt-3.5 text-balance text-sm leading-relaxed">
-                    <Lock
-                      size={13}
-                      className="project-spine-milestones-note-icon mt-0.5 shrink-0"
-                      aria-hidden
-                    />
-                    <span>
-                      File asli proyek tetap tersegel hingga Milestone final disetujui
-                      dan seluruh Tagihan proyek lunas lewat QRIS.
-                    </span>
+                    {allFilesUnlocked ? (
+                      <>
+                        <ShieldCheck
+                          size={14}
+                          className="mt-0.5 shrink-0 text-verified-green-text"
+                          aria-hidden
+                        />
+                        <span>
+                          Milestone final disetujui dan seluruh Tagihan lunas. File asli
+                          proyek sudah terbuka untuk diunduh Klien.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock
+                          size={13}
+                          className="project-spine-milestones-note-icon mt-0.5 shrink-0"
+                          aria-hidden
+                        />
+                        <span>
+                          File asli proyek tetap tersegel hingga Milestone final disetujui
+                          dan seluruh Tagihan proyek lunas lewat QRIS.
+                        </span>
+                      </>
+                    )}
                   </p>
                 </section>
               </div>

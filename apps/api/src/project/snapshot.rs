@@ -20,6 +20,7 @@ pub struct ClientProjectView {
     #[serde(flatten)]
     pub project: Project,
     pub payment_mode: &'static str,
+    pub evidence_count: i64,
     pub milestones: Vec<MilestoneView<ClientRevisionRoundView>>,
 }
 
@@ -619,12 +620,19 @@ pub async fn client_project(s: &AppState, project_id: i64) -> Result<ClientProje
         },
     )
     .await?;
+    let evidence_count: i64 = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "count!" FROM evidence_logs WHERE project_id = $1"#,
+        project_id,
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
 
     let milestones = assemble_milestones(s, raw).await?;
     Ok(ClientProjectView {
         project,
         payment_mode: s.payment_mode.as_str(),
+        evidence_count,
         milestones,
     })
 }
@@ -705,6 +713,7 @@ mod tests {
         let view = ClientProjectView {
             project: dummy_project(),
             payment_mode: "sandbox",
+            evidence_count: 1,
             milestones: vec![MilestoneView {
                 id: 10,
                 title: "Konsep".into(),

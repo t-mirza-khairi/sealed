@@ -3,7 +3,7 @@
 use axum::{
     extract::{Query, State},
     http::{header, HeaderMap, StatusCode},
-    response::{IntoResponse, Redirect, Response},
+    response::{AppendHeaders, IntoResponse, Redirect, Response},
     Json,
 };
 use serde::Deserialize;
@@ -104,7 +104,10 @@ pub async fn register(
     let cookie = session::create(&s, id).await?;
     Ok((
         StatusCode::CREATED,
-        [(header::SET_COOKIE, cookie)],
+        AppendHeaders([
+            (header::SET_COOKIE, cookie),
+            (header::SET_COOKIE, session::clear_demo_hint_cookie().into()),
+        ]),
         Json(CurrentUser {
             id,
             full_name,
@@ -123,7 +126,7 @@ pub async fn login(
     let invalid = || ApiError(StatusCode::UNAUTHORIZED, "Email atau password salah.");
     let email = b.email.trim().to_lowercase();
     let row = sqlx::query!(
-        "SELECT id, full_name, phone, password_hash, role FROM users WHERE email = $1",
+        "SELECT id, full_name, phone, password_hash, role, demo_copy_id FROM users WHERE email = $1",
         &email,
     )
     .fetch_optional(&s.db)
@@ -133,8 +136,16 @@ pub async fn login(
         return Err(invalid());
     }
     let cookie = session::create(&s, row.id).await?;
+    let demo_cookie = if row.demo_copy_id.is_some() {
+        session::demo_hint_cookie()
+    } else {
+        session::clear_demo_hint_cookie().into()
+    };
     Ok((
-        [(header::SET_COOKIE, cookie)],
+        AppendHeaders([
+            (header::SET_COOKIE, cookie),
+            (header::SET_COOKIE, demo_cookie),
+        ]),
         Json(CurrentUser {
             id: row.id,
             full_name: row.full_name,
@@ -148,7 +159,14 @@ pub async fn login(
 
 pub async fn logout(State(s): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {
     let clear = session::end(&s, &headers).await?;
-    Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, clear)]).into_response())
+    Ok((
+        StatusCode::NO_CONTENT,
+        AppendHeaders([
+            (header::SET_COOKIE, clear),
+            (header::SET_COOKIE, session::clear_demo_hint_cookie().into()),
+        ]),
+    )
+        .into_response())
 }
 
 pub async fn me(user: CurrentUser) -> Json<CurrentUser> {
@@ -432,6 +450,12 @@ pub async fn google_callback(
     headers_mut.append(
         header::SET_COOKIE,
         clear_oauth_cookie().parse().expect("cookie oauth valid"),
+    );
+    headers_mut.append(
+        header::SET_COOKIE,
+        session::clear_demo_hint_cookie()
+            .parse()
+            .expect("cookie demo valid"),
     );
     Ok(res)
 }

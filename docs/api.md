@@ -446,9 +446,9 @@ Setiap Salinan Demo berisi data yang sama dari `seed_demo()`: satu Klien, tiga F
 
 | Endpoint | Body | Sukses |
 |---|---|---|
-| `POST /api/demo` | - | 201 `{ brief_id, redirect }` dengan `Set-Cookie` sesi Klien salinan baru. `redirect` adalah `/briefs/{brief_id}`. Publik, tanpa sesi. |
+| `POST /api/demo` | - | 201 `{ brief_id, redirect }` dengan `Set-Cookie` sesi Klien salinan baru dan cookie petunjuk UI `sealed_demo=1`. `redirect` adalah `/briefs/{brief_id}`. Publik, tanpa sesi. |
 | `GET /api/demo` | - | 200 `{ role, brief_id, project_id, client_link }`: `role` peran sesi saat ini; `project_id` dan `client_link` `null` sampai Klien memilih Penawaran. Akun biasa `404`, tanpa sesi `401`. |
-| `POST /api/demo/switch` | `{ role: "client" \| "freelancer" }` | 200 `{ redirect }` dengan `Set-Cookie` sesi peran tujuan. Klien diarahkan ke `client_link` bila proyek sudah ada, selain itu ke Brief; Freelancer (pemilik Penawaran terpilih) ke `/projects/{project_id}`. |
+| `POST /api/demo/switch` | `{ role: "client" \| "freelancer" }` | 200 `{ redirect }` dengan `Set-Cookie` sesi peran tujuan dan `sealed_demo=1`. Klien diarahkan ke `client_link` bila proyek sudah ada, selain itu ke Brief; Freelancer (pemilik Penawaran terpilih) ke `/projects/{project_id}`. |
 
 Error `POST /api/demo/switch`: `role` lain `400`, `freelancer` sebelum Penawaran dipilih `409`, akun biasa `404`, tanpa sesi `401`.
 
@@ -592,7 +592,7 @@ Klien tidak login. Halaman web `/p/{token}` memanggil API dengan token yang sama
 
 ### `GET /api/p/{token}`
 
-Sukses 200: `Project & { payment_mode: PaymentMode; milestones: MilestoneView[] }` (tanpa `client_link`). 409 bila Kontrak masih `draft`: tampilkan `message` ("Kontrak sedang disiapkan Freelancer.").
+Sukses 200: `Project & { payment_mode: PaymentMode; evidence_count: number; milestones: MilestoneView[] }` (tanpa `client_link`). 409 bila Kontrak masih `draft`: tampilkan `message` ("Kontrak sedang disiapkan Freelancer.").
 
 ### `POST /api/p/{token}/contract/approve`
 
@@ -661,6 +661,13 @@ Membuat satu Pembayaran QRIS (Midtrans Core API `payment_type: qris`) yang mengu
 - Jika seluruh Tagihan `unpaid` di Milestone itu sudah terikat pada QR `pending`, mengembalikan `200` dengan data proyek saat ini (QR aktif yang sama).
 - Jika muncul Tagihan baru setelah QR sebelumnya dibuat, nominal QR lama tidak berubah; memanggil rute ini lagi membuat QR baru hanya untuk Tagihan baru tersebut.
 - Sukses 201 (baru dibuat) atau 200 (QR aktif sudah ada): sama dengan `GET /api/p/{token}`. 404 bila token atau Milestone tidak ditemukan; 409 bila tidak ada Tagihan yang perlu dibayar; 502 bila gateway Pembayaran gagal.
+
+### `GET /api/p/{token}/payments/{payment_id}/qr`
+
+Proxy same-origin untuk gambar kode QRIS milik Pembayaran proyek ini.
+
+- Sukses `200`: byte gambar (`Content-Type: image/png` atau tipe gambar dari gateway).
+- `404` bila token atau Pembayaran bukan milik proyek ini; `409` bila Kontrak masih `draft`; `502` bila gambar QRIS dari gateway gagal dimuat.
 
 ### `POST /api/p/{token}/payments/{payment_id}/simulate`
 
