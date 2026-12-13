@@ -40,8 +40,22 @@ type BriefDetailWorkspaceProps = {
 const FIELD_CLASS =
   "mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]";
 
+function isInternalFreelancerProfileUrl(url: string): boolean {
+  return /^\/freelancers\/\d+$/.test(url.trim());
+}
+
 function PortfolioPreview({ url }: { url: string }) {
   const [imgFailed, setImgFailed] = useState(false);
+  if (isInternalFreelancerProfileUrl(url)) {
+    return (
+      <Link
+        href={url.trim()}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#11786c] hover:underline"
+      >
+        Lihat portofolio di profil
+      </Link>
+    );
+  }
   const showImage = isImagePortfolioUrl(url) && !imgFailed;
 
   return (
@@ -497,7 +511,9 @@ export function BriefDetailWorkspace({
                     <span>Tambahan <strong className="text-[#1d1d1f]">{formatRupiah(offer.extra_revision_price)}</strong>/Putaran</span>
                   </div>
                   <p className="whitespace-pre-line text-xs leading-relaxed text-[#1d1d1f]">{offer.note}</p>
-                  <PortfolioPreview url={offer.portfolio_url} />
+                  {offer.portfolio_url.trim() !== `/freelancers/${offer.freelancer_id}` && (
+                    <PortfolioPreview url={offer.portfolio_url} />
+                  )}
                 </div>
                 {brief.status === "open" && (
                   <div className="brief-offer-act">

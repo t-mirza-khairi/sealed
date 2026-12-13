@@ -19,6 +19,7 @@ import {
   formatWibDateTime,
   summarizeVerification,
 } from "./evidenceModel";
+import { buildEvidencePdfBytes } from "./evidencePdf";
 import type {
   EvidenceAudience,
   EvidencePackage,
@@ -62,6 +63,7 @@ export function EvidenceWorkspace({
     initialPackage?.events[0]?.id ?? null,
   );
   const [copiedHashId, setCopiedHashId] = useState<number | null>(null);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
   const fetchPackage = useCallback(async () => {
     setLoading(true);
@@ -125,10 +127,23 @@ export function EvidenceWorkspace({
     }, 1800);
   }
 
-  function handlePrintPdf() {
-    if (typeof window !== "undefined") {
-      window.print();
-    }
+  function handleDownloadPdf() {
+    if (!pkg || typeof window === "undefined") return;
+    const categoryText = labelOf(categories, pkg.category);
+    const bytes = buildEvidencePdfBytes(pkg, formatted, verification, categoryText);
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const blob = new Blob([copy.buffer], { type: "application/pdf" });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `paket-bukti-proyek-${pkg.project_id}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setPdfNotice("PDF Paket Bukti berhasil diunduh.");
+    window.setTimeout(() => setPdfNotice(null), 4000);
   }
 
   if (loading && !pkg) {
@@ -243,7 +258,7 @@ export function EvidenceWorkspace({
 
           <button
             type="button"
-            onClick={handlePrintPdf}
+            onClick={handleDownloadPdf}
             className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#d2d2d7] bg-white px-4 text-xs font-semibold text-[#1d1d1f] transition-colors motion-reduce:transition-none hover:bg-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
           >
             <FileDown size={15} aria-hidden />
@@ -298,6 +313,16 @@ export function EvidenceWorkspace({
             className="rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-2.5 text-xs font-medium text-[#b91c1c]"
           >
             {verifyError}
+          </p>
+        )}
+
+        {pdfNotice && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-2.5 text-xs font-medium text-verified-green-text print:hidden"
+          >
+            {pdfNotice}
           </p>
         )}
 

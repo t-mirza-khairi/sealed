@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Phone, User } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { notifyAuthChanged } from "@/components/demo/demoApi";
 import { SealedDeskArtwork } from "@/components/auth/SealedDeskArtwork";
 import {
   type AuthFieldErrors,
@@ -183,6 +184,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       });
       if (res.ok) {
         const user = (await res.json().catch(() => null)) as { role?: string | null } | null;
+        notifyAuthChanged();
         router.push(user?.role ? "/dashboard" : "/onboarding");
         router.refresh();
         return;

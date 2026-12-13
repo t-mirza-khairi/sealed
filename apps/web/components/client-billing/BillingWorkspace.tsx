@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import Link from "next/link";
 import {
   Check,
@@ -125,6 +126,8 @@ export function BillingWorkspace({
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const [qrImageErrors, setQrImageErrors] = useState<Record<number, boolean>>({});
+  const [fallbackQrUrls, setFallbackQrUrls] = useState<Record<number, string>>({});
+  const qrImgRef = useRef<HTMLImageElement>(null);
 
   const isSandbox = isSandboxMode(project.payment_mode);
   const projectSummary = summarizeProjectBilling(project);
@@ -141,6 +144,39 @@ export function BillingWorkspace({
     activeSummary?.pendingPayments.find((p) => p.id === selectedPaymentId) ??
     activeSummary?.pendingPayments[0] ??
     null;
+  const activeQrProxyUrl = activePayment
+    ? `/api/p/${encodeURIComponent(token)}/payments/${activePayment.id}/qr`
+    : null;
+
+  useEffect(() => {
+    if (!activePayment) return;
+    const img = qrImgRef.current;
+    if (img && img.complete && img.naturalWidth === 0 && !qrImageErrors[activePayment.id]) {
+      setQrImageErrors((prev) => ({ ...prev, [activePayment.id]: true }));
+    }
+  }, [activePayment, qrImageErrors]);
+
+  useEffect(() => {
+    if (!activePayment || !isSandbox || !qrImageErrors[activePayment.id]) return;
+    if (fallbackQrUrls[activePayment.id]) return;
+    let alive = true;
+    const payload = `SEALED-SANDBOX|${activePayment.order_id}|IDR|${activePayment.amount}`;
+    QRCode.toDataURL(payload, {
+      margin: 1,
+      errorCorrectionLevel: "M",
+      width: 240,
+      color: { dark: "#1d1d1f", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (alive) {
+          setFallbackQrUrls((prev) => ({ ...prev, [activePayment.id]: url }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [activePayment, fallbackQrUrls, isSandbox, qrImageErrors]);
 
   const allFiles = project.milestones.flatMap((ms) => ms.files);
   const visibleFiles = allFiles.slice(0, 4);
@@ -241,8 +277,13 @@ export function BillingWorkspace({
   }
 
   async function handleSaveQrImage(payment: PaymentView) {
+    const fallbackUrl = fallbackQrUrls[payment.id];
+    const sourceUrl =
+      qrImageErrors[payment.id] && fallbackUrl
+        ? fallbackUrl
+        : `/api/p/${encodeURIComponent(token)}/payments/${payment.id}/qr`;
     try {
-      const res = await fetch(payment.qr_url);
+      const res = await fetch(sourceUrl);
       if (!res.ok) throw new Error("fetch failed");
       const blob = await res.blob();
       const objectUrl = URL.createObjectURL(blob);
@@ -255,7 +296,7 @@ export function BillingWorkspace({
       URL.revokeObjectURL(objectUrl);
       setLiveAnnouncement("Gambar QRIS diunduh.");
     } catch {
-      window.open(payment.qr_url, "_blank", "noopener,noreferrer");
+      window.open(sourceUrl, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -673,25 +714,41 @@ export function BillingWorkspace({
                   </div>
 
                   {qrImageErrors[activePayment.id] ? (
-                    <div
-                      role="alert"
-                      className="flex min-h-[172px] flex-col items-center justify-center gap-2 rounded-lg border border-[#b91c1c] bg-[#fef2f2] p-3 text-xs text-[#b91c1c]"
-                    >
-                      <p>Gambar QRIS gagal dimuat.</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setQrImageErrors((prev) => ({ ...prev, [activePayment.id]: false }));
-                          void handleRefreshStatus();
-                        }}
-                        className="min-h-11 cursor-pointer rounded-lg border border-[#b91c1c] bg-white px-3 text-xs font-medium text-[#b91c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                    isSandbox && fallbackQrUrls[activePayment.id] ? (
+                      <div className="space-y-1.5">
+                        <img
+                          src={fallbackQrUrls[activePayment.id]}
+                          alt={`Kode QRIS uji sandbox untuk pembayaran ${formatRupiah(activePayment.amount)}`}
+                          width={180}
+                          height={180}
+                          className="mx-auto size-[180px] rounded-lg bg-white object-contain"
+                        />
+                        <p className="text-[11px] font-medium text-[#6e6e73]">
+                          QR uji lokal (sandbox)
+                        </p>
+                      </div>
+                    ) : (
+                      <div
+                        role="alert"
+                        className="flex min-h-[172px] flex-col items-center justify-center gap-2 rounded-lg border border-[#b91c1c] bg-[#fef2f2] p-3 text-xs text-[#b91c1c]"
                       >
-                        Muat ulang QR
-                      </button>
-                    </div>
+                        <p>Gambar QRIS gagal dimuat.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQrImageErrors((prev) => ({ ...prev, [activePayment.id]: false }));
+                            void handleRefreshStatus();
+                          }}
+                          className="min-h-11 cursor-pointer rounded-lg border border-[#b91c1c] bg-white px-3 text-xs font-medium text-[#b91c1c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                        >
+                          Muat ulang QR
+                        </button>
+                      </div>
+                    )
                   ) : (
                     <img
-                      src={activePayment.qr_url}
+                      ref={qrImgRef}
+                      src={activeQrProxyUrl ?? activePayment.qr_url}
                       alt={`Kode QRIS untuk pembayaran ${formatRupiah(activePayment.amount)}`}
                       width={180}
                       height={180}

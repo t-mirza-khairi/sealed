@@ -10,7 +10,7 @@ import {
   problemScrollStateAt,
 } from "./problemMotion";
 
-const VIEWPORT_SCROLL = { once: false, amount: 0.12, margin: "0px 0px -40px 0px" } as const;
+const VIEWPORT_SCROLL = { once: true, amount: "some" } as const;
 
 const SECTION_VARIANTS: Variants = {
   hidden: {},

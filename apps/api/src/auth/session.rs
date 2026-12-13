@@ -80,6 +80,14 @@ pub async fn end(s: &AppState, headers: &HeaderMap) -> Result<String, ApiError> 
     Ok(format!("{COOKIE}=; {COOKIE_ATTRS}; Max-Age=0"))
 }
 
+pub fn demo_hint_cookie() -> String {
+    format!("sealed_demo=1; Path=/; SameSite=Lax; Max-Age={MAX_AGE_SECS}")
+}
+
+pub fn clear_demo_hint_cookie() -> &'static str {
+    "sealed_demo=; Path=/; SameSite=Lax; Max-Age=0"
+}
+
 pub(super) fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
     let prefix = format!("{name}=");
     headers

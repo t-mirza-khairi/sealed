@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
+import { MobileBottomTaskbar } from "@/components/MobileBottomTaskbar";
 import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
 import type { CategoryView } from "../category/categoryModel";
 import { useCategories } from "../category/useCategories";
@@ -272,8 +273,8 @@ export function DashboardShell({
         briefRefreshNonce,
       }}
     >
-      <div className="min-h-svh bg-[#f5f5f7] pb-12 text-[#1d1d1f] [color-scheme:light] lg:grid lg:grid-cols-[264px_1fr]">
-        {/* Header & Navigasi Mobile (< lg) */}
+      <div className="min-h-svh bg-[#f5f5f7] pb-28 text-[#1d1d1f] [color-scheme:light] lg:grid lg:grid-cols-[264px_1fr] lg:pb-12">
+        {/* Header Mobile (< lg): ringkas tanpa baris pill navigasi */}
         <header className="border-b border-[#e5e5ea] bg-white lg:hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div className="flex items-center gap-2.5">
@@ -290,35 +291,6 @@ export function DashboardShell({
               <LogoutButton className="px-3" />
             </div>
           </div>
-
-          <nav aria-label="Menu dashboard" className="flex gap-2 overflow-x-auto px-4 pb-3">
-            {visibleNavItems.map((item) => {
-              const active = resolvedTab === item.key;
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border px-3.5 text-xs font-medium whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
-                    active
-                      ? "border-[#158477] bg-[#158477] font-semibold text-white"
-                      : "border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
-                        active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
         </header>
 
         {/* Sidebar Desktop */}
@@ -430,6 +402,20 @@ export function DashboardShell({
             {children}
           </div>
         </main>
+
+        {/* Taskbar Bawah Mobile (< lg) */}
+        <MobileBottomTaskbar
+          ariaLabel="Menu dashboard"
+          items={visibleNavItems.map((item) => ({
+            key: item.key,
+            href: item.href,
+            label: DASHBOARD_COPY.tabs[item.key][user.role].mobileLabel,
+            srStatus: item.badge !== undefined ? String(item.badge) : undefined,
+            icon: item.icon,
+            active: resolvedTab === item.key,
+            badgeText: item.badge !== undefined ? String(item.badge) : undefined,
+          }))}
+        />
 
         <CreateProjectModal open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
 

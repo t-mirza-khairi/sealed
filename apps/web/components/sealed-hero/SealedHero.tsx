@@ -256,14 +256,14 @@ function Stage({
       </motion.div>
 
       {/* MOBILE: Bar CTA pill Daftar/Masuk (min-h-[46px]) selalu terjangkau di zona jempol bawah. */}
-      <div className="absolute inset-x-4 bottom-5 z-20 flex gap-2.5 pb-[env(safe-area-inset-bottom)] md:hidden">
-        <Link href="/register" className={`${styles.btnPrimaryPill} flex-1`}>
+      <div className="absolute inset-x-4 bottom-5 z-20 flex gap-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <Link href="/register" className={`${styles.btnPrimaryPill} flex-1 whitespace-nowrap !px-3 !text-sm`}>
           Daftar
         </Link>
-        <Link href="/login" className={`${styles.btnSecondaryPill} flex-1 bg-white/95 backdrop-blur-sm`}>
+        <Link href="/login" className={`${styles.btnSecondaryPill} flex-1 whitespace-nowrap bg-white/95 !px-3 !text-sm backdrop-blur-sm`}>
           Masuk
         </Link>
-        <TryDemoButton className={`${styles.btnSecondaryPill} flex-1 bg-white/95 backdrop-blur-sm`} />
+        <TryDemoButton className={`${styles.btnSecondaryPill} flex-[1.2] whitespace-nowrap bg-white/95 !px-3 !text-sm backdrop-blur-sm`} />
       </div>
 
       {/* HUD atas ringkas yang menggantikan intro setelah scroll melewati ambang, bebas ghost focus. */}

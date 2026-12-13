@@ -80,6 +80,10 @@ pub fn router() -> Router<AppState> {
             post(client::simulate_payment),
         )
         .route(
+            "/api/p/{token}/payments/{payment_id}/qr",
+            get(client::payment_qr),
+        )
+        .route(
             "/api/p/{token}/files/{file_id}/download",
             post(client::download_file),
         )

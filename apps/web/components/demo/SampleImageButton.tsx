@@ -10,10 +10,12 @@ export function SampleImageButton({
   projectId,
   milestoneId,
   isFinal,
+  onUploaded,
 }: {
   projectId: number;
   milestoneId: number;
   isFinal: boolean;
+  onUploaded?: () => Promise<void> | void;
 }) {
   const demo = useDemo();
   const [busy, setBusy] = useState(false);
@@ -35,6 +37,7 @@ export function SampleImageButton({
           throw new Error(data?.message ?? "Gambar contoh gagal diunggah.");
         }
       }
+      await onUploaded?.();
       setMessage("Gambar contoh terunggah.");
     } catch (e) {
       setMessage((e as Error).message);

@@ -58,12 +58,15 @@ async fn two_visitors_get_separate_copies_hidden_from_public_board() {
     assert_ne!(a_brief, b_brief);
     assert_eq!(a_body["redirect"], format!("/briefs/{a_brief}"));
 
-    // Pemilik melihat Brief dan 3 Penawarannya; pengunjung lain tidak melihatnya sama sekali.
+    // Pemilik melihat Brief, gambar referensi, dan 3 Penawarannya; pengunjung lain tidak melihatnya sama sekali.
     let own = app
         .send("GET", &format!("/api/briefs/{a_brief}"), None, Some(&a))
         .await;
     assert_eq!(own.status, 200, "{}", own.body);
     assert_eq!(own.body["offers"].as_array().unwrap().len(), 3);
+    assert_eq!(own.body["images"].as_array().unwrap().len(), 1);
+    assert!(own.body["images"][0]["url"].as_str().is_some());
+    assert!(own.body["images"][0]["thumbnail_url"].as_str().is_some());
     let other = app
         .send("GET", &format!("/api/briefs/{a_brief}"), None, Some(&b))
         .await;
@@ -199,15 +202,22 @@ async fn copies_past_expiry_are_deleted_with_their_objects() {
     let fresh_brief = fresh_body["brief_id"].as_i64().unwrap();
 
     let old_keys: Vec<String> = sqlx::query_scalar(
-        "SELECT p.image_key FROM portfolio_items p JOIN offers o ON o.freelancer_id = p.user_id
-         WHERE o.brief_id = $1 AND p.image_key IS NOT NULL",
+        "SELECT k FROM (
+           SELECT p.image_key AS k FROM portfolio_items p JOIN offers o ON o.freelancer_id = p.user_id
+             WHERE o.brief_id = $1 AND p.image_key IS NOT NULL
+           UNION ALL
+           SELECT bi.original_key FROM brief_images bi WHERE bi.brief_id = $1
+           UNION ALL
+           SELECT bi.thumbnail_key FROM brief_images bi WHERE bi.brief_id = $1
+         ) keys",
     )
     .bind(old_brief)
     .fetch_all(&app.state.db)
     .await
     .unwrap();
-    assert_eq!(old_keys.len(), 3);
+    assert_eq!(old_keys.len(), 5);
     assert!(object_exists(&app, &old_keys[0]).await);
+    assert!(object_exists(&app, &old_keys[3]).await);
 
     sqlx::query(
         "UPDATE demo_copies SET expires_at = now() - interval '1 hour'
@@ -259,4 +269,46 @@ async fn seed_accounts_are_reset_by_the_same_seed_function() {
         .send("GET", &format!("/api/briefs/{}", items[0]["id"]), None, Some(&freelancer))
         .await;
     assert_eq!(hidden.status, 404);
+}
+
+#[tokio::test]
+async fn demo_hint_cookie_is_set_on_demo_and_cleared_on_logout_and_register() {
+    let app = common::app().await;
+    let start_res = app.send("POST", "/api/demo", None, None).await;
+    assert_eq!(start_res.status, 201);
+    assert!(start_res
+        .set_cookies
+        .iter()
+        .any(|c| c.starts_with("sealed_demo=1")));
+    let demo_cookie = start_res.cookie();
+
+    let logout_res = app
+        .send("POST", "/api/auth/logout", None, Some(&demo_cookie))
+        .await;
+    assert_eq!(logout_res.status, 204);
+    assert!(logout_res
+        .set_cookies
+        .iter()
+        .any(|c| c.starts_with("sealed_demo=;") && c.contains("Max-Age=0")));
+
+    let reg_res = app
+        .send(
+            "POST",
+            "/api/auth/register",
+            Some(json!({
+                "full_name": "Akun Biasa",
+                "email": common::unique_email(),
+                "phone": "081234567890",
+                "password": "secret-123",
+                "password_confirmation": "secret-123",
+                "role": "client"
+            })),
+            None,
+        )
+        .await;
+    assert_eq!(reg_res.status, 201);
+    assert!(reg_res
+        .set_cookies
+        .iter()
+        .any(|c| c.starts_with("sealed_demo=;") && c.contains("Max-Age=0")));
 }

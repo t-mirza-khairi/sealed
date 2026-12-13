@@ -103,6 +103,15 @@ async fn owner_and_client_can_read_evidence_timeline_while_others_are_denied() {
     assert_eq!(client_res.status, 200, "{}", client_res.body);
     assert_eq!(client_res.body["events"], res.body["events"]);
 
+    let client_project = app
+        .send("GET", &format!("/api/p/{token}"), None, None)
+        .await;
+    assert_eq!(client_project.status, 200, "{}", client_project.body);
+    assert_eq!(
+        client_project.body["evidence_count"].as_u64(),
+        Some(events.len() as u64)
+    );
+
     // Pihak lain ditolak.
     assert_eq!(
         app.send("GET", &format!("/api/projects/{id}/evidence"), None, None)

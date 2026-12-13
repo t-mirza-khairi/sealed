@@ -91,9 +91,9 @@ fn build_scope_guard_prompt(input: &serde_json::Value) -> String {
          Aturan:\n\
          - Kembalikan HANYA JSON valid berbentuk {{\"requests\": [{{\"id\": \"...\", \"label\": \"in_scope\" | \"out_of_scope\", \"reason\": \"...\", \"suggested_price\": integer | null}}]}}.\n\
          - Sertakan tepat satu entri per id Permintaan masukan dengan id yang sama persis.\n\
-         - Gunakan \"in_scope\" jika perbaikan masih dalam deliverable yang disepakati, dengan suggested_price = null.\n\
+         - Gunakan \"in_scope\" jika perbaikan masih dalam hasil akhir yang disepakati, dengan suggested_price = null.\n\
          - Gunakan \"out_of_scope\" jika pekerjaan baru di luar kesepakatan, dengan suggested_price kelipatan 10000 rupiah (> 0).\n\
-         - Tulis reason singkat dalam bahasa Indonesia yang merujuk butir Kontrak.\n\n\
+         - Tulis reason singkat sepenuhnya dalam bahasa Indonesia dan rujuk nama butir Kontrak berbahasa Indonesia (Hasil akhir, Konsep awal, Format file, Kuota Putaran, Pembagian Milestone, Tenggat pengerjaan, Tidak termasuk, Hak pakai). Jangan pakai istilah Inggris seperti \"Initial Concepts\", \"Revision Quota\", \"Exclusions\", \"Deliverable\", atau \"Usage Rights\".\n\n\
          Data proyek:\n{}",
         serde_json::to_string_pretty(input).unwrap_or_default()
     )
@@ -193,15 +193,15 @@ async fn prepare_and_call_llm(
         })
         .collect();
     let input = json!({
-        "contract": {
-            "final_deliverable": project.contract.scope.deliverable,
-            "initial_concepts": project.contract.scope.initial_concepts,
-            "format_and_size": project.contract.scope.format,
-            "revision_quota": project.contract.scope.revision_quota,
-            "milestones_and_payment": project.contract.scope.milestones_payment,
-            "deadline": project.contract.scope.deadline,
-            "exclusions": project.contract.scope.exclusions,
-            "usage_rights": project.contract.scope.usage_rights,
+        "kontrak": {
+            "1. Hasil akhir": project.contract.scope.deliverable,
+            "2. Konsep awal": project.contract.scope.initial_concepts,
+            "3. Format file": project.contract.scope.format,
+            "4. Kuota Putaran": project.contract.scope.revision_quota,
+            "5. Pembagian Milestone": project.contract.scope.milestones_payment,
+            "6. Tenggat pengerjaan": project.contract.scope.deadline,
+            "7. Tidak termasuk": project.contract.scope.exclusions,
+            "8. Hak pakai": project.contract.scope.usage_rights,
         },
         "addendums": addendums,
         "offer_price": project.contract.price,
@@ -411,11 +411,22 @@ mod tests {
     #[test]
     fn build_scope_guard_prompt_embeds_contract_and_requests() {
         let prompt = build_scope_guard_prompt(&json!({
+            "kontrak": {
+                "1. Hasil akhir": "Logo utama",
+                "2. Konsep awal": "3 konsep",
+                "7. Tidak termasuk": "Stiker kemasan",
+            },
             "offer_price": 1_500_000,
             "requests": [{ "id": "p1", "comment": "Desain stiker" }]
         }));
         assert!(prompt.contains("Penjaga Scope"));
         assert!(prompt.contains("1500000"));
         assert!(prompt.contains("Desain stiker"));
+        assert!(prompt.contains("1. Hasil akhir"));
+        assert!(prompt.contains("2. Konsep awal"));
+        assert!(prompt.contains("7. Tidak termasuk"));
+        assert!(!prompt.contains("\"initial_concepts\""));
+        assert!(!prompt.contains("\"revision_quota\""));
+        assert!(!prompt.contains("\"exclusions\""));
     }
 }

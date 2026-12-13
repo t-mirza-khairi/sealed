@@ -155,6 +155,26 @@ export function submitMilestoneAndReload(
   );
 }
 
+export function uploadMilestoneFileAndReload(
+  projectId: number,
+  milestoneId: number,
+  file: File,
+  fetchFn: FetchLike = fetch,
+): Promise<ContractMutationResult> {
+  return mutateContractAndReload(
+    projectId,
+    `/api/projects/${projectId}/milestones/${milestoneId}/files?name=${encodeURIComponent(file.name)}`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    },
+    "File gagal diunggah.",
+    fetchFn,
+  );
+}
+
 export type ConfirmedRevisionItem = {
   id: number;
   final_label: "in_scope" | "out_of_scope";
@@ -177,21 +197,6 @@ export function confirmRevisionRoundAndReload(
       body: JSON.stringify({ items }),
     },
     "Label Permintaan belum dapat dikonfirmasi.",
-    fetchFn,
-  );
-}
-
-export function uploadMilestoneFileAndReload(
-  projectId: number,
-  milestoneId: number,
-  file: File,
-  fetchFn: FetchLike = fetch,
-): Promise<ContractMutationResult> {
-  return mutateContractAndReload(
-    projectId,
-    `/api/projects/${projectId}/milestones/${milestoneId}/files?name=${encodeURIComponent(file.name)}`,
-    { method: "POST", body: file },
-    "File belum dapat diunggah.",
     fetchFn,
   );
 }

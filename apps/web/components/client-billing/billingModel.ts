@@ -236,6 +236,27 @@ export function summarizeProjectBilling(
   };
 }
 
+export function resolveClientBillingNavState(
+  summary: ProjectBillingSummary,
+  totalInvoicesCount: number,
+): { badge: string; done: boolean; pending: boolean; tone: BillingToneState } {
+  if (totalInvoicesCount === 0) {
+    return { badge: "0", done: false, pending: false, tone: "none" };
+  }
+  if (summary.totalRemaining === 0) {
+    return { badge: "Lunas", done: true, pending: false, tone: "paid" };
+  }
+  if (summary.activeQrCount > 0) {
+    return {
+      badge: `${summary.activeQrCount} QR`,
+      done: false,
+      pending: true,
+      tone: "unpaid",
+    };
+  }
+  return { badge: "Belum lunas", done: false, pending: true, tone: "unpaid" };
+}
+
 export type EvidenceTimelineEntry = {
   id: string;
   kind: "invoice_paid" | "addendum_approved" | "contract_approved";

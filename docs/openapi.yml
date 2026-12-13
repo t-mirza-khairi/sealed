@@ -975,6 +975,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
 
+  /api/p/{token}/payments/{payment_id}/qr:
+    parameters:
+      - $ref: "#/components/parameters/Token"
+      - $ref: "#/components/parameters/PaymentId"
+    get:
+      tags: [Klien]
+      summary: Proxy same-origin untuk gambar kode QRIS
+      responses:
+        "200":
+          description: Gambar kode QRIS
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502":
+          description: Gambar QRIS dari gateway gagal dimuat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/p/{token}/payments/{payment_id}/simulate:
     parameters:
       - $ref: "#/components/parameters/Token"
@@ -1396,9 +1417,10 @@ components:
       allOf:
         - $ref: "#/components/schemas/Project"
         - type: object
-          required: [payment_mode, milestones]
+          required: [payment_mode, evidence_count, milestones]
           properties:
             payment_mode: { $ref: "#/components/schemas/PaymentMode" }
+            evidence_count: { type: integer }
             milestones:
               type: array
               items: { $ref: "#/components/schemas/MilestoneViewClient" }

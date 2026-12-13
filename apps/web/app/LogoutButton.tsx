@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { clearDemoHintCookie, notifyAuthChanged } from "@/components/demo/demoApi";
 
 type LogoutButtonProps = {
   className?: string;
@@ -20,8 +21,10 @@ export default function LogoutButton({ className = "" }: LogoutButtonProps) {
     if (busy) return;
     setBusy(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     } finally {
+      clearDemoHintCookie();
+      notifyAuthChanged();
       router.push("/login");
       router.refresh();
     }
