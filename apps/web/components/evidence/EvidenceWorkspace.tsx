@@ -211,7 +211,7 @@ export function EvidenceWorkspace({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e5e5ea] bg-stage-evidence-tint px-6 py-5 print:hidden">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-stage-evidence-accent bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.04em] text-[#1d1d1f] uppercase">
+            <span className="inline-flex items-center gap-1.5 rounded-[4px] border border-stage-evidence-accent bg-white px-2 py-0.5 font-mono text-[11px] font-semibold tracking-[0.04em] text-[#1d1d1f] uppercase">
               <FolderOpen size={12} aria-hidden />
               {EVIDENCE_COPY.heading}
             </span>
@@ -257,12 +257,12 @@ export function EvidenceWorkspace({
         <div
           role={banner.tone === "tampered" ? "alert" : "status"}
           aria-live="polite"
-          className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border px-4 py-3.5 print:rounded-none ${
+          className={`flex flex-wrap items-start justify-between gap-3 rounded-lg px-4 py-3.5 print:rounded-none ${
             banner.tone === "valid"
-              ? "border-[#3b6d11]/40 bg-[#eef6e7] text-[#27500a]"
+              ? "bg-[#eef6e7] text-[#27500a]"
               : banner.tone === "tampered"
-              ? "border-[#b91c1c] bg-[#fef2f2] text-[#991b1b]"
-              : "border-[#e5e5ea] bg-[#fbfbfd] text-[#1d1d1f]"
+              ? "bg-[#fef2f2] text-[#991b1b]"
+              : "bg-[#f5f5f7] text-[#1d1d1f]"
           }`}
         >
           <div className="flex min-w-0 items-start gap-3">
@@ -280,7 +280,7 @@ export function EvidenceWorkspace({
           </div>
 
           <span
-            className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase ${
+            className={`shrink-0 rounded-[4px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase ${
               banner.tone === "valid"
                 ? "border-[#3b6d11]/40 bg-white text-[#27500a]"
                 : banner.tone === "tampered"
@@ -338,14 +338,14 @@ export function EvidenceWorkspace({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="inline-flex rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#3a3a3f]">
+                        <span className="inline-flex rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#3a3a3f]">
                           {String(index + 1).padStart(2, "0")}
                         </span>
-                        <span className="rounded-[4px] border border-[#e5e5ea] bg-[#fbfbfd] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#48484d]">
+                        <span className="rounded-[4px] border border-[#e5e5ea] bg-[#fbfbfd] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#48484d]">
                           {ev.categoryTag}
                         </span>
                         {isBroken && (
-                          <span className="rounded-[4px] border border-[#b91c1c] bg-[#fef2f2] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#991b1b]">
+                          <span className="rounded-[4px] border border-[#b91c1c] bg-[#fef2f2] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#991b1b]">
                             Hash tidak cocok
                           </span>
                         )}
@@ -384,7 +384,7 @@ export function EvidenceWorkspace({
                         <span className="print:hidden">
                           Sebelumnya: <span>{ev.shortPrevHash}</span>
                         </span>
-                        <div className="hidden space-y-0.5 break-all text-[10px] text-[#1d1d1f] print:block">
+                        <div className="hidden space-y-0.5 break-all text-[11px] text-[#1d1d1f] print:block">
                           <p>SHA-256: {ev.hash}</p>
                           <p>Prev: {ev.prevHash ?? "GENESIS (awal rantai)"}</p>
                         </div>
@@ -430,14 +430,14 @@ export function EvidenceWorkspace({
               <aside className="rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4 print:hidden">
                 <div className="flex items-baseline justify-between gap-2 border-b border-[#e5e5ea] pb-2.5">
                   <h2 className="text-xs font-semibold text-[#1d1d1f]">Inspektur Peristiwa</h2>
-                  <span className="font-mono text-[10.5px] font-semibold text-[#6e6e73]">
+                  <span className="font-mono text-[11px] font-semibold text-[#6e6e73]">
                     #{selectedRaw.id}
                   </span>
                 </div>
 
                 <dl className="mt-3 space-y-3 text-xs">
                   <div>
-                    <dt className="font-mono text-[10px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
+                    <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Jenis
                     </dt>
                     <dd className="mt-0.5 font-mono text-[11.5px] font-medium text-[#1d1d1f]">
@@ -445,7 +445,7 @@ export function EvidenceWorkspace({
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
+                    <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Waktu (UTC)
                     </dt>
                     <dd className="mt-0.5 font-mono text-[11px] tabular-nums text-[#1d1d1f]">
@@ -453,26 +453,26 @@ export function EvidenceWorkspace({
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
+                    <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       SHA-256 Hash
                     </dt>
-                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[10.5px] leading-relaxed text-[#1d1d1f]">
+                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[11px] leading-relaxed text-[#1d1d1f]">
                       {selectedRaw.hash}
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
+                    <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Hash Sebelumnya
                     </dt>
-                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[10.5px] leading-relaxed text-[#48484d]">
+                    <dd className="mt-0.5 break-all rounded-lg border border-[#e5e5ea] bg-white p-2 font-mono text-[11px] leading-relaxed text-[#48484d]">
                       {selectedRaw.prev_hash ?? "null (peristiwa pertama)"}
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-mono text-[10px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
+                    <dt className="font-mono text-[11px] font-semibold tracking-[0.05em] text-[#6e6e73] uppercase">
                       Payload Tercatat
                     </dt>
-                    <dd className="mt-1 max-h-56 overflow-auto rounded-lg border border-[#e5e5ea] bg-white p-2.5 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap text-[#1d1d1f]">
+                    <dd className="mt-1 max-h-56 overflow-auto rounded-lg border border-[#e5e5ea] bg-white p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-[#1d1d1f]">
                       {typeof selectedRaw.payload === "string"
                         ? selectedRaw.payload
                         : JSON.stringify(selectedRaw.payload, null, 2)}
@@ -485,7 +485,7 @@ export function EvidenceWorkspace({
         )}
 
         {/* Catatan kaki non-escrow */}
-        <p className="border-t border-[#f0f0f3] pt-3 text-[11.5px] leading-relaxed text-[#6e6e73]">
+        <p className="border-t border-[#f0f0f3] pt-3 text-xs leading-relaxed text-[#6e6e73]">
           {EVIDENCE_COPY.billingNote}
         </p>
       </div>

@@ -588,9 +588,6 @@ export function BillingWorkspace({
           {/* Kondisi 1: Semua Tagihan Proyek Lunas */}
           {projectSummary.allFinalApprovedAndPaid ? (
             <section className="flex flex-col items-center space-y-4 rounded-2xl border border-verified-green-border bg-white px-5 py-6 text-center">
-              <span className="inline-block rotate-3 rounded border-2 border-verified-green-border bg-verified-green-bg px-3 py-1 text-xs font-bold tracking-[0.14em] text-verified-green-text">
-                LUNAS
-              </span>
               <div>
                 <h2 className="text-xl font-semibold text-[#1d1d1f]">
                   {BILLING_COPY.unlockedHeading}
