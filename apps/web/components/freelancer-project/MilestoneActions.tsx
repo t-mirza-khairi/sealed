@@ -9,6 +9,7 @@ import {
   confirmRevisionRoundAndReload,
   fetchProject,
   submitMilestoneAndReload,
+  uploadMilestoneFileAndReload,
   type ConfirmedRevisionItem,
   type ContractMutationResult,
 } from "./contractApi";
@@ -51,6 +52,40 @@ export function MilestoneActions({
 
   return (
     <div className="mt-2.5 space-y-2.5">
+      {milestone.files.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-[#6e6e73]">
+          {milestone.files.map((f) => (
+            <li key={f.id} className="truncate">
+              {f.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      {contractApproved && milestone.status === "in_progress" && (
+        <label className={`${SECONDARY} cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}>
+          {busy ? "Mengunggah…" : "Unggah hasil"}
+          <input
+            type="file"
+            multiple
+            accept=".png,.jpg,.jpeg,.svg,.pdf,.zip"
+            disabled={busy}
+            className="sr-only"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length === 0) return;
+              run(async () => {
+                let result!: ContractMutationResult;
+                for (const file of files) {
+                  result = await uploadMilestoneFileAndReload(projectId, milestone.id, file);
+                  if (result.kind !== "ok") break;
+                }
+                return result;
+              }, "File terunggah.");
+            }}
+          />
+        </label>
+      )}
       {contractApproved && milestone.status === "in_progress" && (
         <button
           type="button"
