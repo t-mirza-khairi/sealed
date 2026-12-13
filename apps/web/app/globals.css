@@ -852,20 +852,19 @@
 }
 
 .brief-missing-box {
-  border-radius: 12px;
-  overflow: hidden;
   font-size: 13px;
   line-height: 1.5;
-  /* Saran, bukan keputusan: latar ringan dan garis putus-putus (DESIGN.md, The AI-vs-Human Signal Rule). */
+  /* Saran, bukan keputusan: latar ringan dan garis putus-putus (DESIGN.md, The AI-vs-Human Signal Rule).
+     Pita kaki kartu Brief selebar penuh, bukan kartu di dalam kartu. */
   background: color-mix(in srgb, #eef4fc 45%, #ffffff);
-  border: 1px dashed color-mix(in srgb, #0051a8 40%, #d2d2d7);
+  border-top: 1px dashed color-mix(in srgb, #0051a8 40%, #d2d2d7);
 }
 
 .brief-missing-head {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 14px 20px;
 }
 
 .brief-missing-title {
@@ -912,7 +911,8 @@
 }
 
 .brief-missing-body {
-  padding: 10px 16px 12px;
+  padding: 10px 20px 14px;
+  text-wrap: pretty;
   border-top: 1px dashed color-mix(in srgb, #0051a8 25%, #e5e5ea);
   color: #48484d;
 }
@@ -982,13 +982,6 @@
 .brief-dossier-dd-hero {
   font-weight: 700;
   color: #11786c;
-}
-
-.brief-dossier-desc {
-  border-radius: 12px;
-  border: 1px solid #e5e5ea;
-  background: #fbfbfd;
-  padding: 12px 16px;
 }
 
 .brief-dossier-desc-label {

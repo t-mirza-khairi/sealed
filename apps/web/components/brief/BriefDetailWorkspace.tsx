@@ -620,8 +620,8 @@ export function BriefDetailWorkspace({
               </div>
             </div>
           )}
-          {missingChecklist}
         </div>
+        {missingChecklist}
       </article>
       {freelancerSection}
       {ownerOffersSection}
