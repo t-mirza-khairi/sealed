@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Check,
   CheckCircle2,
@@ -20,6 +21,7 @@ import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import {
   BILLING_COPY,
   SANDBOX_NOTICE,
+  clientProjectSectionHref,
   deriveEvidenceTimeline,
   extractApiErrorMessage,
   extractFileExtension,
@@ -38,7 +40,6 @@ type BillingWorkspaceProps = {
   token: string;
   project: ClientProjectView;
   onProjectUpdate: (next: ClientProjectView) => void;
-  onNavigateTab: (tabKey: string) => void;
 };
 
 const FORMAT_BADGE_CLASSES: Record<string, string> = {
@@ -111,7 +112,6 @@ export function BillingWorkspace({
   token,
   project,
   onProjectUpdate,
-  onNavigateTab,
 }: BillingWorkspaceProps) {
   const [categories] = useCategories();
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<number | null>(() =>
@@ -603,17 +603,15 @@ export function BillingWorkspace({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() =>
-                  onNavigateTab(
-                    lastMilestone ? `milestone-${lastMilestone.id}` : "paket-bukti",
-                  )
-                }
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#1d1d1f] px-4 py-2.5 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+              <Link
+                href={clientProjectSectionHref(
+                  token,
+                  lastMilestone ? `milestone-${lastMilestone.id}` : "paket-bukti",
+                )}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1d1d1f] px-4 py-2.5 text-sm font-medium text-[#f5f5f7] transition-colors motion-reduce:transition-none hover:bg-[#48484d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
               >
                 {BILLING_COPY.viewMilestoneFilesLabel}
-              </button>
+              </Link>
 
               {isSandbox && <SandboxNoticePill />}
             </section>
@@ -865,13 +863,12 @@ export function BillingWorkspace({
                   <FolderOpen size={14} aria-hidden />
                   {BILLING_COPY.evidenceHeading}
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab("paket-bukti")}
-                  className="min-h-11 cursor-pointer rounded-lg px-2 text-xs font-medium text-[#11786c] transition-colors motion-reduce:transition-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+                <Link
+                  href={clientProjectSectionHref(token, "paket-bukti")}
+                  className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium text-[#11786c] transition-colors motion-reduce:transition-none hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
                 >
                   {BILLING_COPY.evidenceSeeAll} →
-                </button>
+                </Link>
               </div>
 
               <div className="p-4">

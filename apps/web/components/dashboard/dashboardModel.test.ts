@@ -15,7 +15,12 @@ import {
   getInitials,
   normalizeProjectToItem,
   pickFeaturedAiSuggestion,
+  buildProjectsRouteHref,
+  dashboardRouteHref,
+  parseProjectFilterParams,
   resolveActionQueueTarget,
+  resolveDashboardTabFromPathname,
+  resolveLegacyDashboardRedirect,
   summarizeDashboard,
   validateCreateProjectInput,
   type FetchLike,
@@ -564,7 +569,7 @@ test("resolveActionQueueTarget resolves role-safe navigation and avoids dead cli
       { key: "b", kind: "open_briefs", title: "Brief", description: "1 Brief" },
       "client",
     ),
-    { kind: "tab", tab: "briefs" },
+    { kind: "link", href: "/briefs" },
   );
   assert.deepEqual(
     resolveActionQueueTarget(
@@ -693,4 +698,50 @@ test("normalizeProjectToItem action hints stay aligned with deriveActionQueue de
     clientItems.find((i) => i.projectId === 12)?.description,
     submitted.actionHintClient,
   );
+});
+
+test("dashboard route helpers map between pathnames and NavTab", () => {
+  assert.equal(resolveDashboardTabFromPathname("/dashboard"), "overview");
+  assert.equal(resolveDashboardTabFromPathname("/projects"), "projects");
+  assert.equal(resolveDashboardTabFromPathname("/projects/"), "projects");
+  assert.equal(resolveDashboardTabFromPathname("/briefs"), "briefs");
+  assert.equal(resolveDashboardTabFromPathname("/profile"), "profile");
+  assert.equal(resolveDashboardTabFromPathname("/unknown"), "overview");
+
+  assert.equal(dashboardRouteHref("overview"), "/dashboard");
+  assert.equal(dashboardRouteHref("projects"), "/projects");
+  assert.equal(dashboardRouteHref("briefs"), "/briefs");
+  assert.equal(dashboardRouteHref("profile"), "/profile");
+});
+
+test("resolveLegacyDashboardRedirect maps ?tab= URLs to nested routes and preserves valid brief page", () => {
+  assert.equal(resolveLegacyDashboardRedirect({}), null);
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "overview" }), "/dashboard");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "projects" }), "/projects");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "briefs" }), "/briefs");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "briefs", page: "1" }), "/briefs");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "briefs", page: "3" }), "/briefs?page=3");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "briefs", page: "abc" }), "/briefs");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "profile" }), "/profile");
+  assert.equal(resolveLegacyDashboardRedirect({ tab: "bogus" }), "/dashboard");
+});
+
+test("buildProjectsRouteHref and parseProjectFilterParams preserve status and query params", () => {
+  assert.equal(buildProjectsRouteHref("/projects", { filter: "all", query: "" }), "/projects");
+  assert.equal(
+    buildProjectsRouteHref("/projects", { filter: "action", query: "  Kopi  " }),
+    "/projects?status=action&q=Kopi",
+  );
+  assert.equal(
+    buildProjectsRouteHref("/dashboard", { filter: "waiting", query: "" }),
+    "/dashboard?status=waiting",
+  );
+  assert.deepEqual(parseProjectFilterParams({ status: "done", q: "Senja" }), {
+    filter: "done",
+    query: "Senja",
+  });
+  assert.deepEqual(parseProjectFilterParams({ status: "invalid", q: undefined }), {
+    filter: "all",
+    query: "",
+  });
 });

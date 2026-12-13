@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Briefcase,
   FolderKanban,
@@ -12,67 +20,116 @@ import {
 } from "lucide-react";
 import LogoutButton from "@/app/LogoutButton";
 import { Logo } from "@/components/Logo";
-import { BriefsBoard } from "@/components/brief/BriefsBoard";
-import type { BriefPage } from "@/components/brief/briefModel";
-import { FreelancerProfileWorkspace } from "@/components/profile/FreelancerProfileWorkspace";
-import type { FreelancerProfile } from "@/components/profile/profileModel";
+import { CreateBriefModal } from "@/components/brief/CreateBriefModal";
+import type { CategoryView } from "../category/categoryModel";
 import { useCategories } from "../category/useCategories";
 import { CreateProjectModal } from "./CreateProjectModal";
-import { OverviewWorkspace } from "./OverviewWorkspace";
-import { ProjectCollectionSection } from "./ProjectCollectionSection";
-import { DASHBOARD_COPY, getInitials } from "./dashboardModel";
+import {
+  DASHBOARD_COPY,
+  buildProjectsRouteHref,
+  dashboardRouteHref,
+  getInitials,
+  parseProjectFilterParams,
+  resolveDashboardTabFromPathname,
+} from "./dashboardModel";
 import type {
   CurrentUser,
-  DashboardApiAvailability,
   DashboardProjectItem,
   DashboardStatusFilter,
   NavTab,
   Role,
 } from "./types";
 
+type DashboardContextValue = {
+  user: CurrentUser & { role: Role };
+  projects: DashboardProjectItem[];
+  projectsFailed: boolean;
+  categories: CategoryView[];
+  briefTotal: number;
+  setBriefTotal: (total: number) => void;
+  filter: DashboardStatusFilter;
+  query: string;
+  setFilter: (next: DashboardStatusFilter) => void;
+  setQuery: (next: string) => void;
+  resetSearch: () => void;
+  openCreateModal: () => void;
+  openBriefModal: () => void;
+  briefBanner: string | null;
+  clearBriefBanner: () => void;
+  briefRefreshNonce: number;
+};
+
+const DashboardContext = createContext<DashboardContextValue | null>(null);
+
+export function useDashboardContext(): DashboardContextValue {
+  const ctx = useContext(DashboardContext);
+  if (!ctx) {
+    throw new Error("useDashboardContext harus dipanggil di dalam DashboardShell.");
+  }
+  return ctx;
+}
+
 type DashboardShellProps = {
   user: CurrentUser & { role: Role };
   initialProjects: DashboardProjectItem[];
-  initialBriefPage: BriefPage;
-  apiAvailability: DashboardApiAvailability;
-  initialProfile: FreelancerProfile | null;
-  initialTab?: string;
-  referenceDateIso: string;
+  projectsFailed: boolean;
+  initialBriefTotal: number;
+  children: ReactNode;
 };
 
 /**
- * Navigation Shell `/dashboard`: sidebar desktop, header mobile, pintasan ⌘K, CTA utama,
+ * Navigation Shell `(dashboard)`: sidebar desktop, header mobile, pintasan ⌘K, CTA utama,
  * dan perutean antar workspace (Ringkasan, Proyek Saya, Papan Brief, Profil Freelancer).
  */
 export function DashboardShell({
   user,
   initialProjects,
-  initialBriefPage,
-  apiAvailability,
-  initialProfile,
-  initialTab,
-  referenceDateIso,
+  projectsFailed,
+  initialBriefTotal,
+  children,
 }: DashboardShellProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const isFreelancer = user.role === "freelancer";
   const projects = initialProjects;
-  const projectsFailed = !apiAvailability.projectsList;
 
-  const [briefTotal, setBriefTotal] = useState(initialBriefPage.total);
-  const [briefModalSignal, setBriefModalSignal] = useState(0);
+  const [briefTotal, setBriefTotal] = useState(initialBriefTotal);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [briefModalOpen, setBriefModalOpen] = useState(false);
+  const [briefBanner, setBriefBanner] = useState<string | null>(null);
+  const [briefRefreshNonce, setBriefRefreshNonce] = useState(0);
 
-  const resolvedInitialTab: NavTab =
-    initialTab === "projects" ||
-    initialTab === "briefs" ||
-    (initialTab === "profile" && isFreelancer)
-      ? initialTab
-      : "overview";
-  const [activeTab, setActiveTab] = useState<NavTab>(resolvedInitialTab);
-  const [filter, setFilter] = useState<DashboardStatusFilter>("all");
-  const [query, setQuery] = useState("");
+  const rawTab = resolveDashboardTabFromPathname(pathname);
+  const resolvedTab: NavTab = !isFreelancer && rawTab === "profile" ? "overview" : rawTab;
+
+  const urlParams = parseProjectFilterParams({
+    status: searchParams.get("status"),
+    q: searchParams.get("q"),
+  });
+  const [filter, setFilterState] = useState<DashboardStatusFilter>(urlParams.filter);
+  const [query, setQueryState] = useState(urlParams.query);
   const [categories] = useCategories();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setBriefTotal(initialBriefTotal);
+  }, [initialBriefTotal]);
+
+  useEffect(() => {
+    if (resolvedTab === "overview" || resolvedTab === "projects") {
+      const parsed = parseProjectFilterParams({
+        status: searchParams.get("status"),
+        q: searchParams.get("q"),
+      });
+      setFilterState(parsed.filter);
+      setQueryState(parsed.query);
+    } else {
+      setFilterState("all");
+      setQueryState("");
+    }
+  }, [resolvedTab, searchParams]);
 
   // Shortcut ⌘K / Ctrl+K untuk pencarian proyek
   useEffect(() => {
@@ -86,43 +143,66 @@ export function DashboardShell({
     return () => window.removeEventListener("keydown", onGlobalKeyDown);
   }, []);
 
-  const resolvedTab: NavTab =
-    !isFreelancer && activeTab === "profile" ? "overview" : activeTab;
-
-  function selectTab(nextTab: NavTab) {
-    setActiveTab(nextTab);
-    if (typeof window !== "undefined") {
-      const nextUrl = nextTab === "overview" ? "/dashboard" : `/dashboard?tab=${nextTab}`;
-      window.history.replaceState(null, "", nextUrl);
+  function syncProjectParams(nextFilter: DashboardStatusFilter, nextQuery: string) {
+    if (typeof window === "undefined") return;
+    if (resolvedTab === "overview" || resolvedTab === "projects") {
+      const base = resolvedTab === "projects" ? "/projects" : "/dashboard";
+      window.history.replaceState(
+        null,
+        "",
+        buildProjectsRouteHref(base, { filter: nextFilter, query: nextQuery }),
+      );
     }
   }
 
+  function setFilter(nextFilter: DashboardStatusFilter) {
+    setFilterState(nextFilter);
+    syncProjectParams(nextFilter, query);
+  }
+
+  function handleSearchChange(value: string) {
+    setQueryState(value);
+    if (resolvedTab === "overview" || resolvedTab === "projects") {
+      syncProjectParams(filter, value);
+    } else if (value.trim().length > 0) {
+      setFilterState("all");
+      router.push(buildProjectsRouteHref("/projects", { filter: "all", query: value }));
+    }
+  }
+
+  function resetSearch() {
+    setQueryState("");
+    syncProjectParams(filter, "");
+  }
+
   const openCreateModal = () => setCreateModalOpen(true);
+  const openBriefModal = () => setBriefModalOpen(true);
   const handlePrimaryCta = () => {
     if (isFreelancer) {
       openCreateModal();
     } else {
-      setBriefModalSignal((n) => n + 1);
+      openBriefModal();
     }
   };
 
-  function handleSearchChange(value: string) {
-    setQuery(value);
-    if (resolvedTab !== "overview" && resolvedTab !== "projects") {
-      selectTab("projects");
-    }
-  }
-
   const navItems: Array<{
     key: NavTab;
+    href: string;
     label: string;
     icon: typeof LayoutGrid;
     badge?: number;
     show: boolean;
   }> = [
-    { key: "overview", label: DASHBOARD_COPY.tabs.overview[user.role].navLabel, icon: LayoutGrid, show: true },
+    {
+      key: "overview",
+      href: dashboardRouteHref("overview"),
+      label: DASHBOARD_COPY.tabs.overview[user.role].navLabel,
+      icon: LayoutGrid,
+      show: true,
+    },
     {
       key: "projects",
+      href: dashboardRouteHref("projects"),
       label: DASHBOARD_COPY.tabs.projects[user.role].navLabel,
       icon: FolderKanban,
       badge: projectsFailed ? undefined : projects.length,
@@ -130,12 +210,19 @@ export function DashboardShell({
     },
     {
       key: "briefs",
+      href: dashboardRouteHref("briefs"),
       label: DASHBOARD_COPY.tabs.briefs[user.role].navLabel,
       icon: Briefcase,
       badge: briefTotal,
       show: true,
     },
-    { key: "profile", label: DASHBOARD_COPY.tabs.profile[user.role].navLabel, icon: User, show: isFreelancer },
+    {
+      key: "profile",
+      href: dashboardRouteHref("profile"),
+      label: DASHBOARD_COPY.tabs.profile[user.role].navLabel,
+      icon: User,
+      show: isFreelancer,
+    },
   ];
 
   const visibleNavItems = navItems.filter((item) => item.show);
@@ -165,230 +252,203 @@ export function DashboardShell({
   }
 
   return (
-    <div className="min-h-svh bg-[#f5f5f7] pb-12 text-[#1d1d1f] [color-scheme:light] lg:grid lg:grid-cols-[264px_1fr]">
-      {/* Header & Navigasi Mobile (< lg) */}
-      <header className="border-b border-[#e5e5ea] bg-white lg:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/"
-              className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-            >
-              <Logo className="text-base text-[#1d1d1f]" />
-            </Link>
-            {roleBadge}
-          </div>
-          <div className="flex items-center gap-2">
-            {renderPrimaryCta(true)}
-            <LogoutButton className="px-3" />
-          </div>
-        </div>
-
-        <nav aria-label="Menu dashboard" className="flex gap-2 overflow-x-auto px-4 pb-3">
-          {visibleNavItems.map((item) => {
-            const active = resolvedTab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => selectTab(item.key)}
-                className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3.5 text-xs font-medium whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
-                  active
-                    ? "border-[#158477] bg-[#158477] font-semibold text-white"
-                    : "border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                }`}
+    <DashboardContext.Provider
+      value={{
+        user,
+        projects,
+        projectsFailed,
+        categories,
+        briefTotal,
+        setBriefTotal,
+        filter,
+        query,
+        setFilter,
+        setQuery: handleSearchChange,
+        resetSearch,
+        openCreateModal,
+        openBriefModal,
+        briefBanner,
+        clearBriefBanner: () => setBriefBanner(null),
+        briefRefreshNonce,
+      }}
+    >
+      <div className="min-h-svh bg-[#f5f5f7] pb-12 text-[#1d1d1f] [color-scheme:light] lg:grid lg:grid-cols-[264px_1fr]">
+        {/* Header & Navigasi Mobile (< lg) */}
+        <header className="border-b border-[#e5e5ea] bg-white lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <Link
+                href="/"
+                className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
               >
-                <span>{item.label}</span>
-                {item.badge !== undefined && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
-                      active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-
-      {/* Sidebar Desktop */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-[264px] lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              href="/"
-              className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
-            >
-              <Logo className="text-lg text-[#1d1d1f]" />
-            </Link>
-            {roleBadge}
+                <Logo className="text-base text-[#1d1d1f]" />
+              </Link>
+              {roleBadge}
+            </div>
+            <div className="flex items-center gap-2">
+              {renderPrimaryCta(true)}
+              <LogoutButton className="px-3" />
+            </div>
           </div>
 
-          <div className="relative">
-            <Search
-              size={15}
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6e6e73]"
-              aria-hidden
-            />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={query}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Cari proyek..."
-              aria-label="Cari proyek"
-              className="h-10 w-full rounded-[10px] border border-[#e5e5ea] bg-[#fbfbfd] pr-11 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]"
-            />
-            <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-[#d2d2d7] bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#6e6e73]">
-              ⌘K
-            </kbd>
-          </div>
-
-          <nav aria-label="Menu dashboard" className="space-y-1.5">
+          <nav aria-label="Menu dashboard" className="flex gap-2 overflow-x-auto px-4 pb-3">
             {visibleNavItems.map((item) => {
-              const Icon = item.icon;
               const active = resolvedTab === item.key;
               return (
-                <button
+                <Link
                   key={item.key}
-                  type="button"
+                  href={item.href}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => selectTab(item.key)}
-                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between rounded-[10px] px-3.5 py-2 text-left text-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border px-3.5 text-xs font-medium whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
                     active
-                      ? "bg-[#158477] font-semibold text-white shadow-[0_6px_14px_-6px_rgba(21,132,119,0.55)] hover:bg-[#11786c]"
-                      : "font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                      ? "border-[#158477] bg-[#158477] font-semibold text-white"
+                      : "border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2.5">
-                    <Icon
-                      size={16}
-                      className={active ? "text-white" : "text-[#6e6e73]"}
-                      aria-hidden
-                    />
-                    {item.label}
-                  </span>
+                  <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
                         active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
                       }`}
                     >
                       {item.badge}
                     </span>
                   )}
-                </button>
+                </Link>
               );
             })}
           </nav>
-        </div>
+        </header>
 
-        <div className="mt-6 space-y-3 border-t border-[#e5e5ea] pt-4">
-          <div className="flex items-center gap-3" data-testid="me">
+        {/* Sidebar Desktop */}
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:w-[264px] lg:flex lg:h-svh lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-[#e5e5ea] lg:bg-white lg:p-5">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-2">
+              <Link
+                href="/"
+                className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f]"
+              >
+                <Logo className="text-lg text-[#1d1d1f]" />
+              </Link>
+              {roleBadge}
+            </div>
+
+            <div className="relative">
+              <Search
+                size={15}
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[#6e6e73]"
+                aria-hidden
+              />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={query}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Cari proyek..."
+                aria-label="Cari proyek"
+                className="h-10 w-full rounded-[10px] border border-[#e5e5ea] bg-[#fbfbfd] pr-11 pl-9 text-xs text-[#1d1d1f] placeholder:text-[#6e6e73] focus:border-[#158477] focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]"
+              />
+              <kbd className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-[#d2d2d7] bg-white px-1.5 py-0.5 font-sans text-[11px] font-medium text-[#6e6e73]">
+                ⌘K
+              </kbd>
+            </div>
+
+            <nav aria-label="Menu dashboard" className="space-y-1.5">
+              {visibleNavItems.map((item) => {
+                const Icon = item.icon;
+                const active = resolvedTab === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex min-h-11 w-full items-center justify-between rounded-[10px] px-3.5 py-2 text-left text-sm transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477] ${
+                      active
+                        ? "bg-[#158477] font-semibold text-white shadow-[0_6px_14px_-6px_rgba(21,132,119,0.55)] hover:bg-[#11786c]"
+                        : "font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Icon
+                        size={16}
+                        className={active ? "text-white" : "text-[#6e6e73]"}
+                        aria-hidden
+                      />
+                      {item.label}
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                          active ? "bg-white text-[#0e6359]" : "bg-[#f5f5f7] text-[#6e6e73]"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="mt-6 space-y-3 border-t border-[#e5e5ea] pt-4">
+            <div className="flex items-center gap-3" data-testid="me">
+              <div
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#158477] text-xs font-semibold text-white"
+                aria-hidden
+              >
+                {getInitials(displayName)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-[#1d1d1f]">{displayName}</p>
+                <p className="truncate text-xs text-[#6e6e73]">{displaySubtitle}</p>
+              </div>
+            </div>
+
+            <LogoutButton className="w-full" />
+          </div>
+        </aside>
+
+        {/* Kanvas Utama */}
+        <main className="lg:col-start-2 dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
+          <div className="mx-auto max-w-[1220px] space-y-6">
             <div
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#158477] text-xs font-semibold text-white"
-              aria-hidden
+              className={`dashboard-main-header flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between ${
+                resolvedTab === "projects" ? "dashboard-projects-header" : ""
+              }`}
             >
-              {getInitials(displayName)}
+              <div>
+                <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1d1d1f]">
+                  {pageHeading}
+                </h1>
+                <p className="mt-1.5 text-[14px] leading-[1.45] text-[#48484d]">{pageSubtitle}</p>
+              </div>
+              <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-[#1d1d1f]">{displayName}</p>
-              <p className="truncate text-xs text-[#6e6e73]">{displaySubtitle}</p>
-            </div>
+
+            {children}
           </div>
+        </main>
 
-          <LogoutButton className="w-full" />
-        </div>
-      </aside>
+        <CreateProjectModal open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
 
-      {/* Kanvas Utama */}
-      <main className="lg:col-start-2 dashboard-arrive dashboard-ink dashboard-type dashboard-rhythm dashboard-wide px-4 py-6 sm:px-8 lg:py-8">
-        <div className="mx-auto max-w-[1220px] space-y-6">
-          <div
-            className={`dashboard-main-header flex flex-col gap-3.5 border-b border-[#e5e5ea] pb-[18px] sm:flex-row sm:items-end sm:justify-between ${
-              resolvedTab === "projects" ? "dashboard-projects-header" : ""
-            }`}
-          >
-            <div>
-              <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-[#1d1d1f]">
-                {pageHeading}
-              </h1>
-              <p className="mt-1.5 text-[14px] leading-[1.45] text-[#48484d]">{pageSubtitle}</p>
-            </div>
-            <div className="hidden shrink-0 lg:block">{renderPrimaryCta()}</div>
-          </div>
-
-          {resolvedTab === "overview" && (
-            <OverviewWorkspace
-              user={user}
-              projects={projects}
-              projectsFailed={projectsFailed}
-              briefTotal={briefTotal}
-              referenceDateIso={referenceDateIso}
-              projectsSlot={
-                <ProjectCollectionSection
-                  projects={projects}
-                  projectsFailed={projectsFailed}
-                  role={user.role}
-                  categories={categories}
-                  layoutMode="overview"
-                  filter={filter}
-                  query={query}
-                  onFilterChange={setFilter}
-                  onSearchChange={handleSearchChange}
-                  onResetSearch={() => setQuery("")}
-                  onCreateProject={openCreateModal}
-                  onOpenAllProjects={() => selectTab("projects")}
-                />
+        {!isFreelancer && (
+          <CreateBriefModal
+            open={briefModalOpen}
+            onClose={() => setBriefModalOpen(false)}
+            onCreated={(item) => {
+              setBriefBanner(`Brief "${item.title}" berhasil diposting ke Papan Brief.`);
+              setBriefTotal((total) => total + 1);
+              setBriefRefreshNonce((n) => n + 1);
+              if (resolvedTab !== "briefs") {
+                router.push("/briefs");
               }
-              onSelectFilter={setFilter}
-              onOpenBriefs={() => selectTab("briefs")}
-              onCreateProject={openCreateModal}
-            />
-          )}
-
-          {resolvedTab === "projects" && (
-            <ProjectCollectionSection
-              projects={projects}
-              projectsFailed={projectsFailed}
-              role={user.role}
-              categories={categories}
-              layoutMode="grid"
-              filter={filter}
-              query={query}
-              onFilterChange={setFilter}
-              onSearchChange={handleSearchChange}
-              onResetSearch={() => setQuery("")}
-              onCreateProject={openCreateModal}
-            />
-          )}
-
-          <BriefsBoard
-            role={user.role}
-            initialBriefPage={initialBriefPage}
-            briefsListAvailable={apiAvailability.briefsList}
-            active={resolvedTab === "briefs"}
-            openModalSignal={briefModalSignal}
-            onTotalChange={setBriefTotal}
-            onBriefCreated={() => selectTab("briefs")}
-            onCreateProject={openCreateModal}
+              router.refresh();
+            }}
           />
-
-          {resolvedTab === "profile" && isFreelancer && (
-            <FreelancerProfileWorkspace
-              user={user}
-              initialProfile={initialProfile}
-              profileEditAvailable={apiAvailability.profileEdit}
-            />
-          )}
-        </div>
-      </main>
-
-      <CreateProjectModal open={createModalOpen} onClose={() => setCreateModalOpen(false)} />
-    </div>
+        )}
+      </div>
+    </DashboardContext.Provider>
   );
 }

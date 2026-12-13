@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Plus, RefreshCw, Search } from "lucide-react";
 import type { CategoryView } from "../category/categoryModel";
@@ -23,7 +24,7 @@ type ProjectCollectionSectionProps = {
   onSearchChange: (value: string) => void;
   onResetSearch: () => void;
   onCreateProject: () => void;
-  onOpenAllProjects?: () => void;
+  allProjectsHref?: string;
 };
 
 /**
@@ -42,7 +43,7 @@ export function ProjectCollectionSection({
   onSearchChange,
   onResetSearch,
   onCreateProject,
-  onOpenAllProjects,
+  allProjectsHref,
 }: ProjectCollectionSectionProps) {
   const router = useRouter();
   const isFreelancer = role === "freelancer";
@@ -219,15 +220,14 @@ export function ProjectCollectionSection({
               : DASHBOARD_COPY.activeProjectsClientSub}
           </p>
         </div>
-        {onOpenAllProjects && (
-          <button
-            type="button"
-            onClick={onOpenAllProjects}
-            className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#11786c] transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
+        {allProjectsHref && (
+          <Link
+            href={allProjectsHref}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#11786c] transition-colors hover:bg-white/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#158477]"
           >
             Proyek Saya
             <ChevronRight size={14} aria-hidden />
-          </button>
+          </Link>
         )}
       </div>
 

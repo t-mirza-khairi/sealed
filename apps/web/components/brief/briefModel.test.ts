@@ -7,6 +7,7 @@ import {
   briefBackLink,
   briefDeadlineChip,
   buildBriefsBoardUrl,
+  buildBriefsRoutePath,
   checkReferenceImageFile,
   parseBriefPage,
   briefPageNumbers,
@@ -340,7 +341,7 @@ test("loadBriefsBoard fetches the filtered page and returns the dashboard path",
   assert.deepEqual(result, {
     kind: "ok",
     page: { briefs: [], total: 25, page: 2, pageCount: 3 },
-    dashboardPath: "/dashboard?tab=briefs&page=2",
+    dashboardPath: "/briefs?category=illustration&city=Malang&page=2",
   });
 });
 
@@ -349,7 +350,12 @@ test("loadBriefsBoard drops the page param from the dashboard path on page 1", a
     { category: "all", city: "" },
     fakeFetch(200, { items: [], total: 0, page: 1, per_page: 12 }),
   );
-  assert.equal(result.kind === "ok" && result.dashboardPath, "/dashboard?tab=briefs");
+  assert.equal(result.kind === "ok" && result.dashboardPath, "/briefs");
+});
+
+test("buildBriefsRoutePath omits default category, empty city, and page 1", () => {
+  assert.equal(buildBriefsRoutePath({ category: "all", city: "  ", page: 1 }), "/briefs");
+  assert.equal(buildBriefsRoutePath({ category: "logo", city: "Malang", page: 3 }), "/briefs?category=logo&city=Malang&page=3");
 });
 
 test("loadBriefsBoard reports 401 as unauthenticated", async () => {
@@ -382,6 +388,6 @@ test("briefAuthorLine addresses the owner directly and names the Klien for other
 });
 
 test("briefBackLink names the dashboard tab each role actually sees", () => {
-  assert.deepEqual(briefBackLink("client"), { label: "Brief Saya", href: "/dashboard?tab=briefs" });
-  assert.deepEqual(briefBackLink("freelancer"), { label: "Papan Brief", href: "/dashboard?tab=briefs" });
+  assert.deepEqual(briefBackLink("client"), { label: "Brief Saya", href: "/briefs" });
+  assert.deepEqual(briefBackLink("freelancer"), { label: "Papan Brief", href: "/briefs" });
 });

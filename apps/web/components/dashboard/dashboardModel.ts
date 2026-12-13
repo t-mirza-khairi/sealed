@@ -548,9 +548,71 @@ export function pickFeaturedAiSuggestion(
 }
 
 export type ActionQueueTarget =
-  | { kind: "tab"; tab: "briefs" }
   | { kind: "link"; href: string }
   | { kind: "none" };
+
+const DASHBOARD_TAB_ROUTES: Record<NavTab, string> = {
+  overview: "/dashboard",
+  projects: "/projects",
+  briefs: "/briefs",
+  profile: "/profile",
+};
+
+const VALID_STATUS_FILTERS = new Set<DashboardStatusFilter>(["all", "action", "waiting", "done"]);
+
+export function dashboardRouteHref(tab: NavTab): string {
+  return DASHBOARD_TAB_ROUTES[tab];
+}
+
+export function resolveDashboardTabFromPathname(pathname: string): NavTab {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/projects") return "projects";
+  if (clean === "/briefs") return "briefs";
+  if (clean === "/profile") return "profile";
+  return "overview";
+}
+
+export function parsePositivePageParam(raw?: string | null): number {
+  return /^[1-9]\d{0,5}$/.test(raw ?? "") ? Number(raw) : 1;
+}
+
+export function resolveLegacyDashboardRedirect(searchParams: {
+  tab?: string;
+  page?: string;
+}): string | null {
+  const { tab, page } = searchParams;
+  if (!tab) return null;
+  if (tab === "projects") return "/projects";
+  if (tab === "briefs") {
+    const validPage = parsePositivePageParam(page);
+    return validPage > 1 ? `/briefs?page=${validPage}` : "/briefs";
+  }
+  if (tab === "profile") return "/profile";
+  return "/dashboard";
+}
+
+export function buildProjectsRouteHref(
+  basePath: "/dashboard" | "/projects",
+  opts: { filter: DashboardStatusFilter; query: string },
+): string {
+  const params = new URLSearchParams();
+  if (opts.filter !== "all") params.set("status", opts.filter);
+  const q = opts.query.trim();
+  if (q) params.set("q", q);
+  const qs = params.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
+}
+
+export function parseProjectFilterParams(params: {
+  status?: string | null;
+  q?: string | null;
+}): { filter: DashboardStatusFilter; query: string } {
+  const status = params.status ?? "";
+  const filter = VALID_STATUS_FILTERS.has(status as DashboardStatusFilter)
+    ? (status as DashboardStatusFilter)
+    : "all";
+  return { filter, query: params.q ?? "" };
+}
 
 /** Pastikan aksi Klien hanya menuju /p/{token} yang terisi agar tidak ada tombol mati (ADR-0004). */
 export function resolveActionQueueTarget(
@@ -558,7 +620,7 @@ export function resolveActionQueueTarget(
   role: Role,
 ): ActionQueueTarget {
   if (item.kind === "open_briefs") {
-    return { kind: "tab", tab: "briefs" };
+    return { kind: "link", href: "/briefs" };
   }
   if (role === "freelancer") {
     return typeof item.projectId === "number"
