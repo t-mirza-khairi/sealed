@@ -22,7 +22,7 @@ const HINT_TONE_CLASS = {
 } as const;
 
 const AMBER_BADGE =
-  "border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-[11px] font-medium text-pending-amber-text";
+  "border border-pending-amber-border bg-pending-amber-bg px-2 py-0.5 text-xs font-medium text-pending-amber-text";
 
 export function ProjectCard({ project, role, categories, variant }: ProjectCardProps) {
   const view = deriveProjectCardView(project, role);

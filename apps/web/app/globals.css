@@ -1090,6 +1090,8 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* Kata panjang tanpa spasi (email, URL) dipatahkan agar tidak keluar kartu. */
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;

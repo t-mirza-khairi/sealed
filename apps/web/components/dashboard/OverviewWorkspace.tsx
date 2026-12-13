@@ -289,7 +289,7 @@ export function OverviewWorkspace({
                   <Icon size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold leading-snug text-[#1d1d1f]">
+                  <span className="block break-words text-xs font-semibold leading-snug text-[#1d1d1f]">
                     {item.title}
                   </span>
                   <span className="mt-0.5 block text-xs leading-snug text-[#6e6e73]">

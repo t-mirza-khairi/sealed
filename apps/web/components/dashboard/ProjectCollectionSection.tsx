@@ -160,7 +160,7 @@ export function ProjectCollectionSection({
     <div
       className={
         isOverview
-          ? "mt-4 rounded-xl border border-dashed border-[#d2d2d7] bg-[#fbfbfd] p-8 text-center"
+          ? "px-4 py-8 text-center"
           : "rounded-2xl border border-dashed border-[#d2d2d7] bg-white p-10 text-center"
       }
     >
@@ -239,7 +239,7 @@ export function ProjectCollectionSection({
           <p className="text-xs font-semibold text-[#163b37]">
             {DASHBOARD_COPY.sealedFilesNoteTitle}
           </p>
-          <p className="mt-0.5 text-xs leading-relaxed text-[#536364]">
+          <p className="mt-0.5 text-xs leading-relaxed text-pretty text-[#536364]">
             {DASHBOARD_COPY.sealedFilesNoteBody}
           </p>
         </div>
