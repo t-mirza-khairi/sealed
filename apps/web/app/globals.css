@@ -482,15 +482,11 @@
 .contract-scope-groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .contract-scope-group {
-  border-radius: 12px;
-  border: 1px solid var(--contract-sheet-border, #d2d2d7);
-  background: #ffffff;
-  overflow: hidden;
+  border-top: 1px solid var(--contract-sheet-border, #d2d2d7);
 }
 
 .contract-scope-summary {
@@ -498,7 +494,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px 0;
   cursor: pointer;
   list-style: none;
   user-select: none;
@@ -512,8 +508,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid #f0f0f3;
+  padding: 0 0 16px;
 }
 
 .contract-scope-field {
@@ -554,8 +549,7 @@
 .project-spine-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
+  margin-top: 4px;
 }
 
 .project-spine-milestones {
@@ -585,7 +579,7 @@
 
 .project-spine-milestones-item {
   border-color: color-mix(in oklab, #e5e5ea 50%, #cdebe7);
-  background-color: color-mix(in oklab, #fbfbfd 50%, #f6fbfa);
+  background-color: #ffffff;
 }
 
 .project-spine-milestones-index {
@@ -596,7 +590,7 @@
 
 .project-spine-milestones-note {
   border-color: color-mix(in oklab, #e5e5ea 50%, #bce5df);
-  background-color: color-mix(in oklab, var(--page-bg) 50%, #edf8f6);
+  background-color: #ffffff;
   color: color-mix(in oklab, #6e6e73 50%, #0e6359);
 }
 
@@ -646,8 +640,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin-top: 16px;
-  padding: 16px;
+  padding: 16px 0 20px;
 }
 
 .contract-milestone-section {
@@ -657,7 +650,6 @@
 .contract-milestone-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin-top: 12px;
 }
 
@@ -666,7 +658,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 10px 0;
 }
 
 .contract-milestone-meta {

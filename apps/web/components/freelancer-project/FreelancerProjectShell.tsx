@@ -312,10 +312,10 @@ export function FreelancerProjectShell({
             <Logo className="text-base text-[#1d1d1f]" />
           </div>
           <div className="min-w-0 [grid-area:id] lg:text-center">
-            <h1 className="truncate text-base font-semibold text-[#1d1d1f]">
+            <h1 className="truncate text-xl font-semibold text-[#1d1d1f]">
               {project.name}
             </h1>
-            <p className="truncate text-xs text-[#6e6e73]">
+            <p className="truncate text-sm text-[#6e6e73]">
               {categoryLabel(categories, project.category)} · Klien:{" "}
               {project.client_name}
             </p>
@@ -343,7 +343,7 @@ export function FreelancerProjectShell({
         {errorBanner && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-xs text-[#991b1b]"
+            className="flex items-start gap-2.5 rounded-xl border border-[#b91c1c]/40 bg-[#fef2f2] px-4 py-3 text-sm text-[#991b1b]"
           >
             <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden />
             <p className="leading-relaxed font-medium">{errorBanner}</p>
@@ -354,7 +354,7 @@ export function FreelancerProjectShell({
           <div
             role="status"
             aria-live="polite"
-            className="flex items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-xs text-verified-green-text"
+            className="flex items-start gap-2.5 rounded-xl border border-verified-green-border/30 bg-verified-green-bg px-4 py-3 text-sm text-verified-green-text"
           >
             <Check size={16} className="mt-0.5 shrink-0" aria-hidden />
             <p className="leading-relaxed font-medium">{noticeBanner}</p>
@@ -368,10 +368,10 @@ export function FreelancerProjectShell({
                 aria-label="Link proyek untuk Klien"
                 className="project-spine-card rounded-2xl border border-[#e5e5ea] bg-white"
               >
-                    <p className="text-xs font-semibold text-[#1d1d1f]">
+                    <p className="text-sm font-semibold text-[#1d1d1f]">
                       Link proyek untuk Klien
                     </p>
-                    <p className="mt-1.5 truncate rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] px-2.5 py-1.5 font-mono text-[11px] text-[#48484d]">
+                    <p className="mt-1.5 truncate rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] px-2.5 py-1.5 font-mono text-xs text-[#48484d]">
                       {fullClientUrl}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -402,7 +402,7 @@ export function FreelancerProjectShell({
                         </Link>
                       )}
                     </div>
-                    <p className="mt-2.5 text-[11px] leading-relaxed text-[#6e6e73]">
+                    <p className="mt-2.5 text-balance text-sm leading-relaxed text-[#6e6e73]">
                       {contract.status === "draft"
                         ? "Token menjadi kunci akses Klien setelah Kontrak dikirim."
                         : "Klien dapat meninjau Kontrak, Milestone, dan Tagihan tanpa akun."}
@@ -418,11 +418,11 @@ export function FreelancerProjectShell({
                     <div>
                       <h2
                         id="freelancer-milestones-heading"
-                        className="project-spine-milestones-title text-sm font-semibold"
+                        className="project-spine-milestones-title text-lg font-semibold"
                       >
                         Milestone & Tagihan
                       </h2>
-                      <p className="project-spine-milestones-sub mt-0.5 text-xs">
+                      <p className="project-spine-milestones-sub mt-0.5 text-sm">
                         Sisa kuota:{" "}
                         <span className="project-spine-milestones-quota font-semibold tabular-nums">
                           {project.remaining_revision_quota ??
@@ -432,13 +432,13 @@ export function FreelancerProjectShell({
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${billingTone.badgeClass}`}
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${billingTone.badgeClass}`}
                     >
                       {STAGE_ACCENTS.billing.label} · {billingTone.statusLabel}
                     </span>
                   </div>
 
-                  <div className="project-spine-list">
+                  <div className="project-spine-list divide-y">
                     {milestonesToDisplay.map((ms, idx) => {
                       const msMeta =
                         MILESTONE_STATUS_LABEL[ms.status] ??
@@ -449,7 +449,7 @@ export function FreelancerProjectShell({
                       return (
                         <article
                           key={ms.id}
-                          className="project-spine-milestones-item rounded-xl border p-3.5"
+                          className="project-spine-milestones-item py-3.5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -461,13 +461,13 @@ export function FreelancerProjectShell({
                                   {ms.title}
                                 </h3>
                               </div>
-                              <p className="project-spine-milestones-sub mt-1 text-xs tabular-nums">
+                              <p className="project-spine-milestones-sub mt-1 text-sm tabular-nums">
                                 {ms.percent}% · {formatRupiah(shareAmount)}
                               </p>
                             </div>
 
                             <span
-                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${msMeta.toneClass}`}
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${msMeta.toneClass}`}
                             >
                               {msMeta.label}
                             </span>
@@ -478,7 +478,7 @@ export function FreelancerProjectShell({
                               {ms.invoices.map((inv) => (
                                 <span
                                   key={inv.id}
-                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
                                     inv.status === "paid"
                                       ? "bg-verified-green-bg text-verified-green-text"
                                       : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
@@ -495,7 +495,7 @@ export function FreelancerProjectShell({
                     })}
                   </div>
 
-                  <p className="project-spine-milestones-note mt-4 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed">
+                  <p className="project-spine-milestones-note mt-1 flex items-start gap-2 border-t pt-3.5 text-balance text-sm leading-relaxed">
                     <Lock
                       size={13}
                       className="project-spine-milestones-note-icon mt-0.5 shrink-0"
@@ -517,32 +517,32 @@ export function FreelancerProjectShell({
                       <div>
                         <h2
                           id="freelancer-contract-heading"
-                          className="contract-sheet-title text-sm font-bold tracking-tight text-[#1d1d1f]"
+                          className="contract-sheet-title text-lg font-bold tracking-tight text-[#1d1d1f]"
                         >
                           KONTRAK
                         </h2>
-                        <p className="contract-sheet-muted text-xs text-[#6e6e73]">
+                        <p className="contract-sheet-muted text-sm text-[#6e6e73]">
                           8 Butir Kesepakatan Awal
                         </p>
                       </div>
                     </div>
 
                     {viewMode.isLocked ? (
-                      <div className="-rotate-3 rounded border-2 border-dashed border-[#0051a8] px-2.5 py-1 text-[11px] font-bold tracking-widest text-[#0051a8]">
+                      <div className="-rotate-3 rounded border-2 border-dashed border-[#0051a8] px-2.5 py-1 text-xs font-bold tracking-widest text-[#0051a8]">
                         TERKUNCI
                       </div>
                     ) : (
-                      <span className="contract-sheet-badge rounded-full border px-2.5 py-0.5 text-[11px] font-medium">
+                      <span className="contract-sheet-badge rounded-full border px-2.5 py-0.5 text-xs font-medium">
                         8 Butir
                       </span>
                     )}
                   </div>
 
-                  <div className="contract-finance-strip contract-sheet-island rounded-xl border border-[#e5e5ea] bg-[#fbfbfd]">
+                  <div className="contract-finance-strip border-b border-[#e5e5ea]">
                     <div className="contract-finance-price border-b border-[#e5e5ea] pb-3">
                       <label
                         htmlFor="contract-price"
-                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                        className="contract-sheet-muted block text-xs font-medium text-[#6e6e73]"
                       >
                         Harga proyek (Rp)
                       </label>
@@ -567,7 +567,7 @@ export function FreelancerProjectShell({
                             className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-1.5 text-[1.375rem] leading-tight font-semibold tracking-tight tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
                           />
                           {fieldErrors.price && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                            <p className="mt-1 text-xs text-[#b91c1c]">
                               {fieldErrors.price}
                             </p>
                           )}
@@ -582,7 +582,7 @@ export function FreelancerProjectShell({
                     <div>
                       <label
                         htmlFor="contract-revision-quota"
-                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                        className="contract-sheet-muted block text-xs font-medium text-[#6e6e73]"
                       >
                         Kuota Putaran
                       </label>
@@ -612,7 +612,7 @@ export function FreelancerProjectShell({
                             className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-2 text-sm font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
                           />
                           {fieldErrors.revision_quota && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                            <p className="mt-1 text-xs text-[#b91c1c]">
                               {fieldErrors.revision_quota}
                             </p>
                           )}
@@ -627,7 +627,7 @@ export function FreelancerProjectShell({
                     <div>
                       <label
                         htmlFor="contract-extra-revision-price"
-                        className="contract-sheet-muted block text-[11px] font-medium text-[#6e6e73]"
+                        className="contract-sheet-muted block text-xs font-medium text-[#6e6e73]"
                       >
                         Putaran tambahan (Rp)
                       </label>
@@ -656,7 +656,7 @@ export function FreelancerProjectShell({
                             className="mt-1 w-full rounded-lg border border-[#d2d2d7] bg-white px-2.5 py-2 text-sm font-semibold tabular-nums text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-[#158477]"
                           />
                           {fieldErrors.extra_revision_price && (
-                            <p className="mt-1 text-[11px] text-[#b91c1c]">
+                            <p className="mt-1 text-xs text-[#b91c1c]">
                               {fieldErrors.extra_revision_price}
                             </p>
                           )}
@@ -672,17 +672,17 @@ export function FreelancerProjectShell({
                   <div className="contract-milestone-section">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <h3 className="contract-sheet-section-heading text-xs font-semibold text-[#1d1d1f]">
+                        <h3 className="contract-sheet-section-heading text-sm font-semibold text-[#1d1d1f]">
                           Rencana Milestone ({viewMode.isEditable ? form.milestones.length : contract.milestones.length})
                         </h3>
-                        <p className="contract-sheet-muted text-[11px] text-[#6e6e73]">
+                        <p className="contract-sheet-muted text-sm text-[#6e6e73]">
                           Milestone terakhir menjadi Milestone final.
                         </p>
                       </div>
 
                       {viewMode.isEditable && (
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
                             totalMilestonePercent === 100
                               ? "bg-verified-green-bg text-verified-green-text"
                               : "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
@@ -705,10 +705,10 @@ export function FreelancerProjectShell({
                           return (
                             <div
                               key={idx}
-                              className="contract-sheet-island rounded-xl border border-[#e5e5ea] bg-[#fbfbfd]"
+                              className="border-b border-[#e5e5ea] last:border-b-0"
                             >
                               <div className="contract-milestone-row">
-                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
+                                <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold tabular-nums text-[#1d1d1f] ring-1 ring-[#e5e5ea]">
                                   {idx + 1}
                                 </span>
                                 <input
@@ -754,7 +754,7 @@ export function FreelancerProjectShell({
                                 >
                                   <Trash2 size={13} aria-hidden />
                                 </button>
-                                <div className="contract-milestone-meta contract-sheet-muted text-[11px] text-[#6e6e73]">
+                                <div className="contract-milestone-meta contract-sheet-muted text-xs text-[#6e6e73]">
                                   <span>
                                     {idx === form.milestones.length - 1
                                       ? "Final"
@@ -766,7 +766,7 @@ export function FreelancerProjectShell({
                                 </div>
                               </div>
                               {itemErr && (
-                                <p className="px-3 pb-2 text-[11px] text-[#b91c1c]">
+                                <p className="px-3 pb-2 text-xs text-[#b91c1c]">
                                   {itemErr}
                                 </p>
                               )}
@@ -776,7 +776,7 @@ export function FreelancerProjectShell({
 
                         {(fieldErrors.milestonesCount ||
                           fieldErrors.milestonesTotal) && (
-                          <p className="text-[11px] font-medium text-[#b91c1c]">
+                          <p className="text-xs font-medium text-[#b91c1c]">
                             {fieldErrors.milestonesCount ??
                               fieldErrors.milestonesTotal}
                           </p>
@@ -797,7 +797,7 @@ export function FreelancerProjectShell({
                         {contract.milestones.map((ms, idx) => (
                           <li
                             key={`${ms.title}-${idx}`}
-                            className="contract-sheet-island flex items-center justify-between rounded-lg border border-[#f0f0f3] bg-[#fbfbfd] px-3 py-2 text-xs"
+                            className="flex items-center justify-between border-b border-[#e5e5ea] py-2.5 text-sm last:border-b-0"
                           >
                             <span className="font-medium text-[#1d1d1f]">
                               {idx + 1}. {ms.title}
@@ -816,10 +816,10 @@ export function FreelancerProjectShell({
 
                   <div className="contract-scope border-t border-[#e5e5ea]">
                     <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="contract-sheet-section-heading text-xs font-semibold tracking-wide text-[#48484d] uppercase">
+                      <h3 className="contract-sheet-section-heading text-sm font-semibold tracking-wide text-[#48484d] uppercase">
                         8 Butir Scope
                       </h3>
-                      <span className="contract-sheet-muted text-[11px]">
+                      <span className="contract-sheet-muted text-xs">
                         3 bagian dapat dilipat
                       </span>
                     </div>
@@ -831,10 +831,10 @@ export function FreelancerProjectShell({
                       ].map((group) => (
                         <details key={group.title} open className="contract-scope-group">
                           <summary className="contract-scope-summary">
-                            <span className="text-xs font-semibold text-[#1d1d1f]">
+                            <span className="text-sm font-semibold text-[#1d1d1f]">
                               {group.title}
                             </span>
-                            <span className="contract-sheet-muted font-mono text-[11px] tabular-nums">
+                            <span className="contract-sheet-muted font-mono text-xs tabular-nums">
                               Butir {group.range}
                             </span>
                           </summary>
@@ -850,12 +850,12 @@ export function FreelancerProjectShell({
                                     <div className="flex items-center justify-between gap-2">
                                       <label
                                         htmlFor={inputId}
-                                        className="text-xs font-semibold text-[#1d1d1f]"
+                                        className="text-sm font-semibold text-[#1d1d1f]"
                                       >
                                         {item.label}
                                       </label>
                                       <span
-                                        className={`contract-sheet-muted font-mono text-[10px] tabular-nums ${
+                                        className={`contract-sheet-muted font-mono text-xs tabular-nums ${
                                           charCount > MAX_SCOPE_CHARS
                                             ? "font-semibold text-[#b91c1c]"
                                             : "text-[#6e6e73]"
@@ -872,10 +872,10 @@ export function FreelancerProjectShell({
                                         updateScope(item.key, e.target.value)
                                       }
                                       aria-invalid={Boolean(err)}
-                                      className="contract-scope-field mt-1 min-h-8 w-full resize-none field-sizing-content rounded-lg border border-[#d8dce3] bg-[#fafbfc] px-2.5 py-1.5 text-xs leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                                      className="contract-scope-field mt-1 min-h-8 w-full resize-none field-sizing-content rounded-lg border border-[#d8dce3] bg-[#fafbfc] px-2.5 py-1.5 text-sm leading-relaxed text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
                                     />
                                     {err && (
-                                      <p className="mt-1 text-[11px] text-[#b91c1c]">
+                                      <p className="mt-1 text-xs text-[#b91c1c]">
                                         {err}
                                       </p>
                                     )}
@@ -884,7 +884,7 @@ export function FreelancerProjectShell({
                               })}
                             </div>
                           ) : (
-                            <dl className="contract-scope-body divide-y divide-[#f0f0f3] text-xs">
+                            <dl className="contract-scope-body divide-y divide-[#f0f0f3] text-sm">
                               {group.items.map((item) => (
                                 <div key={item.key} className="pt-2 first:pt-0">
                                   <dt className="font-semibold text-[#1d1d1f]">
@@ -904,7 +904,7 @@ export function FreelancerProjectShell({
 
                   <div className="contract-sheet-footer sticky bottom-0 z-[1] -mx-6 -mb-6 mt-5 rounded-b-2xl border-t border-[#e5e5ea] bg-white/95 px-6 py-4 backdrop-blur-md">
                     {viewMode.isLocked && (
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#0051a8]/20 bg-[#eef4fc] p-3.5 text-sm">
                         <div>
                           <p className="font-semibold text-[#0051a8]">
                             Disetujui oleh {contract.approved_name ?? project.client_name}
@@ -925,7 +925,7 @@ export function FreelancerProjectShell({
 
                     {viewMode.canWithdraw && (
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="contract-sheet-muted text-xs leading-relaxed text-[#6e6e73]">
+                        <p className="contract-sheet-muted text-sm leading-relaxed text-[#6e6e73]">
                           Kontrak sedang ditinjau Klien dan tampil hanya-baca. Tarik
                           kembali ke draft bila perlu diubah sebelum Klien setuju.
                         </p>
