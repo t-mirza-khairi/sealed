@@ -247,7 +247,7 @@ export function BriefDetailWorkspace({
         setDeleteError(extractApiErrorMessage(body, "Gagal menghapus Brief."));
         return;
       }
-      router.push("/dashboard?tab=briefs");
+      router.push("/briefs");
       router.refresh();
     } catch {
       setDeleteError("Gagal terhubung ke server API.");

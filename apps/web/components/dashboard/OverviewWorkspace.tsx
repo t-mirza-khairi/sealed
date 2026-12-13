@@ -40,7 +40,6 @@ type OverviewWorkspaceProps = {
   referenceDateIso: string;
   projectsSlot: ReactNode;
   onSelectFilter: (filter: DashboardStatusFilter) => void;
-  onOpenBriefs: () => void;
   onCreateProject: () => void;
 };
 
@@ -127,7 +126,6 @@ export function OverviewWorkspace({
   referenceDateIso,
   projectsSlot,
   onSelectFilter,
-  onOpenBriefs,
   onCreateProject,
 }: OverviewWorkspaceProps) {
   const isFreelancer = user.role === "freelancer";
@@ -314,19 +312,6 @@ export function OverviewWorkspace({
                 <Link key={item.key} href={target.href} className={`${rowClass} hover:bg-[#f5f5f7]`}>
                   {content}
                 </Link>
-              );
-            }
-
-            if (target.kind === "tab") {
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={onOpenBriefs}
-                  className={`cursor-pointer ${rowClass} hover:bg-[#f5f5f7]`}
-                >
-                  {content}
-                </button>
               );
             }
 

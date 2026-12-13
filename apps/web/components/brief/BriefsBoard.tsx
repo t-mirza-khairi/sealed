@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, Camera, ChevronRight, Clock, FileText, Palette, PenTool, Plus } from "lucide-react";
-import { CreateBriefModal } from "./CreateBriefModal";
+import { useDashboardContext } from "@/components/dashboard/DashboardShell";
 import {
   briefDeadlineChip,
   briefPageNumbers,
@@ -21,45 +21,47 @@ import { CategoryCombobox } from "../category/CategoryCombobox";
 type BriefsBoardProps = {
   role: Role;
   initialBriefPage: BriefPage;
+  initialCategory?: Category | "all";
+  initialCity?: string;
   briefsListAvailable: boolean;
-  /** Board tetap ter-mount saat tab lain aktif agar filter, halaman, dan modal tidak hilang. */
-  active: boolean;
-  /** Naikkan angka untuk membuka modal Posting Brief dari tombol CTA shell. */
-  openModalSignal: number;
-  /** Total Brief terbaru untuk badge nav dan antrean aksi di shell. */
-  onTotalChange: (total: number) => void;
-  onBriefCreated: () => void;
-  onCreateProject: () => void;
 };
 
-/** Papan Brief di `/dashboard?tab=briefs`: filter, paginasi, sinkron URL, banner, dan modal Posting Brief. */
+/** Papan Brief di `/briefs`: filter, paginasi, sinkron URL, banner, dan aksi Posting Brief. */
 export function BriefsBoard({
   role,
   initialBriefPage,
+  initialCategory = "all",
+  initialCity = "",
   briefsListAvailable,
-  active,
-  openModalSignal,
-  onTotalChange,
-  onBriefCreated,
-  onCreateProject,
 }: BriefsBoardProps) {
   const router = useRouter();
+  const {
+    setBriefTotal,
+    openCreateModal,
+    openBriefModal,
+    briefBanner,
+    clearBriefBanner,
+    briefRefreshNonce,
+  } = useDashboardContext();
   const isFreelancer = role === "freelancer";
   const [categories] = useCategories();
-  const [modalOpen, setModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (openModalSignal > 0 && !isFreelancer) {
-      setModalOpen(true);
-    }
-  }, [openModalSignal, isFreelancer]);
   const [briefPage, setBriefPage] = useState<BriefPage>(initialBriefPage);
   const briefs = briefPage.briefs;
-  const [briefCategory, setBriefCategory] = useState<Category | "all">("all");
-  const [briefCity, setBriefCity] = useState("");
+  const [briefCategory, setBriefCategory] = useState<Category | "all">(initialCategory);
+  const [briefCity, setBriefCity] = useState(initialCity);
   const [loadingBriefs, setLoadingBriefs] = useState(false);
   const [briefFilterError, setBriefFilterError] = useState<string | null>(null);
-  const [briefBanner, setBriefBanner] = useState<string | null>(null);
+  const handledRefreshNonceRef = useRef(briefRefreshNonce);
+
+  useEffect(() => {
+    setBriefPage(initialBriefPage);
+    setBriefTotal(initialBriefPage.total);
+  }, [initialBriefPage, setBriefTotal]);
+
+  useEffect(() => {
+    setBriefCategory(initialCategory);
+    setBriefCity(initialCity);
+  }, [initialCategory, initialCity]);
 
   const refreshBriefsBoard = useCallback(
     async (nextCategory: Category | "all", nextCity: string, page = 1) => {
@@ -77,21 +79,27 @@ export function BriefsBoard({
         return;
       }
       setBriefPage(result.page);
-      onTotalChange(result.page.total);
+      setBriefTotal(result.page.total);
       // replaceState (terintegrasi dengan router Next) agar URL berubah tanpa render ulang server.
       window.history.replaceState(null, "", result.dashboardPath);
     },
-    [briefsListAvailable, router, onTotalChange],
+    [briefsListAvailable, router, setBriefTotal],
   );
+
+  useEffect(() => {
+    if (briefRefreshNonce === handledRefreshNonceRef.current) return;
+    handledRefreshNonceRef.current = briefRefreshNonce;
+    setBriefCategory("all");
+    setBriefCity("");
+    void refreshBriefsBoard("all", "");
+  }, [briefRefreshNonce, refreshBriefsBoard]);
 
   const goToBriefPage = (page: number) =>
     void refreshBriefsBoard(briefCategory, briefCity, page);
   const hasBriefFilter = briefCategory !== "all" || briefCity.trim().length > 0;
 
   return (
-    <>
-      {active && (
-      <section className="space-y-4">
+    <section className="space-y-4">
             {briefBanner && (
               <div
                 role="status"
@@ -100,7 +108,7 @@ export function BriefsBoard({
                 <span>{briefBanner}</span>
                 <button
                   type="button"
-                  onClick={() => setBriefBanner(null)}
+                  onClick={clearBriefBanner}
                   className="cursor-pointer underline hover:no-underline"
                 >
                   Tutup
@@ -180,7 +188,7 @@ export function BriefsBoard({
                   {!isFreelancer && (
                     <button
                       type="button"
-                      onClick={() => setModalOpen(true)}
+                      onClick={openBriefModal}
                       className="dashboard-ctrl inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#158477] px-4 text-xs font-semibold text-white hover:bg-[#11786c]"
                     >
                       <Plus size={15} aria-hidden />
@@ -313,7 +321,7 @@ export function BriefsBoard({
                 ) : isFreelancer ? (
                   <button
                     type="button"
-                    onClick={onCreateProject}
+                    onClick={openCreateModal}
                     className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                   >
                     <Plus size={16} aria-hidden />
@@ -323,7 +331,7 @@ export function BriefsBoard({
                   briefsListAvailable && (
                     <button
                       type="button"
-                      onClick={() => setModalOpen(true)}
+                      onClick={openBriefModal}
                       className="mt-4 inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-[#158477] px-5 text-sm font-medium text-white hover:bg-[#11786c]"
                     >
                       <Plus size={16} aria-hidden />
@@ -333,23 +341,7 @@ export function BriefsBoard({
                 )}
               </div>
             )}
-          </section>
-      )}
-
-      {!isFreelancer && (
-        <CreateBriefModal
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-          onCreated={(item) => {
-            setBriefCategory("all");
-            setBriefCity("");
-            void refreshBriefsBoard("all", "");
-            setBriefBanner(`Brief "${item.title}" berhasil diposting ke Papan Brief.`);
-            onBriefCreated();
-          }}
-        />
-      )}
-    </>
+    </section>
   );
 }
 

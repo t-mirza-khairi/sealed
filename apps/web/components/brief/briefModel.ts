@@ -425,7 +425,17 @@ export type LoadBriefsBoardResult =
   | { kind: "unauthenticated" }
   | { kind: "error"; message: string };
 
-/** Memuat satu halaman Papan Brief beserta path `/dashboard` yang mencerminkan halamannya. */
+export function buildBriefsRoutePath(filters: BriefsBoardFilters): string {
+  const params = new URLSearchParams();
+  if (filters.category !== "all") params.set("category", filters.category);
+  const city = filters.city.trim();
+  if (city.length > 0) params.set("city", city);
+  if (filters.page && filters.page > 1) params.set("page", String(filters.page));
+  const qs = params.toString();
+  return qs.length > 0 ? `/briefs?${qs}` : "/briefs";
+}
+
+/** Memuat satu halaman Papan Brief beserta path `/briefs` yang mencerminkan filter dan halamannya. */
 export async function loadBriefsBoard(
   filters: BriefsBoardFilters,
   fetchFn: FetchLike = fetch,
@@ -438,8 +448,11 @@ export async function loadBriefsBoard(
     if (!page) {
       return { kind: "error", message: extractApiErrorMessage(body, "Gagal memuat Papan Brief.") };
     }
-    const dashboardPath =
-      page.page > 1 ? `/dashboard?tab=briefs&page=${page.page}` : "/dashboard?tab=briefs";
+    const dashboardPath = buildBriefsRoutePath({
+      category: filters.category,
+      city: filters.city,
+      page: page.page,
+    });
     return { kind: "ok", page, dashboardPath };
   } catch {
     return { kind: "error", message: "Gagal terhubung ke server API." };
@@ -577,7 +590,7 @@ export function briefAuthorLine(isOwner: boolean, clientName: string, createdAtI
   return `${who} · ${date}`;
 }
 
-/** Tombol kembali dari detail Brief memakai nama tab yang dilihat Peran itu di dashboard. */
+/** Tombol kembali dari detail Brief memakai nama bagian yang dilihat Peran itu di dashboard. */
 export function briefBackLink(role: "client" | "freelancer"): { label: string; href: string } {
-  return { label: role === "client" ? "Brief Saya" : "Papan Brief", href: "/dashboard?tab=briefs" };
+  return { label: role === "client" ? "Brief Saya" : "Papan Brief", href: "/briefs" };
 }

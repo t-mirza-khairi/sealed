@@ -88,7 +88,7 @@ export default async function BriefDetailPage({
               Muat ulang
             </a>
             <Link
-              href="/dashboard?tab=briefs"
+              href="/briefs"
               className="inline-flex h-11 items-center rounded-lg border border-[#d2d2d7] bg-white px-4 text-xs font-medium text-[#1d1d1f] hover:bg-[#f5f5f7]"
             >
               Kembali ke Papan Brief
