@@ -147,7 +147,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
               value={projectName}
               onChange={(e) => setProjectName(e.target.value)}
               placeholder="Contoh: Logo Kopi Senja"
-              className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+              className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
             />
             {fieldErrors.name && (
               <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.name}</p>
@@ -165,7 +165,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 value={selectedProjectCategory}
                 onChange={setProjectCategory}
                 invalid={!!fieldErrors.category}
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
               />
               {fieldErrors.category && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.category}</p>
@@ -210,7 +210,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder="Sari · Warung Mbak Sari"
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
               />
               {fieldErrors.client_name && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.client_name}</p>
@@ -229,7 +229,7 @@ export function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                 value={clientWhatsapp}
                 onChange={(e) => setClientWhatsapp(e.target.value)}
                 placeholder="081234567890"
-                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
+                className="mt-1 h-11 w-full rounded-lg border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-sm text-[#1d1d1f] placeholder:text-[#6e6e73] focus:bg-white focus-visible:outline-2 focus-visible:outline-[#158477]"
               />
               {fieldErrors.client_whatsapp && (
                 <p className="mt-1 text-xs text-[#b91c1c]">{fieldErrors.client_whatsapp}</p>

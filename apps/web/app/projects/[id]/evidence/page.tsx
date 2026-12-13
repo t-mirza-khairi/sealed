@@ -106,7 +106,7 @@ export default async function FreelancerEvidencePage({
             </Link>
             <Logo className="text-base text-[#1d1d1f]" />
           </div>
-          <span className="rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-[#3a3a3f] uppercase">
+          <span className="rounded-[4px] border border-[#d2d2d7] bg-[#f5f5f7] px-2 py-0.5 font-mono text-xs font-semibold tracking-[0.06em] text-[#3a3a3f] uppercase">
             Freelancer
           </span>
         </div>

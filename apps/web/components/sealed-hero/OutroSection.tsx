@@ -95,7 +95,7 @@ export default function OutroSection({
           {HERO_COPY.outroTitle}
         </motion.h2>
 
-        <p className="mx-auto mt-3 max-w-[46ch] text-pretty text-sm leading-relaxed text-[var(--hero-ink-secondary)] md:text-base">
+        <p className="mx-auto mt-3 max-w-[46ch] text-balance text-sm leading-relaxed text-[var(--hero-ink-secondary)] md:text-base">
           <span className="sr-only select-none">{HERO_COPY.outroBody}</span>
           <span aria-hidden="true">
             {OUTRO_BODY_LINES.map((line) => (

@@ -203,7 +203,7 @@ function Stage({
             >
               {HERO_COPY.title}
             </h1>
-            <p className="max-w-[36ch] text-pretty text-[0.9375rem] leading-[1.62] text-[var(--hero-ink-secondary)]">
+            <p className="max-w-[36ch] text-balance text-[0.9375rem] leading-[1.62] text-[var(--hero-ink-secondary)]">
               {HERO_COPY.desktopSubtitle}
             </p>
           </div>
@@ -218,7 +218,7 @@ function Stage({
           </div>
 
           <div className="flex flex-col gap-3 border-t border-[rgba(206,198,186,0.72)] pt-[18px]">
-            <p className="text-pretty text-[0.76rem] leading-normal text-[var(--hero-ink-muted)]">
+            <p className="text-balance text-[0.76rem] leading-normal text-[var(--hero-ink-muted)]">
               {HERO_COPY.clientNoteShort}
             </p>
             <p className="inline-flex items-center gap-2 text-[0.78rem] font-semibold text-[var(--hero-ai-ink)]">
@@ -244,10 +244,10 @@ function Stage({
         <h1 className="mt-3 text-balance text-[1.65rem] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--hero-ink)]">
           {HERO_COPY.title}
         </h1>
-        <p className="mt-2 max-w-[42ch] text-pretty text-xs leading-relaxed text-[var(--hero-ink-secondary)]">
+        <p className="mt-2 max-w-[42ch] text-balance text-xs leading-relaxed text-[var(--hero-ink-secondary)]">
           {HERO_COPY.mobileSubtitle}
         </p>
-        <p className="mt-1.5 text-pretty text-xs text-[var(--hero-ink-muted)]">{HERO_COPY.clientNoteShort}</p>
+        <p className="mt-1.5 text-balance text-xs text-[var(--hero-ink-muted)]">{HERO_COPY.clientNoteShort}</p>
         <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--hero-cta-bg-active)]">
           {HERO_COPY.mobileScrollHint} <ArrowDown size={13} aria-hidden />
         </p>

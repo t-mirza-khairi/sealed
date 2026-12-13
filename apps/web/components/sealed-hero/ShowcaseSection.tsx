@@ -130,7 +130,7 @@ export default function ShowcaseSection({
 
           <motion.p
             variants={ITEM_VARIANTS}
-            className="mt-5 max-w-[44ch] text-pretty text-[0.9375rem] leading-[1.68] text-[#5c5c61]"
+            className="mt-5 max-w-[44ch] text-balance text-[0.9375rem] leading-[1.68] text-[#5c5c61]"
           >
             {SHOWCASE_COPY.description}
           </motion.p>
