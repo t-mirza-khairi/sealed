@@ -17,7 +17,7 @@ import { useCategories } from "@/components/category/useCategories";
 import { CategoryCombobox } from "@/components/category/CategoryCombobox";
 
 const inputClass =
-  "mt-1 block h-11 w-full rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]";
+  "mt-1 block h-11 w-full rounded-lg border border-[#d2d2d7] bg-white px-3 text-sm text-[#1d1d1f] placeholder:text-[#6e6e73] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#158477]";
 
 async function readError(res: Response | null, fallback: string) {
   if (!res) return "Server API tidak terjangkau.";
@@ -220,7 +220,7 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
               }}
             />
           </label>
-          <form onSubmit={addLink} className="flex min-w-0 flex-1 gap-2">
+          <form onSubmit={addLink} className="flex flex-1 basis-64 gap-2">
             <label htmlFor="portfolio-link" className="sr-only">
               Link portofolio
             </label>
@@ -230,7 +230,7 @@ export function FreelancerProfileEditor({ initialProfile }: { initialProfile: Fr
               placeholder="https://www.behance.net/namamu"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              className={`${inputClass} mt-0`}
+              className={inputClass.replace("mt-1 ", "")}
             />
             <button
               type="submit"

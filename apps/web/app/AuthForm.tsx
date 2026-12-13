@@ -227,7 +227,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
                       className={`${styles.authSubtitle} ${!isRegister ? styles.swapItemActive : styles.swapItemHiddenLeft}`}
                       aria-hidden={isRegister}
                     >
-                      Masuk untuk memantau Kontrak, Milestone, dan Tagihan proyekmu.
+                      Masuk untuk memantau Kontrak, Milestone, dan Tagihan{"\u00a0"}proyekmu.
                     </p>
                     <p
                       className={`${styles.authSubtitle} ${isRegister ? styles.swapItemActive : styles.swapItemHiddenRight}`}

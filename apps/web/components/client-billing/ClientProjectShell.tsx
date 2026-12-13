@@ -450,19 +450,19 @@ export function ClientProjectShell({
 
                 {/* Ringkasan Harga, Kuota Putaran, Putaran Tambahan */}
                 <div className="grid gap-3 sm:grid-cols-3 lg:col-start-2 lg:grid-cols-1 lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-[#e5e5ea] lg:bg-[#f6f9fe]">
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Kontrak</p>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-[#0051a8] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.price)}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Kuota Putaran</p>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-[#11786c] lg:mt-0 lg:text-[15px]">
                       {project.contract.revision_quota} Putaran
                     </p>
                   </div>
-                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:px-4 lg:py-3 lg:last:border-b-0">
+                  <div className="rounded-xl border border-[#e5e5ea] bg-[#f6f9fe] p-4 lg:flex lg:items-baseline lg:justify-between lg:gap-3 lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent lg:px-4 lg:py-3 lg:last:border-b-0">
                     <p className="text-xs text-[#6e6e73]">Harga Putaran tambahan</p>
                     <p className="mt-1 text-lg font-semibold tabular-nums text-[#1d1d1f] lg:mt-0 lg:text-[15px]">
                       {formatRupiah(project.contract.extra_revision_price)}
@@ -476,11 +476,11 @@ export function ClientProjectShell({
                     <span className="font-semibold text-[#1d1d1f]">Rencana Milestone</span>
                     <span className="font-mono tabular-nums">Total 100%</span>
                   </div>
-                  <ol className="mt-3 space-y-2">
+                  <ol className="mt-2 divide-y divide-[#e5e5ea]">
                     {project.contract.milestones.map((plan, idx) => (
                       <li
                         key={`${plan.title}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e5e5ea] bg-white px-3 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
                       >
                         <span className="font-medium text-[#1d1d1f]">
                           {idx + 1}. {plan.title}
@@ -618,13 +618,13 @@ export function ClientProjectShell({
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <dl className="flex divide-x divide-[#e5e5ea] rounded-xl border border-[#e5e5ea] bg-white text-center">
+                  <dl className="flex divide-x divide-[#e5e5ea] text-center">
                     <div className="px-4 py-2">
-                      <dt className="text-[11px] text-[#6e6e73]">Berkas</dt>
+                      <dt className="text-xs text-[#6e6e73]">Berkas</dt>
                       <dd className="text-base font-semibold tabular-nums text-[#1d1d1f]">{selectedMilestone.files.length}</dd>
                     </div>
                     <div className="px-4 py-2">
-                      <dt className="text-[11px] text-[#6e6e73]">Sisa Putaran</dt>
+                      <dt className="text-xs text-[#6e6e73]">Sisa Putaran</dt>
                       <dd className="text-base font-semibold tabular-nums text-stage-preview-accent">
                         {project.remaining_revision_quota}/{project.contract.revision_quota}
                       </dd>

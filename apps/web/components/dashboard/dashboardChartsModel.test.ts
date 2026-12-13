@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeProjectToItem, summarizeDashboard } from "./dashboardModel.ts";
 import {
+  buildClientPaymentBars,
+  buildClientStatusDonutSlices,
   buildMonthlyRevenueSeries,
   buildStatusDonutSlices,
   computeCountUpValue,
@@ -279,4 +281,43 @@ test("computeCountUpValue animates monotonically from 0 to exact target", () => 
   assert.equal(computeCountUpValue(2_000_000, 1), 2_000_000);
   assert.equal(computeCountUpValue(2_000_000, 1.5), 2_000_000);
   assert.equal(computeCountUpValue(0, 0.5), 0);
+});
+
+test("buildClientStatusDonutSlices groups projects by what the Klien must do", () => {
+  const base = normalizeProjectToItem(makeProjectWithPayments());
+  const projects = [
+    { ...base, id: 1, isUnlocked: true, needsClientAction: false },
+    { ...base, id: 2, isUnlocked: false, needsClientAction: true },
+    { ...base, id: 3, isUnlocked: false, needsClientAction: false, contractStatus: "draft" as const },
+    { ...base, id: 4, isUnlocked: false, needsClientAction: false, contractStatus: "approved" as const },
+    { ...base, id: 5, isUnlocked: false, needsClientAction: false, contractStatus: "approved" as const },
+  ];
+  const donut = buildClientStatusDonutSlices(projects);
+  const counts = Object.fromEntries(donut.slices.map((s) => [s.label, s.count]));
+  assert.equal(donut.total, 5);
+  assert.deepEqual(counts, {
+    "Perlu tindakanmu": 1,
+    "Kontrak disiapkan": 1,
+    "Dikerjakan Freelancer": 2,
+    "Selesai & Lunas": 1,
+  });
+  assert.equal(buildClientStatusDonutSlices([]).total, 0);
+});
+
+test("buildClientPaymentBars splits paid, unpaid, unbilled and puts unpaid first", () => {
+  const base = normalizeProjectToItem(makeProjectWithPayments());
+  const bars = buildClientPaymentBars([
+    { ...base, id: 1, name: "Lunas", price: 1_000_000, paidAmount: 1_000_000, unpaidAmount: 0 },
+    { ...base, id: 2, name: "Ada Tagihan", price: 2_000_000, paidAmount: 500_000, unpaidAmount: 500_000 },
+    // Tagihan Paket Revisi melebihi harga Kontrak.
+    { ...base, id: 3, name: "Lebih", price: 1_000_000, paidAmount: 1_000_000, unpaidAmount: 200_000 },
+  ]);
+  assert.deepEqual(bars.map((b) => b.name), ["Ada Tagihan", "Lebih", "Lunas"]);
+  assert.deepEqual(
+    { total: bars[0].total, unbilled: bars[0].unbilled, paidPercent: bars[0].paidPercent },
+    { total: 2_000_000, unbilled: 1_000_000, paidPercent: 25 },
+  );
+  assert.equal(bars[1].total, 1_200_000);
+  assert.equal(bars[1].unbilled, 0);
+  assert.equal(buildClientPaymentBars([base, base, base, base, base, base]).length, 5);
 });

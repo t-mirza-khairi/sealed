@@ -44,6 +44,53 @@ type OverviewWorkspaceProps = {
   onCreateProject: () => void;
 };
 
+type KpiCard = {
+  label: string;
+  value: ReactNode;
+  meta: string;
+  metaClass?: string;
+  barPercent?: number;
+};
+
+/** KPI Klien: yang perlu dibayar dan disetujui, bukan pendapatan. */
+function deriveClientKpis(
+  projects: DashboardProjectItem[],
+  metrics: ReturnType<typeof summarizeDashboard>,
+  paidBarPercent: number,
+  unpaidMetaClass: string,
+): KpiCard[] {
+  const unpaidInvoiceCount = projects.reduce((sum, p) => sum + p.unpaidInvoiceCount, 0);
+  const submittedMilestones = projects.filter((p) => p.activeMilestoneStatus === "submitted").length;
+  const remainingRevisions = Math.max(0, metrics.totalRevisionQuota - metrics.usedRevisions);
+  return [
+    {
+      label: "Tagihan Belum Dibayar",
+      value: <AnimatedRupiah value={metrics.unpaidTotal} />,
+      meta:
+        unpaidInvoiceCount > 0
+          ? `${unpaidInvoiceCount} Tagihan menunggu Pembayaranmu`
+          : "Tidak ada Tagihan terbuka",
+      metaClass: unpaidMetaClass,
+    },
+    {
+      label: "Perlu Persetujuanmu",
+      value: `${metrics.sentCount + submittedMilestones}`,
+      meta: `${metrics.sentCount} Kontrak · ${submittedMilestones} Milestone`,
+    },
+    {
+      label: "Sudah Dibayar",
+      value: formatRupiah(metrics.paidTotal),
+      meta: `${metrics.paidInvoicesCount} Tagihan lunas`,
+      barPercent: paidBarPercent,
+    },
+    {
+      label: "File Asli Terbuka",
+      value: `${metrics.unlockedCount} / ${metrics.projectCount}`,
+      meta: `Sisa Putaran ${remainingRevisions}`,
+    },
+  ];
+}
+
 function actionItemAppearance(kind: ActionQueueItem["kind"]): {
   icon: typeof ShieldAlert;
   wrapClass: string;
@@ -88,6 +135,37 @@ export function OverviewWorkspace({
   const billingSummary = deriveOverviewBillingSummary(metrics);
   const actionItems = deriveActionQueue(projects, briefTotal, user.role);
   const aiFeaturedProject = pickFeaturedAiSuggestion(projects, user.role);
+
+  const unpaidMetaClass = metrics.unpaidTotal > 0 ? "font-medium text-[#92400e]" : "font-medium text-[#27500a]";
+  const kpis: KpiCard[] = isFreelancer
+    ? [
+        {
+          label: DASHBOARD_COPY.billingHeading,
+          value: formatPercentId(metrics.paidPercent),
+          meta: billingSummary.tone.statusLabel,
+          barPercent: billingSummary.clampedPercent,
+        },
+        {
+          label: "Total Kontrak",
+          value: <AnimatedRupiah value={metrics.totalContractValue} />,
+          meta: `${metrics.projectCount} proyek terdaftar`,
+        },
+        {
+          label: "Tagihan Lunas",
+          value: formatRupiah(metrics.paidTotal),
+          meta:
+            metrics.unpaidTotal > 0
+              ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
+              : `${metrics.paidInvoicesCount} Tagihan lunas`,
+          metaClass: unpaidMetaClass,
+        },
+        {
+          label: "File Asli Terbuka",
+          value: `${metrics.unlockedCount} / ${metrics.projectCount}`,
+          meta: `Putaran ${metrics.usedRevisions}/${metrics.totalRevisionQuota}`,
+        },
+      ]
+    : deriveClientKpis(projects, metrics, billingSummary.clampedPercent, unpaidMetaClass);
 
   const aiCard =
     isFreelancer && aiFeaturedProject?.aiSuggestion ? (
@@ -146,13 +224,13 @@ export function OverviewWorkspace({
           </span>
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-[10px] border border-[#ececf0] bg-[#fbfbfd] px-3 py-[11px]">
+        <div className="flex flex-col gap-1.5">
           <p className="text-[12.5px] font-semibold text-[#1d1d1f]">
             {isFreelancer
               ? "Belum ada saran yang perlu ditinjau"
               : "Persetujuan langsung tanpa login"}
           </p>
-          <p className="text-xs leading-relaxed text-[#6e6e73]">
+          <p className="text-xs leading-relaxed text-pretty text-[#6e6e73]">
             {isFreelancer
               ? "Paket Revisi dari Klien otomatis diberi saran label dan usulan harga — tidak pernah dikirim sebelum kamu konfirmasi."
               : "Kontrak, Milestone, Paket Revisi, dan Tagihan QRIS dibuka lewat tautan proyek dari Freelancer."}
@@ -211,7 +289,7 @@ export function OverviewWorkspace({
                   <Icon size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold leading-snug text-[#1d1d1f]">
+                  <span className="block break-words text-xs font-semibold leading-snug text-[#1d1d1f]">
                     {item.title}
                   </span>
                   <span className="mt-0.5 block text-xs leading-snug text-[#6e6e73]">
@@ -275,70 +353,35 @@ export function OverviewWorkspace({
             aria-label="Ringkasan angka utama"
             className="dashboard-kpi-strip grid grid-cols-2 gap-[11px] lg:grid-cols-4"
           >
-            <div className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-              <span className="dashboard-kpi-label font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                {DASHBOARD_COPY.billingHeading}
-              </span>
-              <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                {formatPercentId(metrics.paidPercent)}
-              </p>
-              <div className="space-y-1.5">
-                <div
-                  className="dashboard-kpi-bar-track h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
-                  aria-hidden
-                >
-                  <div
-                    className="dashboard-kpi-bar-fill h-full bg-[#158477] transition-all motion-reduce:transition-none"
-                    style={{ width: `${billingSummary.clampedPercent}%` }}
-                  />
-                </div>
-                <p className="dashboard-kpi-meta text-[11.5px] text-[#6e6e73]">
-                  {billingSummary.tone.statusLabel}
-                </p>
-              </div>
-            </div>
-
-            <div className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-              <span className="dashboard-kpi-label font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                Total Kontrak
-              </span>
-              <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                <AnimatedRupiah value={metrics.totalContractValue} />
-              </p>
-              <p className="dashboard-kpi-meta text-[11.5px] text-[#6e6e73]">
-                {metrics.projectCount} proyek terdaftar
-              </p>
-            </div>
-
-            <div className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-              <span className="dashboard-kpi-label font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                Tagihan Lunas
-              </span>
-              <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                {formatRupiah(metrics.paidTotal)}
-              </p>
-              <p
-                className={`dashboard-kpi-delta text-[11.5px] font-medium ${
-                  metrics.unpaidTotal > 0 ? "text-[#92400e]" : "text-[#27500a]"
-                }`}
+            {kpis.map((kpi) => (
+              <div
+                key={kpi.label}
+                className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]"
               >
-                {metrics.unpaidTotal > 0
-                  ? `${formatRupiah(metrics.unpaidTotal)} belum lunas`
-                  : `${metrics.paidInvoicesCount} Tagihan lunas`}
-              </p>
-            </div>
-
-            <div className="dashboard-kpi-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#e5e5ea] bg-white px-[14px] py-[13px]">
-              <span className="dashboard-kpi-label font-mono text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                File Asli Terbuka
-              </span>
-              <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
-                {metrics.unlockedCount} / {metrics.projectCount}
-              </p>
-              <p className="dashboard-kpi-meta text-[11.5px] text-[#6e6e73]">
-                Putaran {metrics.usedRevisions}/{metrics.totalRevisionQuota}
-              </p>
-            </div>
+                <span className="dashboard-kpi-label font-mono text-[11px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                  {kpi.label}
+                </span>
+                <p className="dashboard-kpi-value text-2xl font-bold leading-[1.1] tracking-[-0.03em] tabular-nums text-[#1d1d1f]">
+                  {kpi.value}
+                </p>
+                <div className="space-y-1.5">
+                  {kpi.barPercent !== undefined && (
+                    <div
+                      className="dashboard-kpi-bar-track h-[3px] w-full overflow-hidden rounded-[2px] bg-[#ececf0]"
+                      aria-hidden
+                    >
+                      <div
+                        className="dashboard-kpi-bar-fill h-full bg-[#158477] transition-all motion-reduce:transition-none"
+                        style={{ width: `${kpi.barPercent}%` }}
+                      />
+                    </div>
+                  )}
+                  <p className={`dashboard-kpi-meta text-[11.5px] ${kpi.metaClass ?? "text-[#6e6e73]"}`}>
+                    {kpi.meta}
+                  </p>
+                </div>
+              </div>
+            ))}
           </section>
 
           <DashboardAnalyticsCharts
