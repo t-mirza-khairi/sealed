@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import type {
   FreelancerRevisionRoundView,
   MilestoneView,
@@ -9,32 +10,48 @@ import {
   confirmRevisionRoundAndReload,
   fetchProject,
   submitMilestoneAndReload,
+  uploadMilestoneFileAndReload,
   type ConfirmedRevisionItem,
   type ContractMutationResult,
 } from "./contractApi";
+import {
+  milestoneUploadAccept,
+  validateMilestoneUploadFile,
+} from "./contractModel";
 
 const BUTTON =
-  "inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] disabled:cursor-not-allowed disabled:opacity-50";
 const PRIMARY = `${BUTTON} bg-[#1d1d1f] text-[#f5f5f7] hover:bg-[#48484d]`;
 const SECONDARY = `${BUTTON} border border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]`;
 
 type Apply = (result: ContractMutationResult, notice: string) => void;
 
-/** Aksi Freelancer per Milestone: Kirim milestone dan konfirmasi saran Penjaga Scope. */
+function fileExtensionLabel(name: string): string {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0 || dot === name.length - 1) return "FILE";
+  return name.slice(dot + 1, dot + 5).toUpperCase();
+}
+
+/** Aksi Freelancer per Milestone: unggah hasil, tampilkan file terunggah, Kirim milestone, dan konfirmasi Penjaga Scope. */
 export function MilestoneActions({
   projectId,
   milestone,
   contractApproved,
+  isFinal,
   onResult,
 }: {
   projectId: number;
   milestone: MilestoneView;
   contractApproved: boolean;
+  isFinal: boolean;
   onResult: Apply;
 }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const openRounds = (milestone.revision_rounds ?? []).filter((r) => r.status !== "done");
+  const canUploadOrSubmit = contractApproved && milestone.status === "in_progress";
 
   async function run(action: () => Promise<ContractMutationResult>, notice: string) {
     setBusy(true);
@@ -49,24 +66,144 @@ export function MilestoneActions({
     }
   }
 
+  async function handleFilesSelected(files: File[]) {
+    if (files.length === 0 || busy || uploading) return;
+    setUploading(true);
+    setError(null);
+    let lastSuccess: ContractMutationResult | null = null;
+    let uploadedCount = 0;
+    const errors: string[] = [];
+
+    try {
+      for (const file of files) {
+        const problem = validateMilestoneUploadFile(file, isFinal);
+        if (problem) {
+          errors.push(`${file.name}: ${problem}`);
+          continue;
+        }
+        const res = await uploadMilestoneFileAndReload(projectId, milestone.id, file);
+        if (res.kind === "ok") {
+          lastSuccess = res;
+          uploadedCount += 1;
+        } else if (res.kind === "unauthenticated" || res.kind === "not_found") {
+          onResult(res, "");
+          return;
+        } else {
+          if (res.kind === "conflict" && res.project) {
+            lastSuccess = { kind: "ok", project: res.project };
+          }
+          errors.push(`${file.name}: ${res.message}`);
+        }
+      }
+
+      if (lastSuccess) {
+        const notice =
+          uploadedCount > 1
+            ? `${uploadedCount} file hasil Milestone terunggah.`
+            : "File hasil Milestone terunggah.";
+        onResult(lastSuccess, errors.length === 0 ? notice : "");
+      }
+      if (errors.length > 0) {
+        setError(errors[0]);
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
     <div className="mt-2.5 space-y-2.5">
-      {contractApproved && milestone.status === "in_progress" && (
-        <button
-          type="button"
-          disabled={busy}
-          aria-busy={busy}
-          className={PRIMARY}
-          onClick={() =>
-            run(
-              () => submitMilestoneAndReload(projectId, milestone.id),
-              "Milestone terkirim ke Klien.",
-            )
-          }
-        >
-          Kirim milestone
-        </button>
+      {milestone.files.length > 0 && (
+        <ul className="space-y-1.5" aria-label={`File hasil ${milestone.title}`}>
+          {milestone.files.map((file) => {
+            const isSelected = milestone.selected_file_id === file.id;
+            return (
+              <li
+                key={file.id}
+                className="flex items-center gap-2.5 rounded-lg border border-[#e5e5ea] bg-[#fbfbfd] p-1.5"
+              >
+                {file.kind === "image" && file.preview_url ? (
+                  <a
+                    href={file.preview_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="size-10 shrink-0 overflow-hidden rounded-md border border-[#e5e5ea] bg-white"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- presigned URL Garage */}
+                    <img
+                      src={file.preview_url}
+                      alt={`Pratinjau ${file.name}`}
+                      className="size-full object-cover"
+                    />
+                  </a>
+                ) : (
+                  <span className="inline-flex h-7 min-w-10 shrink-0 items-center justify-center rounded-md border border-[#d2d2d7] bg-white px-1.5 font-mono text-[10px] font-bold text-[#48484d]">
+                    {fileExtensionLabel(file.name)}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#1d1d1f]">
+                  {file.name}
+                </span>
+                {isSelected && (
+                  <span className="shrink-0 rounded-full bg-verified-green-bg px-2 py-0.5 text-[10px] font-semibold text-verified-green-text">
+                    Dipilih Klien
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
+
+      {canUploadOrSubmit && (
+        <div className="space-y-1.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={milestoneUploadAccept(isFinal)}
+            aria-label={`Pilih file hasil untuk ${milestone.title}`}
+            className="sr-only"
+            onChange={(e) => {
+              const selected = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void handleFilesSelected(selected);
+            }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy || uploading}
+              aria-busy={uploading}
+              className={SECONDARY}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={13} aria-hidden />
+              {uploading ? "Mengunggah..." : "Unggah hasil"}
+            </button>
+            <button
+              type="button"
+              disabled={busy || uploading}
+              aria-busy={busy}
+              className={PRIMARY}
+              onClick={() =>
+                run(
+                  () => submitMilestoneAndReload(projectId, milestone.id),
+                  "Milestone terkirim ke Klien.",
+                )
+              }
+            >
+              Kirim milestone
+            </button>
+          </div>
+          <p className="text-[11px] text-[#6e6e73]">
+            {isFinal
+              ? "PNG/JPG atau lampiran final SVG, PDF, ZIP, maks 20 MB per file."
+              : "PNG atau JPG, maks 20 MB per file."}
+          </p>
+        </div>
+      )}
+
       {openRounds.map((round) =>
         round.status === "awaiting_freelancer" ? (
           <ConfirmRoundForm

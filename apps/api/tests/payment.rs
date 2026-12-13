@@ -761,3 +761,107 @@ async fn midtrans_payment_sends_qris_charge_request_and_extracts_qr_url() {
 
     srv.abort();
 }
+
+#[tokio::test]
+async fn client_qr_proxy_serves_png_and_returns_502_on_upstream_error() {
+    use axum::{body::Body, routing::get, Router};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let png_bytes = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/images/concept-1.png"
+    ))
+    .unwrap();
+    let png_clone = png_bytes.clone();
+
+    let mock_router = Router::new()
+        .route(
+            "/ok.png",
+            get(move || {
+                let bytes = png_clone.clone();
+                async move { ([(header::CONTENT_TYPE, "image/png")], bytes) }
+            }),
+        )
+        .route(
+            "/missing.png",
+            get(|| async { (axum::http::StatusCode::NOT_FOUND, "not found") }),
+        );
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let srv = tokio::spawn(async move {
+        axum::serve(listener, mock_router).await.unwrap();
+    });
+
+    let app = common::app().await;
+    let p = setup_approved_contract_project(&app).await;
+    assert_eq!(
+        app.send(
+            "POST",
+            &format!("/api/p/{}/milestones/{}/approve", p.token, p.concept_id),
+            Some(json!({ "selected_file_id": p.concept_file_id })),
+            None,
+        )
+        .await
+        .status,
+        200
+    );
+
+    app.payment.set(Some(Qris {
+        qr_url: format!("http://{addr}/ok.png"),
+    }));
+    let ok_pay = app
+        .send(
+            "POST",
+            &format!("/api/p/{}/milestones/{}/payments", p.token, p.concept_id),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(ok_pay.status, 201);
+    let ok_pay_id = ok_pay.body["milestones"][0]["payments"][0]["id"]
+        .as_i64()
+        .unwrap();
+
+    let req = axum::http::Request::builder()
+        .method("GET")
+        .uri(format!("/api/p/{}/payments/{ok_pay_id}/qr", p.token))
+        .body(Body::empty())
+        .unwrap();
+    let qr_res = app.router().oneshot(req).await.unwrap();
+    assert_eq!(qr_res.status(), 200);
+    assert_eq!(qr_res.headers()[header::CONTENT_TYPE], "image/png");
+    let got_bytes = qr_res.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(got_bytes.as_ref(), png_bytes.as_slice());
+
+    // 404 untuk payment yang tidak ada.
+    let missing_pay = app
+        .send(
+            "GET",
+            &format!("/api/p/{}/payments/{}/qr", p.token, ok_pay_id + 999),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(missing_pay.status, 404);
+
+    // 502 bila upstream gagal (404/non-image).
+    sqlx::query("UPDATE payments SET qr_url = $1 WHERE id = $2")
+        .bind(format!("http://{addr}/missing.png"))
+        .bind(ok_pay_id)
+        .execute(&app.state.db)
+        .await
+        .unwrap();
+    let bad_qr = app
+        .send(
+            "GET",
+            &format!("/api/p/{}/payments/{ok_pay_id}/qr", p.token),
+            None,
+            None,
+        )
+        .await;
+    assert_eq!(bad_qr.status, 502);
+
+    srv.abort();
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO brief_images (client_id, brief_id, position, original_key, thumbnail_key)\n         VALUES ($1, $2, 0, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb2220a2d1fdb66c453d9cf98fac1a3710bd3f6b148529abe2f8730b80838095"
+}

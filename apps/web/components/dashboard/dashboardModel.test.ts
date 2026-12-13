@@ -745,3 +745,11 @@ test("buildProjectsRouteHref and parseProjectFilterParams preserve status and qu
     query: "",
   });
 });
+
+test("DASHBOARD_COPY.tabs provides concise mobileLabel for every role and tab", () => {
+  for (const tab of Object.values(DASHBOARD_COPY.tabs)) {
+    for (const role of ["freelancer", "client"] as const) {
+      assert.ok(tab[role].mobileLabel.length > 0 && tab[role].mobileLabel.length <= 12);
+    }
+  }
+});

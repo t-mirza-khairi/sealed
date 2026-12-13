@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   FileText,
   Layers,
@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { MobileBottomTaskbar } from "@/components/MobileBottomTaskbar";
 import type { CurrentUser } from "@/components/dashboard/types";
 import { type BillingToneState } from "@/components/stageAccent";
 import {
@@ -19,6 +20,7 @@ import {
   deriveEvidenceTimeline,
   deriveProjectMonogram,
   isRevisionRoundPending,
+  resolveClientBillingNavState,
   resolveClientTabFromPathname,
   resolveClientTabStage,
   resolveDefaultClientTab,
@@ -59,13 +61,19 @@ export function ClientProjectShell({
   children,
 }: ClientProjectShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const accessBadge = sessionUser ? "Akun Klien" : "Tanpa Login";
   const [categories] = useCategories();
-  const [project, setProject] = useState<ClientProjectView>(initialProject);
+  const [project, setProjectState] = useState<ClientProjectView>(initialProject);
 
   useEffect(() => {
-    setProject(initialProject);
+    setProjectState(initialProject);
   }, [initialProject]);
+
+  function setProject(next: ClientProjectView) {
+    setProjectState(next);
+    router.refresh();
+  }
 
   const activeTab =
     resolveClientTabFromPathname(pathname, token) ?? resolveDefaultClientTab(project);
@@ -77,20 +85,10 @@ export function ClientProjectShell({
   const timeline = deriveEvidenceTimeline(project);
 
   const totalInvoicesCount = project.milestones.reduce((acc, m) => acc + m.invoices.length, 0);
-  const billingBadge = summary.allFinalApprovedAndPaid
-    ? "Lunas"
-    : summary.activeQrCount > 0
-    ? `${summary.activeQrCount} QR`
-    : totalInvoicesCount > 0
-    ? "Belum lunas"
-    : "0";
-
-  const billingToneState: BillingToneState =
-    totalInvoicesCount === 0
-      ? "none"
-      : summary.allFinalApprovedAndPaid
-      ? "paid"
-      : "unpaid";
+  const billingNav = resolveClientBillingNavState(summary, totalInvoicesCount);
+  const billingBadge = billingNav.badge;
+  const billingToneState: BillingToneState = billingNav.tone;
+  const evidenceCount = project.evidence_count ?? timeline.length;
 
   const navItems: Array<{
     key: ClientTabKey;
@@ -135,15 +133,15 @@ export function ClientProjectShell({
       href: clientProjectSectionHref(token, "tagihan"),
       label: "Tagihan",
       badge: billingBadge,
-      done: summary.allFinalApprovedAndPaid,
-      pending: !summary.allFinalApprovedAndPaid && totalInvoicesCount > 0,
+      done: billingNav.done,
+      pending: billingNav.pending,
       icon: Receipt,
     },
     {
       key: "paket-bukti",
       href: clientProjectSectionHref(token, "paket-bukti"),
       label: "Paket Bukti",
-      badge: `${timeline.length}`,
+      badge: `${evidenceCount}`,
       done: false,
       pending: false,
       icon: ShieldCheck,
@@ -153,7 +151,7 @@ export function ClientProjectShell({
   return (
     <ClientProjectContext.Provider value={{ token, project, setProject }}>
       <div className="grid min-h-svh grid-cols-1 bg-[#f5f5f7] text-[#1d1d1f] [color-scheme:light] lg:grid-cols-[280px_1fr] print:block print:bg-white">
-        {/* Header & Navigasi Mobile (< lg) */}
+        {/* Header Mobile (< lg): identitas proyek & progres ringkas */}
         <header className="border-b border-[#e5e5ea] bg-white lg:hidden print:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <Logo className="text-base text-[#1d1d1f]" />
@@ -163,45 +161,30 @@ export function ClientProjectShell({
             </span>
           </div>
 
-          <div className="px-4 pb-3">
-            <p className="text-sm font-semibold text-[#1d1d1f]">{project.name}</p>
-            <p className="text-xs text-[#6e6e73]">{categoryLabel}</p>
-
-            <nav
-              aria-label="Navigasi bagian proyek"
-              className="mt-3 flex gap-2 overflow-x-auto pb-1"
-            >
-              {navItems.map((item) => {
-                const isActive = activeTab === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1f] ${
-                      isActive
-                        ? "border-[#1d1d1f] bg-[#1d1d1f] text-[#f5f5f7]"
-                        : "border-[#d2d2d7] bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${
-                        isActive
-                          ? "bg-[#48484d] text-[#4ad0be]"
-                          : item.done
-                          ? "bg-verified-green-bg text-verified-green-text"
-                          : item.pending
-                          ? "border border-pending-amber-border bg-pending-amber-bg text-pending-amber-text"
-                          : "bg-[#f5f5f7] text-[#6e6e73]"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
+          <div className="space-y-2 px-4 pb-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[#1d1d1f]">{project.name}</p>
+                <p className="truncate text-xs text-[#6e6e73]">{categoryLabel}</p>
+              </div>
+              <span
+                className={`shrink-0 font-mono text-xs font-medium tabular-nums ${
+                  summary.allFinalApprovedAndPaid ? "text-verified-green-text" : "text-[#48484d]"
+                }`}
+              >
+                {summary.completedSteps}/{summary.totalSteps}
+              </span>
+            </div>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-[#e5e5ea]">
+              <div
+                className={`h-full rounded-full transition-all duration-200 motion-reduce:transition-none ${
+                  summary.allFinalApprovedAndPaid
+                    ? "bg-verified-green-border"
+                    : "bg-stage-preview-accent"
+                }`}
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
         </header>
 
@@ -312,13 +295,34 @@ export function ClientProjectShell({
         </aside>
 
         {/* Kanvas Utama */}
-        <main className="min-w-0 lg:col-start-2 px-4 py-6 sm:px-8 lg:px-12 lg:py-8 print:p-0">
+        <main className="min-w-0 lg:col-start-2 px-4 pt-6 pb-28 sm:px-8 lg:px-12 lg:py-8 print:p-0">
           <div
             className={`mx-auto print:max-w-none ${activeTab === "kontrak" ? "max-w-[1160px]" : "max-w-[920px]"}`}
           >
             {children}
           </div>
         </main>
+
+        {/* Taskbar Bawah Mobile (< lg) */}
+        <MobileBottomTaskbar
+          ariaLabel="Navigasi bagian proyek"
+          items={navItems.map((item) => {
+            const showNumericPill =
+              item.key === "paket-bukti" ||
+              (item.key === "tagihan" && item.badge.endsWith("QR"));
+            return {
+              key: item.key,
+              href: item.href,
+              label: item.label,
+              srStatus: item.badge,
+              icon: item.icon,
+              active: activeTab === item.key,
+              badgeText: showNumericPill ? item.badge : undefined,
+              badgeTone: item.pending ? "pending" : "default",
+              statusTone: item.done ? "done" : item.pending ? "pending" : undefined,
+            };
+          })}
+        />
       </div>
     </ClientProjectContext.Provider>
   );

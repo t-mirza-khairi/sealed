@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, full_name, phone, password_hash, role FROM users WHERE email = $1",
+  "query": "SELECT id, full_name, phone, password_hash, role, demo_copy_id FROM users WHERE email = $1",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,11 @@
         "ordinal": 4,
         "name": "role",
         "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "demo_copy_id",
+        "type_info": "Int8"
       }
     ],
     "parameters": {
@@ -39,8 +44,9 @@
       false,
       false,
       false,
+      true,
       true
     ]
   },
-  "hash": "0bc17f60c2c8eef828341aff7aab5c45b7d433f05f581650a3727a42256e287a"
+  "hash": "afc9388c9274f9282207a8ae31a94ba0d21be848acbfefa2e20e4308d05c4527"
 }

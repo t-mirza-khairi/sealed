@@ -16,6 +16,7 @@ import {
   formatShortOrderCode,
   isRevisionRoundPending,
   isSandboxMode,
+  resolveClientBillingNavState,
   resolveClientTabFromPathname,
   resolveClientTabRedirect,
   resolveClientTabStage,
@@ -219,6 +220,52 @@ test("summarizeProjectBilling computes totals, progress, and allFinalApprovedAnd
   assert.equal(s2.totalRemaining, 0);
   assert.equal(s2.completedSteps, 3);
   assert.equal(s2.allFinalApprovedAndPaid, true);
+});
+
+test("resolveClientBillingNavState marks Tagihan as Lunas as soon as issued invoices are paid", () => {
+  const partialProject = makeBaseProject({
+    milestones: [
+      {
+        ...makeBaseProject().milestones[0],
+        invoices: [{ id: 501, amount: 600000, status: "paid" }],
+        addendums: [],
+        payments: [],
+      },
+      {
+        id: 102,
+        title: "Final",
+        percent: 60,
+        status: "in_progress",
+        selected_file_id: null,
+        files: [],
+        invoices: [],
+        addendums: [],
+        payments: [],
+        revision_rounds: [],
+      },
+    ],
+  });
+  const partialSummary = summarizeProjectBilling(partialProject);
+  assert.equal(partialSummary.allFinalApprovedAndPaid, false);
+  assert.deepEqual(resolveClientBillingNavState(partialSummary, 1), {
+    badge: "Lunas",
+    done: true,
+    pending: false,
+    tone: "paid",
+  });
+  assert.deepEqual(resolveClientBillingNavState(summarizeProjectBilling(makeBaseProject()), 2), {
+    badge: "Belum lunas",
+    done: false,
+    pending: true,
+    tone: "unpaid",
+  });
+  assert.deepEqual(
+    resolveClientBillingNavState(
+      { ...partialSummary, totalRemaining: 0 },
+      0,
+    ),
+    { badge: "0", done: false, pending: false, tone: "none" },
+  );
 });
 
 test("isSandboxMode is true only for sandbox and SANDBOX_NOTICE matches spec", () => {

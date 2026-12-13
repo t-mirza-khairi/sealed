@@ -59,12 +59,14 @@ export const DASHBOARD_COPY = {
         heading: "Ringkasan",
         subtitle: "Pantau Kontrak, Milestone, kuota Putaran, dan status Tagihan proyekmu.",
         navLabel: "Ringkasan",
+        mobileLabel: "Ringkasan",
       },
       client: {
         heading: "Ringkasan",
         subtitle:
           "Pantau Kontrak, Milestone, dan status Tagihan QRIS seluruh proyekmu lewat link /p/{token}.",
         navLabel: "Ringkasan",
+        mobileLabel: "Ringkasan",
       },
     },
     projects: {
@@ -72,12 +74,14 @@ export const DASHBOARD_COPY = {
         heading: "Proyek Saya",
         subtitle: "Kelola Kontrak, link Klien, Milestone, dan Tagihan proyekmu di satu tempat.",
         navLabel: "Proyek Saya",
+        mobileLabel: "Proyek",
       },
       client: {
         heading: "Proyek Klien",
         subtitle:
           "Seluruh aksi persetujuan Kontrak dan Milestone berlangsung lewat link proyek /p/{token}.",
         navLabel: "Proyek Saya",
+        mobileLabel: "Proyek",
       },
     },
     briefs: {
@@ -85,11 +89,13 @@ export const DASHBOARD_COPY = {
         heading: "Papan Brief Terbuka",
         subtitle: "Ajukan Penawaran harga, durasi, dan kuota Putaran pada Brief yang cocok.",
         navLabel: "Papan Brief",
+        mobileLabel: "Brief",
       },
       client: {
         heading: "Brief yang Kamu Posting",
         subtitle: "Brief otomatis tertutup begitu kamu memilih satu Penawaran Freelancer.",
         navLabel: "Brief Saya",
+        mobileLabel: "Brief",
       },
     },
     profile: {
@@ -97,14 +103,16 @@ export const DASHBOARD_COPY = {
         heading: "Profil Freelancer",
         subtitle: "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.",
         navLabel: "Profil Freelancer",
+        mobileLabel: "Profil",
       },
       client: {
         heading: "Profil Freelancer",
         subtitle: "Informasi akun Freelancer yang terdaftar di sesi Sealed saat ini.",
         navLabel: "Profil Freelancer",
+        mobileLabel: "Profil",
       },
     },
-  } satisfies Record<NavTab, Record<Role, { heading: string; subtitle: string; navLabel: string }>>,
+  } satisfies Record<NavTab, Record<Role, { heading: string; subtitle: string; navLabel: string; mobileLabel: string }>>,
   billingHeading: "Pelunasan Tagihan",
   billingSubLabel: "Dari Tagihan yang sudah terbit",
   statusHeading: "Status Proyek & Putaran",

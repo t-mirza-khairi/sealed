@@ -1,12 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion, type Variants } from "motion/react";
+import { motion, useInView, type Variants } from "motion/react";
 import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { Logo } from "../Logo";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
-const VIEWPORT_SCROLL = { once: false, amount: 0.12 } as const;
 
 const FOOTER_CONTAINER_VARIANTS: Variants = {
   hidden: {},
@@ -58,14 +58,32 @@ export default function LandingFooter({
   reduceMotion: boolean | null;
 }) {
   const isReduced = reduceMotion === true;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(containerRef, { once: true, amount: "some" });
+  const [atBottom, setAtBottom] = useState(false);
+
+  useEffect(() => {
+    const checkBottom = () => {
+      const reached =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+      if (reached) setAtBottom(true);
+    };
+    checkBottom();
+    window.addEventListener("scroll", checkBottom, { passive: true });
+    window.addEventListener("resize", checkBottom);
+    return () => {
+      window.removeEventListener("scroll", checkBottom);
+      window.removeEventListener("resize", checkBottom);
+    };
+  }, []);
 
   return (
     <footer className="relative border-t border-[#e3e3e8] bg-[#fafaf8] text-[var(--hero-ink)]">
       <motion.div
+        ref={containerRef}
         variants={FOOTER_CONTAINER_VARIANTS}
         initial={isReduced ? false : "hidden"}
-        whileInView="visible"
-        viewport={VIEWPORT_SCROLL}
+        animate={isReduced || inView || atBottom ? "visible" : "hidden"}
         className="mx-auto max-w-[1120px] px-6 py-7 md:px-10 md:py-7 lg:px-12"
       >
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
