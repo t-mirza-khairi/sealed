@@ -24,6 +24,7 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for JsonBody<T> {
 }
 
 /// Galat yang dikirim ke klien sebagai `{ "message": ... }` berbahasa Indonesia.
+#[derive(Debug)]
 pub struct ApiError(pub StatusCode, pub &'static str);
 
 impl ApiError {

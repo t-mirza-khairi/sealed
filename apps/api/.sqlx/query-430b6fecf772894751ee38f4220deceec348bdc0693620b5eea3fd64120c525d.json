@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO briefs (client_id, category, title, description, budget, deadline, city, status)\n         VALUES ($1, 'graphic_design', 'Logo untuk Kedai Kopi Senja',\n                 'Butuh logo baru untuk kedai kopi kecil di Malang. Nuansa hangat, ada unsur biji kopi. Mau lihat beberapa pilihan dulu sebelum final.',\n                 1500000, to_char(now() + interval '14 days', 'YYYY-MM-DD'), 'Malang', 'open')\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "430b6fecf772894751ee38f4220deceec348bdc0693620b5eea3fd64120c525d"
+}

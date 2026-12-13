@@ -67,6 +67,26 @@ export type MilestoneView = {
   selected_file_id: number | null;
   invoices: InvoiceView[];
   payments?: PaymentView[];
+  revision_rounds?: FreelancerRevisionRoundView[];
+};
+
+export type FreelancerRevisionItemView = {
+  id: number;
+  kind: "pin" | "note";
+  comment: string;
+  final_label: "in_scope" | "out_of_scope" | null;
+  final_price: number | null;
+  status: "pending" | "approved" | "rejected";
+  ai_label: "in_scope" | "out_of_scope" | null;
+  ai_reason: string | null;
+  ai_suggested_price: number | null;
+};
+
+export type FreelancerRevisionRoundView = {
+  id: number;
+  status: "awaiting_label" | "awaiting_freelancer" | "awaiting_client" | "done";
+  ai_note?: string;
+  items: FreelancerRevisionItemView[];
 };
 
 export type ContractView = {

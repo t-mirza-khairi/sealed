@@ -138,7 +138,7 @@ async fn detail(s: &AppState, id: i64) -> Result<Json<FreelancerProjectView>, Ap
 }
 
 /// Link `/p/{token}` proyek, didekripsi dari DB (ADR-0004).
-async fn client_link(s: &AppState, id: i64) -> Result<String, ApiError> {
+pub(crate) async fn client_link(s: &AppState, id: i64) -> Result<String, ApiError> {
     let row = sqlx::query!(
         "SELECT client_token_hash, client_token_encrypted FROM projects WHERE id = $1",
         id,

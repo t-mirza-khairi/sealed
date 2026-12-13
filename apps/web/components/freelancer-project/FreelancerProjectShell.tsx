@@ -19,6 +19,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/Logo";
+import { SampleImageButton } from "@/components/demo/SampleImageButton";
+import { MilestoneActions } from "./MilestoneActions";
 import { STAGE_ACCENTS, getBillingStageTone } from "@/components/stageAccent";
 import type {
   ContractScope,
@@ -472,6 +474,21 @@ export function FreelancerProjectShell({
                               {msMeta.label}
                             </span>
                           </div>
+
+                          {contract.status === "approved" && ms.status === "in_progress" && (
+                            <SampleImageButton
+                              projectId={project.id}
+                              milestoneId={ms.id}
+                              isFinal={idx === milestonesToDisplay.length - 1}
+                            />
+                          )}
+
+                          <MilestoneActions
+                            projectId={project.id}
+                            milestone={ms}
+                            contractApproved={contract.status === "approved"}
+                            onResult={applyMutationResult}
+                          />
 
                           {ms.invoices.length > 0 && (
                             <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#e5e5ea] pt-2">

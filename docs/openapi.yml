@@ -17,6 +17,7 @@ servers:
 tags:
   - name: Akun
   - name: Kategori
+  - name: Mode coba
   - name: Papan Brief
   - name: Profil Freelancer
   - name: Proyek Freelancer
@@ -221,6 +222,70 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/demo:
+    post:
+      tags: [Mode coba]
+      summary: Buat Salinan Demo baru dan masuk sebagai Klien-nya (publik)
+      responses:
+        "201":
+          description: Salinan Demo dibuat; `Set-Cookie` berisi sesi Klien salinan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [brief_id, redirect]
+                properties:
+                  brief_id: { type: integer, format: int64 }
+                  redirect: { type: string, example: /briefs/12 }
+    get:
+      tags: [Mode coba]
+      summary: Keadaan Salinan Demo milik sesi ini
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Sesi ini akun Salinan Demo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role, brief_id, project_id, client_link]
+                properties:
+                  role: { type: string, enum: [client, freelancer], nullable: true }
+                  brief_id: { type: integer, format: int64 }
+                  project_id: { type: integer, format: int64, nullable: true }
+                  client_link: { type: string, nullable: true, example: /p/abc }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/demo/switch:
+    post:
+      tags: [Mode coba]
+      summary: Tukar sesi ke Klien atau Freelancer terpilih di Salinan Demo yang sama
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [client, freelancer] }
+      responses:
+        "200":
+          description: Sesi ditukar; `Set-Cookie` berisi sesi peran tujuan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect]
+                properties:
+                  redirect: { type: string, example: /projects/7 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
   /api/briefs:

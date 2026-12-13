@@ -46,6 +46,24 @@ async fn main() -> anyhow::Result<()> {
         google_oauth,
         google_redirect_uri: cfg.google_redirect_uri.clone(),
     };
+    // Tiap jam hapus Salinan Demo kedaluwarsa; akun seed direset saat start lalu tiap 24 jam.
+    let demo_state = state.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(3600));
+        let mut hour = 0u64;
+        loop {
+            tick.tick().await;
+            if hour.is_multiple_of(24) {
+                if let Err(e) = sealed_api::demo::reset_seed(&demo_state).await {
+                    eprintln!("reset akun seed gagal: {}", e.1);
+                }
+            }
+            if let Err(e) = sealed_api::demo::purge_expired(&demo_state).await {
+                eprintln!("hapus Salinan Demo kedaluwarsa gagal: {}", e.1);
+            }
+            hour += 1;
+        }
+    });
     let addr = std::env::var("API_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     println!("API mendengar di {addr}");

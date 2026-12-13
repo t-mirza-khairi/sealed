@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM demo_copies d WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.demo_copy_id = d.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "de3f9b1a06120b18179d6aca6543c3d457fc5c7deb1d06e18f7a7ef5c63a650e"
+}

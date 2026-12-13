@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"total!\" FROM briefs b\n           JOIN users u ON u.id = b.client_id\n           WHERE b.deleted_at IS NULL AND (\n                 ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))\n              OR (NOT $1 AND b.status = 'open')\n           )\n             AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)\n             AND ($3::text IS NULL OR b.category = $3)\n             AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "df2cacf972a790567dfc30ff99b8ec5062eaccd05f26bb042a9f62d5fac32972"
+}

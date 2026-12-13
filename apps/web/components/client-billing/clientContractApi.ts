@@ -33,7 +33,7 @@ function resolveApiError(status: number, body: unknown): string {
   return extractApiErrorMessage(body, NETWORK_FALLBACK);
 }
 
-async function fetchClientProjectView(
+export async function fetchClientProjectView(
   token: string,
   fetchFn: FetchLike,
 ): Promise<ClientFetchResult> {

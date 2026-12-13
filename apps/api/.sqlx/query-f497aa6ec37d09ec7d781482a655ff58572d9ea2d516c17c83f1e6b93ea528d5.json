@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k AS \"k!\" FROM (\n             SELECT f.original_key AS k FROM files f JOIN milestones m ON m.id = f.milestone_id\n               JOIN projects p ON p.id = m.project_id WHERE p.freelancer_id = ANY($1)\n             UNION ALL SELECT f.preview_key FROM files f JOIN milestones m ON m.id = f.milestone_id\n               JOIN projects p ON p.id = m.project_id WHERE p.freelancer_id = ANY($1)\n             UNION ALL SELECT original_key FROM brief_images WHERE client_id = ANY($1)\n             UNION ALL SELECT thumbnail_key FROM brief_images WHERE client_id = ANY($1)\n             UNION ALL SELECT image_key FROM portfolio_items WHERE user_id = ANY($1)\n           ) keys WHERE k IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "k!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f497aa6ec37d09ec7d781482a655ff58572d9ea2d516c17c83f1e6b93ea528d5"
+}

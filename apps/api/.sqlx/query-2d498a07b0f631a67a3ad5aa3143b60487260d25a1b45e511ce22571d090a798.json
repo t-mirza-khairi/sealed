@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE briefs SET selected_offer_id = NULL, project_id = NULL WHERE client_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2d498a07b0f631a67a3ad5aa3143b60487260d25a1b45e511ce22571d090a798"
+}
