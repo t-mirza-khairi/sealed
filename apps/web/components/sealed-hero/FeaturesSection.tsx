@@ -223,7 +223,7 @@ export default function FeaturesSection({
                   <h3 className="mt-1.5 text-lg font-semibold leading-snug tracking-[-0.015em] text-[var(--hero-ink)]">
                     {point.title}
                   </h3>
-                  <p className="mt-2 max-w-[46ch] text-pretty text-sm leading-[1.65] text-[#5c5c61]">
+                  <p className="mt-2 max-w-[46ch] text-balance text-sm leading-[1.65] text-[#5c5c61]">
                     {point.description}
                   </p>
                 </div>

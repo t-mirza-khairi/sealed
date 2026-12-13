@@ -81,7 +81,7 @@ export default function LandingFooter({
 
             <motion.p
               variants={FOOTER_ITEM_VARIANTS}
-              className="mt-4 max-w-[40ch] text-pretty text-sm leading-[1.68] text-[#525257]"
+              className="mt-4 max-w-[40ch] text-balance text-sm leading-[1.68] text-[#525257]"
             >
               {FOOTER_COPY.summary}
             </motion.p>

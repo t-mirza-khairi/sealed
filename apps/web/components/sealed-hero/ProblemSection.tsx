@@ -126,11 +126,10 @@ export default function ProblemSection({
               }
               className="flex flex-col rounded-2xl border border-[#e3dccf] bg-[#fdf9f4] p-6 shadow-[0_1px_2px_rgba(29,29,31,0.03)] transition-[border-color,box-shadow] duration-200 hover:border-[#d3c9b7] hover:shadow-[0_14px_30px_-20px_rgba(29,29,31,0.16)] sm:p-7 md:p-8"
             >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#cde5df] bg-[#e5f4f0] text-[#11786c]">
-                <ProblemIcon icon={card.icon} />
-              </span>
-
-              <h3 className="mt-6 text-[1.0625rem] font-semibold leading-[1.32] tracking-[-0.015em] text-[var(--hero-ink)]">
+              <h3 className="flex items-start gap-2.5 text-[1.0625rem] font-semibold leading-[1.32] tracking-[-0.015em] text-[var(--hero-ink)]">
+                <span className="mt-[0.1em] shrink-0 text-[#11786c]">
+                  <ProblemIcon icon={card.icon} />
+                </span>
                 {card.title}
               </h3>
 

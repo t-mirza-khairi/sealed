@@ -24,7 +24,7 @@ export default function StepCaption({ step, className = "" }: { step: number; cl
       <span className="tabular-nums text-[var(--hero-ink-muted)]">{`${step + 1}/${STEPS.length}`}</span>
       <p>{STEPS[step].caption}</p>
       {/* Dua baris dipesan tetap agar catatan panjang/pendek tidak menggeser rail di bawahnya. */}
-      <p className="col-start-2 mt-1 line-clamp-2 min-h-[2lh] text-pretty text-xs text-[var(--hero-ink-muted)]">
+      <p className="col-start-2 mt-1 line-clamp-2 min-h-[2lh] text-balance text-xs text-[var(--hero-ink-muted)]">
         {STEPS[step].note}
       </p>
     </div>
