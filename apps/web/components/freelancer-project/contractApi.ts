@@ -180,3 +180,18 @@ export function confirmRevisionRoundAndReload(
     fetchFn,
   );
 }
+
+export function uploadMilestoneFileAndReload(
+  projectId: number,
+  milestoneId: number,
+  file: File,
+  fetchFn: FetchLike = fetch,
+): Promise<ContractMutationResult> {
+  return mutateContractAndReload(
+    projectId,
+    `/api/projects/${projectId}/milestones/${milestoneId}/files?name=${encodeURIComponent(file.name)}`,
+    { method: "POST", body: file },
+    "File belum dapat diunggah.",
+    fetchFn,
+  );
+}
