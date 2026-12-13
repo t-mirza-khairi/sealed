@@ -303,7 +303,7 @@ export function EvidenceWorkspace({
 
         {/* Linimasa + Inspektur (Freelancer desktop) */}
         {formatted.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#d2d2d7] bg-[#fbfbfd] p-8 text-center">
+          <div className="px-6 py-12 text-center">
             <p className="text-sm font-semibold text-[#1d1d1f]">{EVIDENCE_COPY.emptyTitle}</p>
             <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#6e6e73]">
               {EVIDENCE_COPY.emptyBody}
