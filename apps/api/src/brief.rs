@@ -750,6 +750,8 @@ async fn list_briefs(
                  ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
               OR (NOT $1 AND b.status = 'open')
            )
+             -- Salinan Demo hanya terlihat oleh akun salinan yang sama, dan sebaliknya.
+             AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)
              AND ($3::text IS NULL OR b.category = $3)
              AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)
            ORDER BY b.created_at DESC, b.id DESC
@@ -766,10 +768,12 @@ async fn list_briefs(
 
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) AS "total!" FROM briefs b
+           JOIN users u ON u.id = b.client_id
            WHERE b.deleted_at IS NULL AND (
                  ($1 AND b.client_id = $2 AND b.status IN ('open', 'closed'))
               OR (NOT $1 AND b.status = 'open')
            )
+             AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)
              AND ($3::text IS NULL OR b.category = $3)
              AND ($4::text IS NULL OR POSITION(LOWER($4) IN LOWER(b.city)) > 0)"#,
         is_client,
@@ -1021,8 +1025,10 @@ async fn get_brief(
                   to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS "created_at!"
            FROM briefs b
            JOIN users u ON u.id = b.client_id
-           WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL"#,
+           WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL
+             AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)"#,
         id,
+        user.id,
     )
     .fetch_optional(&s.db)
     .await?
@@ -1137,8 +1143,13 @@ async fn create_offer(
 
     let mut tx = s.db.begin().await?;
     let status: Option<String> = sqlx::query_scalar!(
-        "SELECT status FROM briefs WHERE id = $1 AND status <> 'draft' AND deleted_at IS NULL FOR SHARE",
+        // Penawaran tidak menyeberang Salinan Demo, agar penghapusannya tidak menyentuh data akun lain.
+        "SELECT b.status FROM briefs b JOIN users u ON u.id = b.client_id
+         WHERE b.id = $1 AND b.status <> 'draft' AND b.deleted_at IS NULL
+           AND u.demo_copy_id IS NOT DISTINCT FROM (SELECT demo_copy_id FROM users WHERE id = $2)
+         FOR SHARE OF b",
         brief_id,
+        user.id,
     )
     .fetch_optional(&mut *tx)
     .await?;

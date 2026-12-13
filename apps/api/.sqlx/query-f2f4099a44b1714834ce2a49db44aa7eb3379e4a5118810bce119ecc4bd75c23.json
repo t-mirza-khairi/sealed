@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO freelancer_profiles (user_id, city, category) VALUES ($1, $2, 'graphic_design')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2f4099a44b1714834ce2a49db44aa7eb3379e4a5118810bce119ecc4bd75c23"
+}

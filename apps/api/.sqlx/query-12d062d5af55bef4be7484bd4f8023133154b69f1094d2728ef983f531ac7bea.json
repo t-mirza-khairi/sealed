@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO portfolio_items (user_id, kind, image_key) VALUES ($1, 'image', $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12d062d5af55bef4be7484bd4f8023133154b69f1094d2728ef983f531ac7bea"
+}

@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (full_name, email, phone, password_hash, role, demo_copy_id)\n             VALUES ($1, $2, '081298765432', $3, 'freelancer', $4) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2ab3a56a68971ac56f48f25a78d31e914d75416c6340d627a01a91ac296f6aaa"
+}

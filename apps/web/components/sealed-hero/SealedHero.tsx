@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { TryDemoButton } from "@/components/demo/TryDemoButton";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion, type MotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
@@ -216,6 +217,7 @@ function Stage({
               Masuk
             </Link>
           </div>
+          <TryDemoButton className={styles.btnSecondaryPill} />
 
           <div className="flex flex-col gap-3 border-t border-[rgba(206,198,186,0.72)] pt-[18px]">
             <p className="text-balance text-[0.76rem] leading-normal text-[var(--hero-ink-muted)]">
@@ -261,6 +263,7 @@ function Stage({
         <Link href="/login" className={`${styles.btnSecondaryPill} flex-1 bg-white/95 backdrop-blur-sm`}>
           Masuk
         </Link>
+        <TryDemoButton className={`${styles.btnSecondaryPill} flex-1 bg-white/95 backdrop-blur-sm`} />
       </div>
 
       {/* HUD atas ringkas yang menggantikan intro setelah scroll melewati ambang, bebas ghost focus. */}

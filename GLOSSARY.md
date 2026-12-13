@@ -93,5 +93,5 @@ _Avoid_: audit log, evidence log (di UI), riwayat
 ## Demo
 
 **Salinan Demo**:
-Proyek demo milik satu pengunjung, dibuat dari data contoh yang sama dengan data seed, sehingga pengunjung tidak saling bertabrakan.
+Satu set data contoh milik satu pengunjung (akun Klien, tiga akun Freelancer, dan Brief dengan 3 Penawaran), dibuat oleh fungsi yang sama dengan data seed, sehingga pengunjung tidak saling bertabrakan. Akun seed juga satu Salinan Demo, tetapi permanen.
 _Avoid_: sandbox (itu mode pembayaran), clone, demo project

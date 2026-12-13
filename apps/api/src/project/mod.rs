@@ -3,7 +3,7 @@
 
 mod client;
 pub(crate) mod defaults;
-mod freelancer;
+pub(crate) mod freelancer;
 pub(crate) mod link;
 pub mod snapshot;
 

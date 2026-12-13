@@ -4,6 +4,7 @@ pub mod auth;
 pub mod brief;
 pub mod brief_image;
 pub mod category;
+pub mod demo;
 pub mod error;
 pub mod evidence;
 pub mod llm;
@@ -144,6 +145,7 @@ pub fn router(state: AppState) -> Router {
         .merge(brief::router())
         .merge(brief_image::router())
         .merge(category::router())
+        .merge(demo::router())
         .merge(profile::router())
         .merge(project::router())
         .merge(payment::router())

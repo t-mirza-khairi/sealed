@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO demo_copies (expires_at)\n         VALUES (CASE WHEN $1 THEN NULL ELSE now() + interval '24 hours' END) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f96b6fceee8581689f64731299f7c72c879e4f5fa735c82f358c60f3d2c723bb"
+}

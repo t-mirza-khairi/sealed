@@ -377,14 +377,14 @@ Hanya Klien (Freelancer mendapat 403). Memeriksa Brief (filter kata joki tanpa A
 
 ### `GET /api/briefs?category=&city=&page=`
 
-Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Brief yang sudah dihapus tidak pernah muncul. Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
+Membutuhkan sesi. Untuk Klien mengembalikan Brief miliknya yang berstatus `open` atau `closed`; untuk Freelancer hanya mengembalikan Brief `open`. Brief yang sudah dihapus tidak pernah muncul, dan Brief Salinan Demo hanya muncul bagi akun Salinan Demo yang sama (lihat [Mode coba](#mode-coba-salinan-demo)). Respons `BriefPage` berisi 12 Brief per halaman, urut `created_at` terbaru lalu `id` terbesar. Daftar hanya memuat thumbnail gambar referensi pertama (`thumbnail_url`), bukan file asli. Query opsional:
 - `category`: filter slug Kategori persis.
 - `city`: filter kota (pencarian substring case-insensitive).
 - `page`: nomor halaman, default `1`. Nilai bukan bilangan bulat, `< 1`, atau `> 1000000` dibalas `400`. Halaman di luar jangkauan dibalas `200` dengan `items: []` dan `total` tetap.
 
 ### `GET /api/briefs/{id}`
 
-Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft` atau yang sudah dihapus dibalas `404`.
+Membutuhkan sesi. Mengembalikan detail Brief (`BriefDetailView`). Brief berstatus `draft`, yang sudah dihapus, atau milik Salinan Demo lain dibalas `404`.
 - `offers` hanya berisi daftar seluruh Penawaran bila pengguna adalah Klien pemilik Brief; bagi pengguna lain `offers` selalu kosong (`[]`).
 - Bagi Freelancer, `my_offer` berisi Penawarannya sendiri bila sudah mengajukan.
 - `client_link` hanya terisi bagi pemilik Brief setelah proyek terbentuk.
@@ -417,7 +417,7 @@ Hanya Klien pemilik Brief (Freelancer `403`, Klien lain `404`). Soft delete: men
 
 ### `POST /api/briefs/{id}/offers`
 
-Hanya Freelancer (Klien dibalas `403`). Mengajukan satu Penawaran untuk Brief berstatus `open` (maksimal satu Penawaran per Freelancer per Brief; duplikat dibalas `409`). Brief yang sudah `closed` dibalas `409`.
+Hanya Freelancer (Klien dibalas `403`). Mengajukan satu Penawaran untuk Brief berstatus `open` (maksimal satu Penawaran per Freelancer per Brief; duplikat dibalas `409`). Brief yang sudah `closed` dibalas `409`. Brief di luar Salinan Demo pengaju (termasuk Brief biasa bagi akun Salinan Demo) dibalas `404`.
 
 ```json
 {
@@ -439,6 +439,18 @@ Sukses `201`: `OfferView`.
 Hanya Klien pemilik Brief (Freelancer dibalas `403`; Klien lain dibalas `404`). Memilih satu Penawaran, menutup Brief (`status: "closed"`), dan membentuk proyek beserta 2 Milestone default ("Konsep" 50%, "Final" 50%) dan draft Kontrak 8 butir yang terisi dari Brief + Penawaran (`contract.status = "draft"`). Jika Brief sudah tertutup dibalas `409`.
 
 Sukses `201`: `SelectOfferResponse` (memuat `client_link` `/p/{token}` untuk mengarahkan Klien).
+
+## Mode coba (Salinan Demo)
+
+Setiap Salinan Demo berisi data yang sama dari `seed_demo()`: satu Klien, tiga Freelancer berportofolio, dan Brief logo kedai kopi berstatus `open` dengan 3 Penawaran. Akun di satu salinan hanya melihat dan menawar Brief di salinan itu; akun biasa tidak melihat Brief salinan mana pun. Salinan pengunjung dihapus beserta objek storage-nya 24 jam setelah dibuat. Akun seed (README) adalah satu salinan permanen yang direset saat API start lalu tiap 24 jam.
+
+| Endpoint | Body | Sukses |
+|---|---|---|
+| `POST /api/demo` | - | 201 `{ brief_id, redirect }` dengan `Set-Cookie` sesi Klien salinan baru. `redirect` adalah `/briefs/{brief_id}`. Publik, tanpa sesi. |
+| `GET /api/demo` | - | 200 `{ role, brief_id, project_id, client_link }`: `role` peran sesi saat ini; `project_id` dan `client_link` `null` sampai Klien memilih Penawaran. Akun biasa `404`, tanpa sesi `401`. |
+| `POST /api/demo/switch` | `{ role: "client" \| "freelancer" }` | 200 `{ redirect }` dengan `Set-Cookie` sesi peran tujuan. Klien diarahkan ke `client_link` bila proyek sudah ada, selain itu ke Brief; Freelancer (pemilik Penawaran terpilih) ke `/projects/{project_id}`. |
+
+Error `POST /api/demo/switch`: `role` lain `400`, `freelancer` sebelum Penawaran dipilih `409`, akun biasa `404`, tanpa sesi `401`.
 
 ## Profil Freelancer
 
