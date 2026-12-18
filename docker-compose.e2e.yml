@@ -1,0 +1,29 @@
+# Stack untuk tes acceptance Playwright (apps/web/e2e), terpisah dari stack dev:
+#   docker compose -p sealed-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+# Port digeser supaya tidak bentrok dengan dev lokal; PAYMENT_MODE=sandbox dan tanpa
+# GEMINI_API_KEY (dari .env.example), jadi AI memakai jalur cadangan yang deterministik.
+x-env: &env-e2e
+  env_file: !override
+    - path: .env.example
+
+services:
+  postgres:
+    <<: *env-e2e
+    ports: !reset []
+
+  garage:
+    <<: *env-e2e
+    ports: !override ["13900:3900"]
+
+  garage-init: *env-e2e
+
+  api:
+    <<: *env-e2e
+    environment:
+      PAYMENT_MODE: sandbox
+      # Presigned URL dibuka browser tes, jadi host-nya port Garage yang dipetakan di atas.
+      S3_PUBLIC_ENDPOINT: http://localhost:13900
+    ports: !override ["18080:8080"]
+
+  web:
+    ports: !override ["13000:3000"]

@@ -10,6 +10,16 @@ docker compose up
 
 Mode lokal memakai nilai contoh di `.env.example` (`.env` opsional).
 
+## Tes acceptance (naskah demo)
+
+Satu tes Playwright di `apps/web/e2e/naskah-demo.spec.ts` menjalankan naskah demo lewat **Coba demo** sampai file asli terunduh dan Paket Bukti tampil. Tes memakai stack docker-compose terpisah (`docker-compose.e2e.yml`, project `sealed-e2e`, web di port 13000) sehingga tidak bentrok dengan stack dev; bila stack itu belum jalan, Playwright menyalakannya sendiri.
+
+```bash
+cd apps/web && npx playwright install chromium && npm run test:e2e
+```
+
+Matikan stack-nya dengan `docker compose -p sealed-e2e down -v`.
+
 ## Mode coba untuk juri
 
 Untuk mencoba alur penuh, pakai tombol **Coba demo** di beranda; akun seed bisa sudah dipakai juri lain.
